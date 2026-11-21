@@ -14,7 +14,7 @@ The long-term goal is to document every engine/game class and incrementally reim
 See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and per-module `Hook::Call` dependency status.
 
 - **Target Binary:** `GTAIV.exe` `1.0.7.0` (x86, `43,740` functions)
-- **Hooked Functions:** `1,332` implemented (`~3.05%`)
+- **Hooked Functions:** `1,378` implemented (`~3.15%`)
 - **Pure C++ Modules (`0` `Core::Hook::Call` fallbacks):**
   - `Core`: `Matrix.cpp`, `Pool.cpp`, `Vector.cpp`
   - `Game`: `General.cpp`, `IplStore.cpp`, `LoadingScreens.cpp`
@@ -27,6 +27,7 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Core | `source/Core/Matrix.cpp` | 1 | 0 | Pure C++ |
 | Core | `source/Core/Pool.cpp` | 9 | 0 | Pure C++ |
 | Core | `source/Core/Vector.cpp` | 2 | 0 | Pure C++ |
+| Game | `source/Game/Automobile.cpp` | 46 | 349 | |
 | Game | `source/Game/Building.cpp` | 5 | 3 | |
 | Game | `source/Game/Cam.cpp` | 14 | 9 | |
 | Game | `source/Game/Camera.cpp` | 15 | 6 | |

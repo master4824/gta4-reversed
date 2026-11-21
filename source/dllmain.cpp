@@ -17,6 +17,7 @@
 #include "Game/PedData.h"
 #include "Game/PedIntelligence.h"
 #include "Game/Vehicle.h"
+#include "Game/Automobile.h"
 #include "Game/Object.h"
 #include "Game/PedMoveBlend.h"
 #include "Game/PedAudio.h"
@@ -674,6 +675,7 @@ static void InitPlugin() {
     CPedMoveBlend::InjectHooks();
     CPedAudio::InjectHooks();
     CVehicle::InjectHooks();
+    CAutomobile::InjectHooks();
     CObject::InjectHooks();
     CLoadingScreens::InjectHooks();
     CWorld::InjectHooks();
