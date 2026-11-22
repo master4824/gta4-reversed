@@ -1,11 +1,15 @@
 #include "StdInc.h"
 #include "Tools/DebugMenu.h"
+#include "Tools/QuickCheckApi.h"
+#include "Core/Hook.h"
 #include "Core/Log.h"
+#include "Core/LtcgThunk.h"
 #include "Game/Clock.h"
 #include "Game/Explosion.h"
 #include "Game/Game.h"
 #include "Game/Pickups.h"
 #include "Game/PlayerInfo.h"
+#include "Game/Pools.h"
 #include "Game/Weather.h"
 #include "Game/Zones.h"
 
@@ -312,6 +316,278 @@ namespace {
         Core::Log::InfoOnce("debug_menu_init", "[TEST] ImGui D3D9 Test Menu initialized (hwnd=0x%p, F10/Insert to toggle)", g_GameHwnd);
     }
 
+    HMODULE s_qcDll = nullptr;
+    QuickCheck::RunBatchFn s_qcRun = nullptr;
+    QuickCheck::InitCaptureFn s_qcInitCap = nullptr;
+    QuickCheck::PollCaptureFn s_qcPollCap = nullptr;
+    QuickCheck::ShutdownCaptureFn s_qcShutCap = nullptr;
+    QuickCheck::FrozenSnapshot s_qcSnap{};
+    std::vector<QuickCheck::Report> s_qcReports;
+    char s_qcStatus[256] = "Auto-run armed (waiting 180 frames after world load)...";
+
+    void GetQcBaseDir(char* outDir, size_t sz) {
+        outDir[0] = '\0';
+        HMODULE hSelf = GetModuleHandleA("gta4_reversed.asi");
+        if (hSelf && GetModuleFileNameA(hSelf, outDir, static_cast<DWORD>(sz))) {
+            char* slash = std::strrchr(outDir, '\\');
+            if (slash) *(slash + 1) = '\0';
+        }
+    }
+
+    void FindLiveVehicleAndCollider(void*& outVeh, void*& outCol) {
+        outVeh = nullptr; outCol = nullptr;
+        if (void* pVeh = CPlayerInfo::FindPlayerVehicle(nullptr)) {
+            if (void* pCol = Core::Hook::CallMethod<void*>(0x9E7080, pVeh)) {
+                outVeh = pVeh; outCol = pCol; return;
+            }
+        }
+        if (CPools::ms_pVehiclePool) {
+            for (int32 i = 0; i < CPools::ms_pVehiclePool->m_nSize; ++i) {
+                if (void* pVeh = CPools::ms_pVehiclePool->GetAt(i)) {
+                    if (void* pCol = Core::Hook::CallMethod<void*>(0x9E7080, pVeh)) {
+                        outVeh = pVeh; outCol = pCol; return;
+                    }
+                }
+            }
+        }
+        if (void* pPed = CPlayerInfo::FindPlayerPed(nullptr)) {
+            outCol = Core::Hook::CallMethod<void*>(0x9E7080, pPed);
+        }
+    }
+
+    bool CaptureQuickCheckSnapshot() {
+        void* liveVeh = nullptr;
+        void* liveCol = nullptr;
+        FindLiveVehicleAndCollider(liveVeh, liveCol);
+        if (!liveCol) {
+            std::snprintf(s_qcStatus, sizeof(s_qcStatus), "No live collider found yet.");
+            return false;
+        }
+        const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
+        const uint32_t vtblAbs = *reinterpret_cast<const uint32_t*>(liveCol);
+        const uint32_t vtblRva = static_cast<uint32_t>(vtblAbs - base + 0x400000u);
+        uint32_t colSize = 0x2A0;
+        if (vtblRva == 0x00EBC78C) colSize = 0x2F0;
+        else if (vtblRva == 0x00EBBFE0 || vtblRva == 0x00EBBFCC) colSize = 0x300;
+
+        const bool flip = s_qcSnap.syntheticUpsideDown;
+        std::memset(&s_qcSnap, 0, sizeof(s_qcSnap));
+        s_qcSnap.syntheticUpsideDown = flip;
+        s_qcSnap.vtblRva = vtblRva;
+        s_qcSnap.colliderSize = colSize;
+        std::memcpy(s_qcSnap.collider, liveCol, colSize);
+
+        if (void* pSleep = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(liveCol) + 0x18)) {
+            s_qcSnap.hasSleep = true;
+            std::memcpy(s_qcSnap.sleep, pSleep, 0x60);
+        }
+        if (void* pInst = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(liveCol) + 0x10)) {
+            s_qcSnap.hasInst = true;
+            std::memcpy(s_qcSnap.inst, pInst, 0x100);
+        }
+
+        if (CPools::ms_pPedPool) {
+            for (int32 i = 0; i < CPools::ms_pPedPool->m_nSize; ++i) {
+                if (void* pPed = CPools::ms_pPedPool->GetAt(i)) {
+                    if (!s_qcSnap.hasPed) {
+                        s_qcSnap.hasPed = true;
+                        std::memcpy(s_qcSnap.pedData, pPed, sizeof(s_qcSnap.pedData));
+                    }
+                    if (!s_qcSnap.hasArt) {
+                        if (void* pArt = Core::Hook::CallMethod<void*>(0x9E7080, pPed)) {
+                            const uint32_t av = static_cast<uint32_t>(*reinterpret_cast<const uint32_t*>(pArt) - base + 0x400000u);
+                            if (av == 0x00EBC78C) {
+                                s_qcSnap.hasArt = true;
+                                s_qcSnap.artVtblRva = av;
+                                std::memcpy(s_qcSnap.artCollider, pArt, 0x2F0);
+                                if (void* pS = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(pArt) + 0x18)) {
+                                    s_qcSnap.hasArtSleep = true;
+                                    std::memcpy(s_qcSnap.artSleep, pS, 0x60);
+                                }
+                                if (void* pI = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(pArt) + 0x10)) {
+                                    s_qcSnap.hasArtInst = true;
+                                    std::memcpy(s_qcSnap.artInst, pI, 0x100);
+                                }
+                            }
+                        }
+                    }
+                    if (s_qcSnap.hasPed && s_qcSnap.hasArt) break;
+                }
+            }
+        }
+
+        if (!liveVeh && CPools::ms_pVehiclePool) {
+            for (int32 i = 0; i < CPools::ms_pVehiclePool->m_nSize; ++i) {
+                if (void* pVeh = CPools::ms_pVehiclePool->GetAt(i)) {
+                    liveVeh = pVeh;
+                    break;
+                }
+            }
+        }
+        if (liveVeh) {
+            s_qcSnap.hasAuto = true;
+            std::memcpy(s_qcSnap.autoData, liveVeh, sizeof(s_qcSnap.autoData));
+            if (void* pMat = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(liveVeh) + 0x20)) {
+                s_qcSnap.hasAutoMatrix = true;
+                std::memcpy(s_qcSnap.autoMatrix, pMat, 0x40);
+            }
+        }
+
+        if (CPools::ms_pObjectPool) {
+            for (int32 i = 0; i < CPools::ms_pObjectPool->m_nSize; ++i) {
+                if (void* pObj = CPools::ms_pObjectPool->GetAt(i)) {
+                    s_qcSnap.hasObject = true;
+                    std::memcpy(s_qcSnap.objectData, pObj, sizeof(s_qcSnap.objectData));
+                    break;
+                }
+            }
+        }
+
+        if (CPools::ms_pBuildingPool) {
+            for (int32 i = 0; i < CPools::ms_pBuildingPool->m_nSize; ++i) {
+                if (void* pBld = CPools::ms_pBuildingPool->GetAt(i)) {
+                    s_qcSnap.hasBuilding = true;
+                    std::memcpy(s_qcSnap.buildingData, pBld, sizeof(s_qcSnap.buildingData));
+                    break;
+                }
+            }
+        }
+
+        s_qcSnap.valid = true;
+        std::snprintf(s_qcStatus, sizeof(s_qcStatus), "Frozen! col=0x%X auto=%d ped=%d obj=%d bld=%d art=%d",
+            vtblRva, s_qcSnap.hasAuto ? 1 : 0, s_qcSnap.hasPed ? 1 : 0,
+            s_qcSnap.hasObject ? 1 : 0, s_qcSnap.hasBuilding ? 1 : 0, s_qcSnap.hasArt ? 1 : 0);
+        return true;
+    }
+
+    void RunQuickCheckNow(bool doReload) {
+        if (!s_qcSnap.valid) {
+            if (!CaptureQuickCheckSnapshot()) return;
+        }
+        char baseDir[MAX_PATH]{};
+        GetQcBaseDir(baseDir, MAX_PATH);
+        if (doReload || !s_qcRun) {
+            if (s_qcDll) {
+                if (s_qcShutCap) s_qcShutCap();
+                FreeLibrary(s_qcDll);
+                s_qcDll = nullptr;
+                s_qcRun = nullptr;
+                s_qcInitCap = nullptr;
+                s_qcPollCap = nullptr;
+                s_qcShutCap = nullptr;
+            }
+            char srcPath[MAX_PATH]{}, dstPath[MAX_PATH]{};
+            std::snprintf(srcPath, MAX_PATH, "%sQuickCheckTests.dll", baseDir);
+            std::snprintf(dstPath, MAX_PATH, "%sQuickCheckTests_live.dll", baseDir);
+            if (!CopyFileA(srcPath, dstPath, FALSE)) {
+                std::snprintf(s_qcStatus, sizeof(s_qcStatus), "CopyFile failed (err=%lu)", GetLastError());
+                return;
+            }
+            s_qcDll = LoadLibraryA(dstPath);
+            if (!s_qcDll) {
+                std::snprintf(s_qcStatus, sizeof(s_qcStatus), "LoadLibrary failed (err=%lu)", GetLastError());
+                return;
+            }
+            s_qcRun = reinterpret_cast<QuickCheck::RunBatchFn>(GetProcAddress(s_qcDll, "RunQuickCheckBatch"));
+            s_qcInitCap = reinterpret_cast<QuickCheck::InitCaptureFn>(GetProcAddress(s_qcDll, "InitOneShotCapture"));
+            s_qcPollCap = reinterpret_cast<QuickCheck::PollCaptureFn>(GetProcAddress(s_qcDll, "PollOneShotCapture"));
+            s_qcShutCap = reinterpret_cast<QuickCheck::ShutdownCaptureFn>(GetProcAddress(s_qcDll, "ShutdownOneShotCapture"));
+            if (!s_qcRun) {
+                std::snprintf(s_qcStatus, sizeof(s_qcStatus), "Missing RunQuickCheckBatch export");
+                return;
+            }
+        }
+        s_qcReports.resize(1024);
+        Core::Hook::SetQuickCheckActive(true);
+        const int n = s_qcRun(&s_qcSnap, s_qcReports.data(), static_cast<int>(s_qcReports.size()));
+        Core::Hook::SetQuickCheckActive(false);
+        s_qcReports.resize(n);
+
+        int pass = 0, ulp = 0, clob = 0, fail = 0;
+        for (const auto& r : s_qcReports) {
+            if (r.crashed || !r.passed) ++fail;
+            else if (r.clobberMask != 0) ++clob;
+            else if (r.ulpOnly) ++ulp;
+            else ++pass;
+        }
+        std::snprintf(s_qcStatus, sizeof(s_qcStatus),
+            "Total=%d | %d PASS / %d ULP / %d CLOB / %d FAIL (saved quickcheck_report.txt)",
+            n, pass, ulp, clob, fail);
+
+        char repPath[MAX_PATH]{};
+        std::snprintf(repPath, MAX_PATH, "%squickcheck_report.txt", baseDir);
+        if (FILE* fp = std::fopen(repPath, "w")) {
+            std::fprintf(fp, "=== GTAIV ZERO-CLICK QUICKCHECK REPORT ===\n");
+            std::fprintf(fp, "colVtblRVA=0x%08X auto=%d ped=%d obj=%d bld=%d art=%d upsideDown=%d\n",
+                s_qcSnap.vtblRva, s_qcSnap.hasAuto ? 1 : 0, s_qcSnap.hasPed ? 1 : 0,
+                s_qcSnap.hasObject ? 1 : 0, s_qcSnap.hasBuilding ? 1 : 0, s_qcSnap.hasArt ? 1 : 0,
+                s_qcSnap.syntheticUpsideDown ? 1 : 0);
+            std::fprintf(fp, "TOTAL: %d | PASS: %d | ULP: %d | CLOBBER: %d | FAIL/CRASH: %d\n",
+                n, pass, ulp, clob, fail);
+            std::fprintf(fp, "--------------------------------------------------------------------------------------------------------\n");
+            for (const auto& r : s_qcReports) {
+                const char* st = r.crashed ? "CRASH" : !r.passed ? "FAIL" : (r.clobberMask != 0 ? "CLOBBER" : (r.ulpOnly ? "PASS-ULP" : "PASS"));
+                std::fprintf(fp, "%-40s | %-8s | 0x%06X | %s\n", r.name, st, r.origAddr, r.detail);
+            }
+            std::fclose(fp);
+        }
+        Core::Log::Info("[QuickCheck] Auto-run: total=%d pass=%d ulp=%d clob=%d fail=%d", n, pass, ulp, clob, fail);
+    }
+
+    void TickZeroClickQuickCheck() {
+        static bool s_autoDone = false;
+        static bool s_captureArmed = false;
+        static int s_readyFrames = 0;
+        static int s_pollFrames = 0;
+        if (!s_autoDone) {
+            if (CPlayerInfo::FindPlayerPed(nullptr) != nullptr
+                && CPools::ms_pVehiclePool != nullptr
+                && CPools::ms_pVehiclePool->m_nUsed > 0) {
+                ++s_readyFrames;
+                if (s_readyFrames >= 180) {
+                    void* v = nullptr;
+                    void* c = nullptr;
+                    FindLiveVehicleAndCollider(v, c);
+                    if (v != nullptr || s_readyFrames >= 600) {
+                        s_autoDone = true;
+                        CaptureQuickCheckSnapshot();
+                        RunQuickCheckNow(true);
+                        if (s_qcInitCap) {
+                            const int armed = s_qcInitCap();
+                            s_captureArmed = (armed > 0);
+                            Core::Log::Info("[QuickCheck] Layer 2 1-Shot Capture armed %d hooks", armed);
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        if (s_captureArmed && s_qcPollCap) {
+            ++s_pollFrames;
+            if ((s_pollFrames % 60) == 0) {
+                QuickCheck::Report capBuf[64]{};
+                Core::Hook::SetQuickCheckActive(true);
+                const int nNew = s_qcPollCap(capBuf, 64);
+                Core::Hook::SetQuickCheckActive(false);
+                if (nNew > 0) {
+                    char baseDir[MAX_PATH]{}, repPath[MAX_PATH]{};
+                    GetQcBaseDir(baseDir, MAX_PATH);
+                    std::snprintf(repPath, MAX_PATH, "%squickcheck_report.txt", baseDir);
+                    if (FILE* fp = std::fopen(repPath, "a")) {
+                        for (int i = 0; i < nNew; ++i) {
+                            const auto& r = capBuf[i];
+                            s_qcReports.push_back(r);
+                            const char* st = r.crashed ? "CRASH" : !r.passed ? "FAIL" : (r.clobberMask != 0 ? "CLOBBER" : (r.ulpOnly ? "PASS-ULP" : "PASS"));
+                            std::fprintf(fp, "%-40s | %-8s | 0x%06X | %s\n", r.name, st, r.origAddr, r.detail);
+                        }
+                        std::fclose(fp);
+                    }
+                    Core::Log::Info("[QuickCheck] Layer 2 captured & tested %d new calls", nNew);
+                }
+            }
+        }
+    }
+
     void RenderDebugMenu() {
         // Always show a slim gta-reversed style top bar
         if (ImGui::BeginMainMenuBar()) {
@@ -424,6 +700,124 @@ namespace {
                     ImGui::EndTabItem();
                 }
 
+                if (ImGui::BeginTabItem("Quick Check")) {
+                    if (ImGui::Button("Capture Snapshot")) {
+                        CaptureQuickCheckSnapshot();
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Reload DLL & Run")) {
+                        RunQuickCheckNow(true);
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Re-Run")) {
+                        RunQuickCheckNow(false);
+                    }
+                    ImGui::SameLine();
+                    ImGui::Checkbox("Synthetic Upside-Down", &s_qcSnap.syntheticUpsideDown);
+                    ImGui::TextUnformatted(s_qcStatus);
+                    ImGui::Separator();
+
+                    if (ImGui::BeginTable("QCTable", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY)) {
+                        ImGui::TableSetupColumn("Function", ImGuiTableColumnFlags_WidthFixed, 235.0f);
+                        ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, 95.0f);
+                        ImGui::TableSetupColumn("Orig", ImGuiTableColumnFlags_WidthFixed, 75.0f);
+                        ImGui::TableSetupColumn("Detail / Diff / Clobber", ImGuiTableColumnFlags_WidthStretch);
+                        ImGui::TableHeadersRow();
+
+                        for (const auto& r : s_qcReports) {
+                            ImGui::TableNextRow();
+                            ImGui::TableNextColumn();
+                            ImGui::TextUnformatted(r.name);
+
+                            ImGui::TableNextColumn();
+                            if (r.crashed) {
+                                ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "CRASH");
+                            } else if (!r.passed) {
+                                ImGui::TextColored(ImVec4(1.0f, 0.25f, 0.25f, 1.0f), "FAIL");
+                            } else if (r.clobberMask != 0) {
+                                ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "CLOBBER");
+                            } else if (r.ulpOnly) {
+                                ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "PASS-ULP");
+                            } else {
+                                ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.4f, 1.0f), "PASS");
+                            }
+
+                            ImGui::TableNextColumn();
+                            ImGui::Text("0x%X", r.origAddr);
+
+                            ImGui::TableNextColumn();
+                            ImGui::TextUnformatted(r.detail);
+                        }
+                        ImGui::EndTable();
+                    }
+                    ImGui::EndTabItem();
+                }
+
+                if (ImGui::BeginTabItem("Hook Bisection")) {
+                    const int total = Core::Bisect::Count();
+                    static int s_lo = 0;
+                    static int s_hi = -1;
+                    static std::vector<std::pair<int, int>> s_hist;
+                    if (s_hi < 0 && total > 0) s_hi = total - 1;
+
+                    int activeCount = 0;
+                    for (int i = 0; i < total; ++i) {
+                        if (Core::Bisect::Get(i).pEnabled && *Core::Bisect::Get(i).pEnabled)
+                            ++activeCount;
+                    }
+                    ImGui::Text("Registered: %d | Active: %d | Range: [%d .. %d]", total, activeCount, s_lo, s_hi);
+
+                    if (ImGui::Button("Enable All")) {
+                        Core::Bisect::EnableAll();
+                        s_lo = 0; s_hi = total > 0 ? total - 1 : 0;
+                        s_hist.clear();
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Disable All")) {
+                        Core::Bisect::DisableAll();
+                        s_hist.clear();
+                    }
+                    ImGui::SameLine();
+                    if (ImGui::Button("Undo") && !s_hist.empty()) {
+                        auto prev = s_hist.back();
+                        s_hist.pop_back();
+                        s_lo = prev.first; s_hi = prev.second;
+                        Core::Bisect::SetRange(s_lo, s_hi, true);
+                    }
+
+                    if (total > 0 && s_lo < s_hi) {
+                        const int mid = s_lo + (s_hi - s_lo) / 2;
+                        if (ImGui::Button("Only First Half (C++ On)")) {
+                            s_hist.push_back({ s_lo, s_hi });
+                            s_hi = mid;
+                            Core::Bisect::SetRange(s_lo, s_hi, true);
+                        }
+                        ImGui::SameLine();
+                        if (ImGui::Button("Only Second Half (C++ On)")) {
+                            s_hist.push_back({ s_lo, s_hi });
+                            s_lo = mid + 1;
+                            Core::Bisect::SetRange(s_lo, s_hi, true);
+                        }
+                    } else if (total > 0 && s_lo == s_hi) {
+                        const auto& e = Core::Bisect::Get(s_lo);
+                        ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "ISOLATED: [%d] %s @ 0x%08X", s_lo, e.name, e.addr);
+                    }
+
+                    ImGui::Separator();
+                    ImGui::BeginChild("BisectScroll", ImVec2(0, 0), true);
+                    for (int i = 0; i < total; ++i) {
+                        const auto& e = Core::Bisect::Get(i);
+                        bool on = e.pEnabled && (*e.pEnabled != 0);
+                        char label[160];
+                        std::snprintf(label, sizeof(label), "[%d] %s (0x%08X)", i, e.name, e.addr);
+                        if (ImGui::Checkbox(label, &on) && e.pEnabled) {
+                            *e.pEnabled = on ? 1 : 0;
+                        }
+                    }
+                    ImGui::EndChild();
+                    ImGui::EndTabItem();
+                }
+
                 ImGui::EndTabBar();
             }
         }
@@ -433,6 +827,7 @@ namespace {
     HRESULT __stdcall HookedEndScene(IDirect3DDevice9* device) {
         Core::Log::InfoOnce("debug_menu_endscene", "[TEST] HookedEndScene entered (device=0x%p)", device);
         if (device && g_Running) {
+            TickZeroClickQuickCheck();
             if (!g_ImGuiReady) {
                 InitImGui(device);
             }

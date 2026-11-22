@@ -1,66 +1,70 @@
 #include "StdInc.h"
 #include "Game/World.h"
 #include "Core/Hook.h"
+#include "Core/LtcgThunk.h"
 #include "Core/Log.h"
+#include "Core/DiffTest.h"
+#include <bit>
+
+namespace
+{
+    using GetCompHealthFn = float(__thiscall*)(CPhysicsWorld*, int32);
+    DEFINE_LTCG_FULL_THUNK(51A0E0, 1, FLOAT)
+    DEFINE_LTCG_FULL_THUNK(518A50, 4, VOID)
+    DEFINE_LTCG_FULL_THUNK(518A70, 4, VOID)
+    DEFINE_LTCG_FULL_THUNK(518C10, 4, INT)
+}
 
 void CPhysicsWorld::InjectHooks()
 {
-    Core::Hook::Install(0x518A50, &CPhysicsWorld::UpdateCacheEntryContext);
-    Core::Hook::Install(0x518A70, &CPhysicsWorld::ApplyImpulse);
-    Core::Hook::Install(0x518C10, &CPhysicsWorld::ApplyScaledImpulse);
-    Core::Hook::Install(0x51A0E0, &CPhysicsWorld::GetComponentData);
+    INSTALL_LTCG_HOOK(0x518A50, 518A50, &CPhysicsWorld::UpdateCacheEntryContext, "CPhysicsWorld::UpdateCacheEntryContext");
+    INSTALL_LTCG_HOOK(0x518A70, 518A70, &CPhysicsWorld::ApplyImpulse,            "CPhysicsWorld::ApplyImpulse");
+    INSTALL_LTCG_HOOK(0x518C10, 518C10, &CPhysicsWorld::ApplyScaledImpulse,      "CPhysicsWorld::ApplyScaledImpulse");
+    INSTALL_LTCG_HOOK(0x51A0E0, 51A0E0, &CPhysicsWorld::GetComponentHealth,      "CPhysicsWorld::GetComponentHealth");
 
-    Core::Log::Info("CPhysicsWorld hooks installed (4 functions; 5 functions skipped due to unsafe callees)");
+    Core::Log::Info("CPhysicsWorld hooks installed (4 functions; 5 skipped)");
 }
 
 void CWorld::InjectHooks()
 {
-    // Isolation test: checking if breakable/movable props acting like walls is caused by CPhysicsWorld
-    // CPhysicsWorld::InjectHooks();
+    CPhysicsWorld::InjectHooks();
 }
 
 // 0x518A50 (retn 10h)
-int32 __thiscall CPhysicsWorld::UpdateCacheEntryContext(int32 a2, int32 a3, int32 a4, int32 a5)
+void __thiscall CPhysicsWorld::UpdateCacheEntryContext(int32, int32, int32, int32)
 {
-    (void)a2;
-    (void)a3;
-    (void)a4;
-    (void)a5;
+    auto* pCacheEntry = static_cast<uint8*>(m_pCacheEntry);
+    if (!pCacheEntry)
+        return;
 
-    auto* cacheEntry = static_cast<uint8*>(m_pCacheEntry);
-    if (cacheEntry)
-    {
-        auto* fragMgr = static_cast<uint8*>(CWorld::ms_pFragManager);
-        auto* mgrObj = *reinterpret_cast<uint8**>(fragMgr + 752);
-        *reinterpret_cast<uint32*>(cacheEntry + 12) = *reinterpret_cast<uint32*>(mgrObj + 8);
-    }
-    return static_cast<int32>(reinterpret_cast<uintptr_t>(cacheEntry));
+    const auto* pFragMgr = static_cast<const uint8*>(CWorld::ms_pFragManager);
+    const auto* pMgrObj = *reinterpret_cast<const uint8* const*>(pFragMgr + 0x2F0);
+    *reinterpret_cast<uint32*>(pCacheEntry + 0x0C) = *reinterpret_cast<const uint32*>(pMgrObj + 0x08);
 }
 
 // 0x518A70 (retn 10h)
-int32 __thiscall CPhysicsWorld::ApplyImpulse(float* impulse, int32* pos, int32 a4, float scale)
+void __thiscall CPhysicsWorld::ApplyImpulse(const float* impulse, const float* pos, int32 arg4, float scale)
 {
     if (m_nLevelIndex == 0xFFFFu)
-    {
-        return 0;
-    }
+        return;
 
-    struct ImpulseEvent
+    struct alignas(16) FragImpulseEvent
     {
-        int32 pos[4];
-        float quat[4];
-        float dir[4];
-        float magnitude;
-        float scaledForce;
-        int32 arg4;
-        int32 unk60;
-        int32 unk64;
-        int32 unk68;
-        int32 unk6C;
-        uint8 flags;
+        float  pos[3];        // +0x00 (var_50)
+        uint32 pad0C;         // +0x0C (var_44)
+        float  quat[4];       // +0x10 (var_40)
+        float  dir[4];        // +0x20 (var_30)
+        float  magnitude;     // +0x30 (var_20)
+        float  scaledForce;   // +0x34 (var_1C)
+        int32  arg4;          // +0x38 (var_18)
+        int32  unk3C;         // +0x3C (var_14)
+        int32  unk40;         // +0x40 (var_10)
+        int32  unk44;         // +0x44 (var_C)
+        int32  unk48;         // +0x48 (var_8)
+        uint32 flags;         // +0x4C (var_4)
     } ev{};
 
-    ev.flags |= 1u;
+    ev.flags = 1u;
     ev.pos[0] = pos[0];
     ev.pos[1] = pos[1];
     ev.pos[2] = pos[2];
@@ -74,7 +78,7 @@ int32 __thiscall CPhysicsWorld::ApplyImpulse(float* impulse, int32* pos, int32 a
     ev.quat[1] = iy;
     ev.quat[2] = iz;
     ev.quat[3] = iw;
-    ev.arg4 = a4;
+    ev.arg4 = arg4;
 
     Core::Hook::CallMethod<void>(0x42F5D0, ev.quat);
 
@@ -83,87 +87,95 @@ int32 __thiscall CPhysicsWorld::ApplyImpulse(float* impulse, int32* pos, int32 a
     ev.dir[2] = iz;
     ev.dir[3] = iw;
 
-    const float lenSq = (iz * iz) + (iy * iy) + (ix * ix);
-    ev.magnitude = static_cast<float>(Core::Hook::Call<double>(0x404B80, lenSq));
+    const float lenSq = ix * ix + iy * iy + iz * iz;
+    ev.magnitude = Core::Hook::Call<float>(0x404B80, lenSq);
 
-    auto* scaleData = static_cast<uint8*>(CWorld::ms_pImpulseScaleData);
-    float minThresh = 1.0f;
-    float maxThresh = 16.0f;
-    float multiplier = 1.0f;
-    ev.scaledForce = 0.0f;
-
-    if (scaleData)
+    const auto* pScaleData = static_cast<const uint8*>(CWorld::ms_pImpulseScaleData);
+    float multiplier = Core::StaticRef<float>(0xE93650);
+    float minThresh = Core::StaticRef<float>(0xE93650);
+    float maxThresh = Core::StaticRef<float>(0xE7DE20);
+    if (pScaleData)
     {
-        multiplier = *reinterpret_cast<float*>(scaleData + 40);
-        minThresh = *reinterpret_cast<float*>(scaleData + 44);
-        maxThresh = *reinterpret_cast<float*>(scaleData + 48);
+        multiplier = *reinterpret_cast<const float*>(pScaleData + 0x28);
+        minThresh = *reinterpret_cast<const float*>(pScaleData + 0x2C);
+        maxThresh = *reinterpret_cast<const float*>(pScaleData + 0x30);
     }
 
-    if (ev.magnitude > minThresh)
-    {
-        float clamped = ev.magnitude * scale;
-        if (minThresh <= clamped)
-        {
-            if (clamped > maxThresh)
-            {
-                clamped = maxThresh;
-            }
-        }
-        else
-        {
-            clamped = minThresh;
-        }
+    if (ev.magnitude <= minThresh)
+        return;
 
-        ev.scaledForce = ((clamped - minThresh) / (maxThresh - minThresh)) * multiplier;
-        ev.unk64 = 0;
+    float clamped = ev.magnitude * scale;
+    if (clamped < minThresh)
+        clamped = minThresh;
+    else if (clamped > maxThresh)
+        clamped = maxThresh;
 
-        using DispatchFn = int32(__thiscall*)(CPhysicsWorld*, void*, int32);
-        return reinterpret_cast<DispatchFn>(m_vftable[60])(this, ev.pos, 0);
-    }
+    ev.scaledForce = ((clamped - minThresh) / (maxThresh - minThresh)) * multiplier;
+    ev.unk44 = 0;
+    ev.unk40 = 0;
 
-    return static_cast<int32>(reinterpret_cast<uintptr_t>(scaleData));
+    using DispatchFn = void(__thiscall*)(CPhysicsWorld*, FragImpulseEvent*, int32);
+    reinterpret_cast<DispatchFn>(m_vftable[0xF0 / 4])(this, &ev, 0);
 }
 
 // 0x518C10 (retn 10h)
-int32 __thiscall CPhysicsWorld::ApplyScaledImpulse(float* impulse, int32 a3, int32 a4, float a5)
+int32 __thiscall CPhysicsWorld::ApplyScaledImpulse(const float* impulse, int32 a3, int32 a4, float a5)
 {
-    float scaled[4]{};
-    scaled[0] = impulse[0] * 0.033333335f;
-    scaled[1] = impulse[1] * 0.033333335f;
-    scaled[2] = impulse[2] * 0.033333335f;
+    const float fScale = Core::StaticRef<float>(0xEBE04C);
+    alignas(16) float scaled[4]{
+        impulse[0] * fScale,
+        impulse[1] * fScale,
+        impulse[2] * fScale,
+        0.0f
+    };
 
     using Fn = int32(__thiscall*)(CPhysicsWorld*, float*, int32, int32, float);
-    return reinterpret_cast<Fn>(m_vftable[17])(this, scaled, a3, a4, a5);
+    return reinterpret_cast<Fn>(m_vftable[0x44 / 4])(this, scaled, a3, a4, a5);
 }
 
 // 0x51A0E0 (retn 4)
-int32 __thiscall CPhysicsWorld::GetComponentData(int32 a2)
+float __thiscall CPhysicsWorld::GetComponentHealth(int32 componentIdx)
 {
-    uint8* ptr = nullptr;
-    if (m_pUnk5C)
+    auto computeOurs = [this, componentIdx]() -> float
     {
-        if ((m_pUnk5C[2] & 0x30000000) == 0x30000000)
+        const uint8* pFragType = nullptr;
+        if (m_pUnk5C)
         {
-            ptr = reinterpret_cast<uint8*>(m_pUnk5C[0]);
+            if ((m_pUnk5C[2] & 0x30000000) == 0x30000000)
+                pFragType = reinterpret_cast<const uint8*>(m_pUnk5C[0]);
+        }
+        else
+        {
+            pFragType = static_cast<const uint8*>(m_pFragType);
+        }
+
+        if (m_pCacheEntry)
+        {
+            const auto* pHealths = *reinterpret_cast<const float* const*>(static_cast<const uint8*>(m_pCacheEntry) + 0x1BC);
+            return pHealths[componentIdx];
+        }
+
+        if (const auto* pHealths = *reinterpret_cast<const float* const*>(pFragType + 0x204))
+            return pHealths[componentIdx];
+
+        const uint8 numGroups = *(pFragType + 0x1F3);
+        float* pTempHealths = static_cast<float*>(_alloca(static_cast<size_t>(numGroups) * sizeof(float)));
+        Core::Hook::CallStdcall<void>(0x521920, pFragType, pTempHealths, nullptr);
+        return pTempHealths[componentIdx];
+    };
+
+    const float ours = computeOurs();
+    static DWORD s_lastTick = 0;
+    static int32 s_budget = 16;
+    if (s_orig_51A0E0 && s_budget > 0 && Core::Diff::ShouldRunThrottled(s_lastTick, 1000))
+    {
+        const float orig = reinterpret_cast<GetCompHealthFn>(s_orig_51A0E0)(this, componentIdx);
+        if (std::fabs(orig - ours) > 1e-3f)
+        {
+            --s_budget;
+            Core::Log::Error("[DIFF] CPhysicsWorld::GetComponentHealth (0x51A0E0) idx=%d: orig=%.5f | ours=%.5f",
+                componentIdx, orig, ours);
         }
     }
-    else
-    {
-        ptr = static_cast<uint8*>(m_pFragType);
-    }
-
-    if (m_pCacheEntry)
-    {
-        return *reinterpret_cast<int32*>(static_cast<uint8*>(m_pCacheEntry) + 444);
-    }
-
-    const int32 result = *reinterpret_cast<int32*>(ptr + 516);
-    if (!result)
-    {
-        uint32 buf[256]{};
-        Core::Hook::CallStdcall<void>(0x521920, reinterpret_cast<int32>(ptr), reinterpret_cast<int32>(buf), nullptr);
-        return a2;
-    }
-
-    return result;
+    return ours;
 }

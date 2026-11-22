@@ -14,16 +14,16 @@ public:
     static void InjectHooks();
 
     // 0x518A50 (__thiscall, retn 10h)
-    int32 __thiscall UpdateCacheEntryContext(int32 a2, int32 a3, int32 a4, int32 a5);
+    void  __thiscall UpdateCacheEntryContext(int32 a2, int32 a3, int32 a4, int32 a5);
 
     // 0x518A70 (__thiscall, retn 10h)
-    int32 __thiscall ApplyImpulse(float* impulse, int32* pos, int32 a4, float scale);
+    void  __thiscall ApplyImpulse(const float* impulse, const float* pos, int32 arg4, float scale);
 
     // 0x518C10 (__thiscall, retn 10h)
-    int32 __thiscall ApplyScaledImpulse(float* impulse, int32 a3, int32 a4, float a5);
+    int32 __thiscall ApplyScaledImpulse(const float* impulse, int32 a3, int32 a4, float a5);
 
     // 0x51A0E0 (__thiscall, retn 4)
-    int32 __thiscall GetComponentData(int32 a2);
+    float __thiscall GetComponentHealth(int32 componentIdx);
 
     // Skipped __thiscall functions (unsafe / ambiguous callee signatures):
     // - 0x518180: implicit ECX (this) unknown in 0x6A4470 (__thiscall, retn 0Ch) call

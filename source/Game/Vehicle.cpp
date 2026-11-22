@@ -4333,32 +4333,27 @@ void __thiscall CVehicle::UpdateUnk10D8_10C8_10CC(float* pVal1, int32, float* pV
         return;
 
     float dt = CTimer::ms_fFrameTimeStep;
+    float delta1 = *pVal1 - m_fVehUnk10D8;
     float step1 = dt * (bActive ? 2.0f : 4.0f);
-    if (std::fabsf(*pVal1 - m_fVehUnk10D8) >= step1)
-        *pVal1 += (*pVal1 < m_fVehUnk10D8) ? step1 : -step1;
-    else
-        *pVal1 = m_fVehUnk10D8;
+    if (std::fabsf(delta1) >= step1)
+        *pVal1 = m_fVehUnk10D8 + ((delta1 > 0.0f) ? step1 : -step1);
 
     if (bActive)
     {
-        float diff2 = m_fVehUnk10C8 - *pVal2;
-        float step2 = dt * (diff2 <= 0.0f ? 10.0f : 1.0f);
-        if (std::fabsf(diff2) >= step2)
-            *pVal2 += (diff2 > 0.0f) ? step2 : -step2;
-        else
-            *pVal2 = m_fVehUnk10C8;
+        float delta2 = *pVal2 - m_fVehUnk10C8;
+        float step2 = dt * (delta2 <= 0.0f ? 10.0f : 1.0f);
+        if (std::fabsf(delta2) >= step2)
+            *pVal2 = m_fVehUnk10C8 + ((delta2 > 0.0f) ? step2 : -step2);
 
         float cap = ((m_pMatrix->up.z * 4.0f > 0.0f) ? m_pMatrix->up.z * 4.0f : 0.0f) +
-                    static_cast<float>(Core::Hook::Call<double>(0xBE6070, m_pDriver));
+                    Core::Hook::Call<float>(0xBE6070, m_pDriver);
         if (*pVal2 > cap)
             *pVal2 = cap;
 
-        float diff3 = m_fVehUnk10CC - *pVal3;
-        float step3 = dt * (diff3 > 0.0f ? 10.0f : 1.0f);
-        if (std::fabsf(diff3) >= step3)
-            *pVal3 += (diff3 > 0.0f) ? step3 : -step3;
-        else
-            *pVal3 = m_fVehUnk10CC;
+        float delta3 = *pVal3 - m_fVehUnk10CC;
+        float step3 = dt * (delta3 > 0.0f ? 10.0f : 1.0f);
+        if (std::fabsf(delta3) >= step3)
+            *pVal3 = m_fVehUnk10CC + ((delta3 > 0.0f) ? step3 : -step3);
     }
 }
 

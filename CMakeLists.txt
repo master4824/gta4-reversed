@@ -8,8 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/bin/$<CONFIG>")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/bin/$<CONFIG>")
 
-add_library(gta4_reversed SHARED
-    source/dllmain.cpp
+set(CORE_AND_GAME_SOURCES
     source/Core/Hook.cpp
     source/Core/Log.cpp
     source/Core/Vector.cpp
@@ -65,6 +64,11 @@ add_library(gta4_reversed SHARED
     source/Rage/phConstraint.cpp
     source/Rage/phLevelNew.cpp
     source/Rage/phSimulator.cpp
+)
+
+add_library(gta4_reversed SHARED
+    source/dllmain.cpp
+    ${CORE_AND_GAME_SOURCES}
     source/Tools/DebugMenu.cpp
     third_party/imgui/imgui.cpp
     third_party/imgui/imgui_draw.cpp
@@ -114,5 +118,55 @@ target_compile_options(gta4_reversed PRIVATE
 )
 
 target_link_options(gta4_reversed PRIVATE
+    /DEBUG
+)
+
+# Auto-generate QuickCheck registry from all InjectHooks() across source/
+add_custom_command(
+    OUTPUT "${CMAKE_BINARY_DIR}/generated/qc_registry_gen.inl"
+    COMMAND python "${CMAKE_SOURCE_DIR}/tools/gen_qc_registry.py"
+            --src "${CMAKE_SOURCE_DIR}/source"
+            --out "${CMAKE_BINARY_DIR}/generated/qc_registry_gen.inl"
+    DEPENDS ${CORE_AND_GAME_SOURCES} "${CMAKE_SOURCE_DIR}/tools/gen_qc_registry.py"
+    COMMENT "Generating QuickCheck auto-registry for all hooked classes"
+)
+
+# Hot-reloadable QuickCheck sandbox DLL (loaded as QuickCheckTests_live.dll by DebugMenu)
+add_library(QuickCheckTests SHARED
+    source/Tools/QuickCheckTests.cpp
+    ${CORE_AND_GAME_SOURCES}
+    "${CMAKE_BINARY_DIR}/generated/qc_registry_gen.inl"
+)
+
+set_target_properties(QuickCheckTests PROPERTIES
+    OUTPUT_NAME "QuickCheckTests"
+    SUFFIX ".dll"
+    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+)
+
+target_include_directories(QuickCheckTests PRIVATE
+    "${CMAKE_SOURCE_DIR}/source"
+    "${CMAKE_BINARY_DIR}/generated"
+)
+
+target_precompile_headers(QuickCheckTests PRIVATE
+    source/StdInc.h
+)
+
+target_compile_definitions(QuickCheckTests PRIVATE
+    WIN32_LEAN_AND_MEAN
+    NOMINMAX
+    _CRT_SECURE_NO_WARNINGS
+)
+
+target_compile_options(QuickCheckTests PRIVATE
+    /W4
+    /MP
+    /Zi
+    /arch:SSE2
+    /fp:precise
+)
+
+target_link_options(QuickCheckTests PRIVATE
     /DEBUG
 )

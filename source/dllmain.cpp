@@ -505,6 +505,9 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
 }
 
 static LONG WINAPI VectoredCrashHandler(EXCEPTION_POINTERS* ex) {
+    if (Core::Hook::IsQuickCheckActive()) {
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
     if (!ex || !ex->ExceptionRecord) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
@@ -678,7 +681,9 @@ static void InitPlugin() {
     CAutomobile::InjectHooks();
     CObject::InjectHooks();
     CLoadingScreens::InjectHooks();
+#if 0 // QuickCheck sandbox mode: keep physics 100% original in-game
     CWorld::InjectHooks();
+#endif
     CWeaponInfo::InjectHooks();
     CCam::InjectHooks();
     rage::fiStream::InjectHooks();

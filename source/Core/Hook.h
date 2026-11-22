@@ -2,11 +2,21 @@
 
 namespace Core::Hook {
     bool InstallJmp(uintptr_t idaAddr, void* detour);
+    bool InstallTrampoline(uintptr_t idaAddr, void* detour, void** outOriginal);
     void UninstallAll();
+    void SuspendAll();
+    void ResumeAll();
+    void SetQuickCheckActive(bool active);
+    bool IsQuickCheckActive();
 
     template<typename T>
     inline bool Install(uintptr_t idaAddr, T* detour) {
         return InstallJmp(idaAddr, reinterpret_cast<void*>(detour));
+    }
+
+    template<typename T>
+    inline bool InstallWithOrig(uintptr_t idaAddr, T* detour, T** outOrig) {
+        return InstallTrampoline(idaAddr, reinterpret_cast<void*>(detour), reinterpret_cast<void**>(outOrig));
     }
 
     template<typename Ret, typename Class, typename... Args>

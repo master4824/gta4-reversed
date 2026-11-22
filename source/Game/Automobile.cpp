@@ -2,6 +2,7 @@
 #include "Game/Automobile.h"
 #include "Game/ModelInfo.h"
 #include "Core/Hook.h"
+#include "Core/LtcgThunk.h"
 #include "Core/Log.h"
 #include <cmath>
 
@@ -81,61 +82,110 @@ namespace
     }
 }
 
+namespace {
+    DEFINE_BISECT_GATE(BFDBA0)
+    DEFINE_BISECT_GATE(BFE2E0)
+    DEFINE_BISECT_GATE(BFE2F0)
+    DEFINE_BISECT_GATE(BFE300)
+    DEFINE_BISECT_GATE(BFD930)
+    DEFINE_BISECT_GATE(BFD8F0)
+    DEFINE_BISECT_GATE(BFE050)
+    DEFINE_BISECT_GATE(C00B50)
+    DEFINE_BISECT_GATE(BFDBC0)
+    DEFINE_BISECT_GATE(BFF9A0)
+    DEFINE_BISECT_GATE(BFE330)
+    DEFINE_BISECT_GATE(C012B0)
+    DEFINE_BISECT_GATE(BFCF50)
+    DEFINE_BISECT_GATE(C03630)
+    DEFINE_BISECT_GATE(C03560)
+    DEFINE_BISECT_GATE(C00450)
+    DEFINE_BISECT_GATE(C00580)
+    DEFINE_BISECT_GATE(BFEB00)
+    DEFINE_BISECT_GATE(BFEA30)
+    DEFINE_BISECT_GATE(BFF890)
+    DEFINE_BISECT_GATE(BFED30)
+    DEFINE_BISECT_GATE(C03240)
+    DEFINE_BISECT_GATE(BFC020)
+    DEFINE_BISECT_GATE(BFCDB0)
+    DEFINE_BISECT_GATE(BFD000)
+    DEFINE_BISECT_GATE(BFD450)
+    DEFINE_BISECT_GATE(BFD970)
+    DEFINE_BISECT_GATE(BFDC40)
+    DEFINE_BISECT_GATE(BFDEB0)
+    DEFINE_BISECT_GATE(BFE0A0)
+    DEFINE_BISECT_GATE(BFE480)
+    DEFINE_BISECT_GATE(BFE870)
+    DEFINE_BISECT_GATE(BFEBB0)
+    DEFINE_BISECT_GATE(BFEE70)
+    DEFINE_BISECT_GATE(BFF470)
+    DEFINE_BISECT_GATE(BFF9D0)
+    DEFINE_BISECT_GATE(BFFE10)
+    DEFINE_BISECT_GATE(C00680)
+    DEFINE_BISECT_GATE(C00BA0)
+    DEFINE_BISECT_GATE(C00D00)
+    DEFINE_BISECT_GATE(C012E0)
+    DEFINE_BISECT_GATE(C01FE0)
+    DEFINE_BISECT_GATE(8B8720)
+    DEFINE_BISECT_GATE(8B4D70)
+    DEFINE_BISECT_GATE(8B8710)
+    DEFINE_BISECT_GATE(AAAF20)
+}
+
 void CAutomobile::InjectHooks()
 {
     // Slice 1
-    Core::Hook::Install(0xBFDBA0, &CAutomobile::SetTaxiLight);
-    Core::Hook::Install(0xBFE2E0, &CAutomobile::SaveStateSnapshot);
-    Core::Hook::Install(0xBFE2F0, &CAutomobile::LoadStateSnapshot);
-    Core::Hook::Install(0xBFE300, &CAutomobile::IsSubmergingInWater);
-    Core::Hook::Install(0xBFD930, &CAutomobile::GetSeatLayoutType);
-    Core::Hook::Install(0xBFD8F0, &CAutomobile::UpdatePhysicsInsts);
-    Core::Hook::Install(0xBFE050, &CAutomobile::ResetWheels);
-    Core::Hook::Install(0xC00B50, &CAutomobile::CreateNetworkObject);
-    Core::Hook::Install(0xBFDBC0, &CAutomobile::TriggerHorn);
-    Core::Hook::Install(0xBFF9A0, &CAutomobile::TryConvertFromDummy);
+    INSTALL_LTCG_HOOK(0xBFDBA0, BFDBA0, &CAutomobile::SetTaxiLight, "CAutomobile::SetTaxiLight");
+    INSTALL_LTCG_HOOK(0xBFE2E0, BFE2E0, &CAutomobile::SaveStateSnapshot, "CAutomobile::SaveStateSnapshot");
+    INSTALL_LTCG_HOOK(0xBFE2F0, BFE2F0, &CAutomobile::LoadStateSnapshot, "CAutomobile::LoadStateSnapshot");
+    INSTALL_LTCG_HOOK(0xBFE300, BFE300, &CAutomobile::IsSubmergingInWater, "CAutomobile::IsSubmergingInWater");
+    INSTALL_LTCG_HOOK(0xBFD930, BFD930, &CAutomobile::GetSeatLayoutType, "CAutomobile::GetSeatLayoutType");
+    INSTALL_LTCG_HOOK(0xBFD8F0, BFD8F0, &CAutomobile::UpdatePhysicsInsts, "CAutomobile::UpdatePhysicsInsts");
+    INSTALL_LTCG_HOOK(0xBFE050, BFE050, &CAutomobile::ResetWheels, "CAutomobile::ResetWheels");
+    INSTALL_LTCG_HOOK(0xC00B50, C00B50, &CAutomobile::CreateNetworkObject, "CAutomobile::CreateNetworkObject");
+    INSTALL_LTCG_HOOK(0xBFDBC0, BFDBC0, &CAutomobile::TriggerHorn, "CAutomobile::TriggerHorn");
+    INSTALL_LTCG_HOOK(0xBFF9A0, BFF9A0, &CAutomobile::TryConvertFromDummy, "CAutomobile::TryConvertFromDummy");
 
     // Slice 2
-    Core::Hook::Install(0xBFE330, &CAutomobile::Ctor);
-    Core::Hook::Install(0xC012B0, &CAutomobile::ScalarDeletingDtor);
-    Core::Hook::Install(0xBFCF50, &CAutomobile::SetModelIndex);
-    Core::Hook::Install(0xC03630, &CAutomobile::ProcessLightsWrapper);
-    Core::Hook::Install(0xC03560, &CAutomobile::IsMovingAndEligibleForCleanup);
-    Core::Hook::Install(0xC00450, &CAutomobile::UpdateWheelBoneOffsets);
-    Core::Hook::Install(0xC00580, &CAutomobile::ProcessPlayerProximityAlarm);
-    Core::Hook::Install(0xBFEB00, &CAutomobile::DetachFromDummyInst);
-    Core::Hook::Install(0xBFEA30, &CAutomobile::SyncDummyPhysicsInst);
-    Core::Hook::Install(0xBFF890, &CAutomobile::CanConvertToReal);
-    Core::Hook::Install(0xBFED30, &CAutomobile::FinalizeConvertFromDummy);
-    Core::Hook::Install(0xC03240, &CAutomobile::TryConvertToReal);
+    INSTALL_LTCG_HOOK(0xBFE330, BFE330, &CAutomobile::Ctor, "CAutomobile::Ctor");
+    INSTALL_LTCG_HOOK(0xC012B0, C012B0, &CAutomobile::ScalarDeletingDtor, "CAutomobile::ScalarDeletingDtor");
+    INSTALL_LTCG_HOOK(0xBFCF50, BFCF50, &CAutomobile::SetModelIndex, "CAutomobile::SetModelIndex");
+    INSTALL_LTCG_HOOK(0xC03630, C03630, &CAutomobile::ProcessLightsWrapper, "CAutomobile::ProcessLightsWrapper");
+    INSTALL_LTCG_HOOK(0xC03560, C03560, &CAutomobile::IsMovingAndEligibleForCleanup, "CAutomobile::IsMovingAndEligibleForCleanup");
+    INSTALL_LTCG_HOOK(0xC00450, C00450, &CAutomobile::UpdateWheelBoneOffsets, "CAutomobile::UpdateWheelBoneOffsets");
+    INSTALL_LTCG_HOOK(0xC00580, C00580, &CAutomobile::ProcessPlayerProximityAlarm, "CAutomobile::ProcessPlayerProximityAlarm");
+    INSTALL_LTCG_HOOK(0xBFEB00, BFEB00, &CAutomobile::DetachFromDummyInst, "CAutomobile::DetachFromDummyInst");
+    INSTALL_LTCG_HOOK(0xBFEA30, BFEA30, &CAutomobile::SyncDummyPhysicsInst, "CAutomobile::SyncDummyPhysicsInst");
+    INSTALL_LTCG_HOOK(0xBFF890, BFF890, &CAutomobile::CanConvertToReal, "CAutomobile::CanConvertToReal");
+    INSTALL_LTCG_HOOK(0xBFED30, BFED30, &CAutomobile::FinalizeConvertFromDummy, "CAutomobile::FinalizeConvertFromDummy");
+    INSTALL_LTCG_HOOK(0xC03240, C03240, &CAutomobile::TryConvertToReal, "CAutomobile::TryConvertToReal");
 
     // Slice 3 (Remaining 20 functions)
-    Core::Hook::Install(0xBFC020, &CAutomobile::UpdateCarAI);
-    Core::Hook::Install(0xBFCDB0, &CAutomobile::Dtor);
-    Core::Hook::Install(0xBFD000, &CAutomobile::InitWheels);
-    Core::Hook::Install(0xBFD450, &CAutomobile::ProcessAirControlAndRollover);
-    Core::Hook::Install(0xBFD970, &CAutomobile::BlowUpCarCutSceneNoExtras);
-    Core::Hook::Install(0xBFDC40, &CAutomobile::ProcessBlockedCarDialogue);
-    Core::Hook::Install(0xBFDEB0, &CAutomobile::ProcessAutoCloseDoors);
-    Core::Hook::Install(0xBFE0A0, &CAutomobile::InitDoors);
-    Core::Hook::Install(0xBFE480, &CAutomobile::UpdateWheelBounds);
-    Core::Hook::Install(0xBFE870, &CAutomobile::ProcessControl);
-    Core::Hook::Install(0xBFEBB0, &CAutomobile::ConvertToDummy);
-    Core::Hook::Install(0xBFEE70, &CAutomobile::ProcessSpecialSystems);
-    Core::Hook::Install(0xBFF470, &CAutomobile::PreRender);
-    Core::Hook::Install(0xBFF9D0, &CAutomobile::ProcessPlayerControlInputs);
-    Core::Hook::Install(0xBFFE10, &CAutomobile::BlowUpCar);
-    Core::Hook::Install(0xC00680, &CAutomobile::ProcessWheelProbes);
-    Core::Hook::Install(0xC00BA0, &CAutomobile::InitPhysics);
-    Core::Hook::Install(0xC00D00, &CAutomobile::ProcessVehicleControl);
-    Core::Hook::Install(0xC012E0, &CAutomobile::ProcessPhysics);
-    Core::Hook::Install(0xC01FE0, &CAutomobile::PlaceOnRoadProperly);
+    INSTALL_LTCG_HOOK(0xBFC020, BFC020, &CAutomobile::UpdateCarAI, "CAutomobile::UpdateCarAI");
+    INSTALL_LTCG_HOOK(0xBFCDB0, BFCDB0, &CAutomobile::Dtor, "CAutomobile::Dtor");
+    INSTALL_LTCG_HOOK(0xBFD000, BFD000, &CAutomobile::InitWheels, "CAutomobile::InitWheels");
+    INSTALL_LTCG_HOOK(0xBFD450, BFD450, &CAutomobile::ProcessAirControlAndRollover, "CAutomobile::ProcessAirControlAndRollover");
+    INSTALL_LTCG_HOOK(0xBFD970, BFD970, &CAutomobile::BlowUpCarCutSceneNoExtras, "CAutomobile::BlowUpCarCutSceneNoExtras");
+    INSTALL_LTCG_HOOK(0xBFDC40, BFDC40, &CAutomobile::ProcessBlockedCarDialogue, "CAutomobile::ProcessBlockedCarDialogue");
+    INSTALL_LTCG_HOOK(0xBFDEB0, BFDEB0, &CAutomobile::ProcessAutoCloseDoors, "CAutomobile::ProcessAutoCloseDoors");
+    INSTALL_LTCG_HOOK(0xBFE0A0, BFE0A0, &CAutomobile::InitDoors, "CAutomobile::InitDoors");
+    INSTALL_LTCG_HOOK(0xBFE480, BFE480, &CAutomobile::UpdateWheelBounds, "CAutomobile::UpdateWheelBounds");
+    INSTALL_LTCG_HOOK(0xBFE870, BFE870, &CAutomobile::ProcessControl, "CAutomobile::ProcessControl");
+    INSTALL_LTCG_HOOK(0xBFEBB0, BFEBB0, &CAutomobile::ConvertToDummy, "CAutomobile::ConvertToDummy");
+    INSTALL_LTCG_HOOK(0xBFEE70, BFEE70, &CAutomobile::ProcessSpecialSystems, "CAutomobile::ProcessSpecialSystems");
+    INSTALL_LTCG_HOOK(0xBFF470, BFF470, &CAutomobile::PreRender, "CAutomobile::PreRender");
+    INSTALL_LTCG_HOOK(0xBFF9D0, BFF9D0, &CAutomobile::ProcessPlayerControlInputs, "CAutomobile::ProcessPlayerControlInputs");
+    INSTALL_LTCG_HOOK(0xBFFE10, BFFE10, &CAutomobile::BlowUpCar, "CAutomobile::BlowUpCar");
+    INSTALL_LTCG_HOOK(0xC00680, C00680, &CAutomobile::ProcessWheelProbes, "CAutomobile::ProcessWheelProbes");
+    INSTALL_LTCG_HOOK(0xC00BA0, C00BA0, &CAutomobile::InitPhysics, "CAutomobile::InitPhysics");
+    INSTALL_LTCG_HOOK(0xC00D00, C00D00, &CAutomobile::ProcessVehicleControl, "CAutomobile::ProcessVehicleControl");
+    INSTALL_LTCG_HOOK(0xC012E0, C012E0, &CAutomobile::ProcessPhysics, "CAutomobile::ProcessPhysics");
+    INSTALL_LTCG_HOOK(0xC01FE0, C01FE0, &CAutomobile::PlaceOnRoadProperly, "CAutomobile::PlaceOnRoadProperly");
 
     // Extra vtable (0xDB3C3C) slots
-    Core::Hook::Install(0x8B8720, &CAutomobile::GetDummyCollider);
-    Core::Hook::Install(0x8B4D70, &CAutomobile::GetNetworkObjectType);
-    Core::Hook::Install(0x8B8710, &CAutomobile::GetGroundZOffset);
-    Core::Hook::Install(0xAAAF20, &CAutomobile::VtblStub_AAAF20);
+    INSTALL_LTCG_HOOK(0x8B8720, 8B8720, &CAutomobile::GetDummyCollider, "CAutomobile::GetDummyCollider");
+    INSTALL_LTCG_HOOK(0x8B4D70, 8B4D70, &CAutomobile::GetNetworkObjectType, "CAutomobile::GetNetworkObjectType");
+    INSTALL_LTCG_HOOK(0x8B8710, 8B8710, &CAutomobile::GetGroundZOffset, "CAutomobile::GetGroundZOffset");
+    INSTALL_LTCG_HOOK(0xAAAF20, AAAF20, &CAutomobile::VtblStub_AAAF20, "CAutomobile::VtblStub_AAAF20");
 
     Core::Log::Info("CAutomobile hooks installed (46 functions)");
 }
