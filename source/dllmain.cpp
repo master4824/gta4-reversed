@@ -1,4 +1,4 @@
-﻿#include "StdInc.h"
+#include "StdInc.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
 #include "Core/Vector.h"
@@ -18,6 +18,11 @@
 #include "Game/PedIntelligence.h"
 #include "Game/Vehicle.h"
 #include "Game/Automobile.h"
+#include "Game/Bike.h"
+#include "Game/Boat.h"
+#include "Game/Heli.h"
+#include "Game/Train.h"
+#include "Game/Plane.h"
 #include "Game/Object.h"
 #include "Game/PedMoveBlend.h"
 #include "Game/PedAudio.h"
@@ -71,6 +76,10 @@ namespace {
                                                        PTRANSLATE_ADDRESS_ROUTINE64);
     using SymFunctionTableAccess64Fn   = PVOID(WINAPI*)(HANDLE, DWORD64);
     using SymGetModuleBase64Fn         = DWORD64(WINAPI*)(HANDLE, DWORD64);
+    using MiniDumpWriteDumpFn          = BOOL(WINAPI*)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE,
+                                                       PMINIDUMP_EXCEPTION_INFORMATION,
+                                                       PMINIDUMP_USER_STREAM_INFORMATION,
+                                                       PMINIDUMP_CALLBACK_INFORMATION);
 
     struct DbgHelpApi {
         HMODULE                    mod = nullptr;
@@ -81,6 +90,7 @@ namespace {
         StackWalk64Fn              pStackWalk64 = nullptr;
         SymFunctionTableAccess64Fn pSymFunctionTableAccess64 = nullptr;
         SymGetModuleBase64Fn       pSymGetModuleBase64 = nullptr;
+        MiniDumpWriteDumpFn        pMiniDumpWriteDump = nullptr;
         bool                       triedInit = false;
         bool                       ready = false;
     } g_DbgHelp{};
@@ -171,6 +181,7 @@ namespace {
         g_DbgHelp.pStackWalk64 = reinterpret_cast<StackWalk64Fn>(GetProcAddress(g_DbgHelp.mod, "StackWalk64"));
         g_DbgHelp.pSymFunctionTableAccess64 = reinterpret_cast<SymFunctionTableAccess64Fn>(GetProcAddress(g_DbgHelp.mod, "SymFunctionTableAccess64"));
         g_DbgHelp.pSymGetModuleBase64 = reinterpret_cast<SymGetModuleBase64Fn>(GetProcAddress(g_DbgHelp.mod, "SymGetModuleBase64"));
+        g_DbgHelp.pMiniDumpWriteDump = reinterpret_cast<MiniDumpWriteDumpFn>(GetProcAddress(g_DbgHelp.mod, "MiniDumpWriteDump"));
 
         if (!g_DbgHelp.pSymInitialize || !g_DbgHelp.pSymFromAddr) {
             return;
@@ -369,6 +380,125 @@ static bool FormatAddressDetailed(uintptr_t addr, char* out, size_t outSize) {
     return true;
 }
 
+static bool IsExecutableAddress(uintptr_t addr) {
+        if (addr < 0x10000u) {
+            return false;
+        }
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(reinterpret_cast<LPCVOID>(addr), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT) {
+            return false;
+        }
+        if (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) {
+            return false;
+        }
+        return (mbi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)) != 0;
+    }
+
+static bool TryReadRttiNameFromObject(uintptr_t objAddr, uintptr_t& outVtbl, char* outRtti, size_t outRttiSize) {
+        outVtbl = 0;
+        if (outRtti && outRttiSize > 0) {
+            outRtti[0] = '\0';
+        }
+        if (!IsReadableMemory(objAddr, sizeof(uintptr_t))) {
+            return false;
+        }
+        const uintptr_t vtbl = *reinterpret_cast<const uintptr_t*>(objAddr);
+        const bool vtblInGame = (g_GameRange.start != 0 && vtbl >= g_GameRange.start && vtbl < g_GameRange.end);
+        const bool vtblInSelf = (g_SelfRange.start != 0 && vtbl >= g_SelfRange.start && vtbl < g_SelfRange.end);
+        if (!vtblInGame && !vtblInSelf) {
+            return false;
+        }
+        if (!IsReadableMemory(vtbl - sizeof(uintptr_t), sizeof(uintptr_t) * 2)) {
+            return false;
+        }
+        // First vtable slot should point to executable code
+        const uintptr_t slot0 = *reinterpret_cast<const uintptr_t*>(vtbl);
+        if (!IsExecutableAddress(slot0)) {
+            return false;
+        }
+        outVtbl = vtbl;
+
+        // MSVC 32-bit RTTI: vtbl[-1] -> CompleteObjectLocator -> +0xC = TypeDescriptor -> +0x8 = name
+        const uintptr_t col = *reinterpret_cast<const uintptr_t*>(vtbl - sizeof(uintptr_t));
+        if (IsReadableMemory(col, 0x14)) {
+            const uint32 sig = *reinterpret_cast<const uint32*>(col);
+            const uintptr_t td = *reinterpret_cast<const uintptr_t*>(col + 0x0C);
+            if (sig == 0 && IsReadableMemory(td + 8, 64)) {
+                const char* rawName = reinterpret_cast<const char*>(td + 8);
+                if (rawName[0] == '.' && rawName[1] == '?' && rawName[2] == 'A') {
+                    size_t len = 0;
+                    while (len + 1 < outRttiSize && rawName[len] >= 0x20 && rawName[len] < 0x7F) {
+                        outRtti[len] = rawName[len];
+                        ++len;
+                    }
+                    outRtti[len] = '\0';
+                }
+            }
+        }
+        return true;
+    }
+
+static void DumpCodeBytes(const char* label, uintptr_t addr, size_t beforeBytes, size_t afterBytes) {
+        if (addr <= beforeBytes || !IsReadableMemory(addr - beforeBytes, beforeBytes + afterBytes)) {
+            return;
+        }
+        char hexBuf[256]{};
+        size_t pos = 0;
+        const auto* bytes = reinterpret_cast<const uint8*>(addr - beforeBytes);
+        const size_t total = beforeBytes + afterBytes;
+        for (size_t i = 0; i < total && pos + 4 < sizeof(hexBuf); ++i) {
+            if (i == beforeBytes) {
+                pos += std::snprintf(hexBuf + pos, sizeof(hexBuf) - pos, "[%02X] ", bytes[i]);
+            } else {
+                pos += std::snprintf(hexBuf + pos, sizeof(hexBuf) - pos, "%02X ", bytes[i]);
+            }
+        }
+        Core::Log::Error("  %s @ 0x%08X: %s", label, static_cast<uint32>(addr), hexBuf);
+    }
+
+static void WriteCrashMinidump(EXCEPTION_POINTERS* ex) {
+        if (!g_DbgHelp.pMiniDumpWriteDump || !ex) {
+            return;
+        }
+        static volatile LONG s_dumpWritten = 0;
+        if (InterlockedCompareExchange(&s_dumpWritten, 1, 0) != 0) {
+            return;
+        }
+        char dumpPath[MAX_PATH]{};
+        if (g_SelfModule && GetModuleFileNameA(g_SelfModule, dumpPath, sizeof(dumpPath))) {
+            char* lastSlash = nullptr;
+            for (char* p = dumpPath; *p; ++p) {
+                if (*p == '\\' || *p == '/') {
+                    lastSlash = p;
+                }
+            }
+            if (lastSlash) {
+                std::snprintf(lastSlash + 1, sizeof(dumpPath) - static_cast<size_t>((lastSlash + 1) - dumpPath), "gta4_reversed_crash.dmp");
+            } else {
+                std::snprintf(dumpPath, sizeof(dumpPath), "gta4_reversed_crash.dmp");
+            }
+        } else {
+            std::snprintf(dumpPath, sizeof(dumpPath), "gta4_reversed_crash.dmp");
+        }
+
+        HANDLE hFile = CreateFileA(dumpPath, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (hFile == INVALID_HANDLE_VALUE) {
+            return;
+        }
+
+        MINIDUMP_EXCEPTION_INFORMATION mei{};
+        mei.ThreadId = GetCurrentThreadId();
+        mei.ExceptionPointers = ex;
+        mei.ClientPointers = FALSE;
+
+        const MINIDUMP_TYPE dumpType = static_cast<MINIDUMP_TYPE>(
+            MiniDumpNormal | MiniDumpWithIndirectlyReferencedMemory | MiniDumpWithThreadInfo);
+        if (g_DbgHelp.pMiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), hFile, dumpType, &mei, nullptr, nullptr)) {
+            Core::Log::Error("Minidump saved: %s", dumpPath);
+        }
+        CloseHandle(hFile);
+    }
+
 static void AnnotateValue(uint32 val, uint32 esp, char* out, size_t outSize) {
     if (val == 0) {
         std::snprintf(out, outSize, "NULL");
@@ -391,8 +521,23 @@ static void AnnotateValue(uint32 val, uint32 esp, char* out, size_t outSize) {
     if (FormatAddressDetailed(val, out, outSize)) {
         return;
     }
+
     MEMORY_BASIC_INFORMATION mbi{};
     if (VirtualQuery(reinterpret_cast<LPCVOID>(val), &mbi, sizeof(mbi)) && mbi.State == MEM_COMMIT) {
+        uintptr_t vtbl = 0;
+        char rtti[96]{};
+        if (TryReadRttiNameFromObject(val, vtbl, rtti, sizeof(rtti))) {
+            char vtblInfo[192]{};
+            FormatAddressDetailed(vtbl, vtblInfo, sizeof(vtblInfo));
+            if (rtti[0]) {
+                std::snprintf(out, outSize, "[MEM prot=0x%02lX] vtbl=%s RTTI=\"%s\"",
+                    static_cast<unsigned long>(mbi.Protect), vtblInfo, rtti);
+            } else {
+                std::snprintf(out, outSize, "[MEM prot=0x%02lX] vtbl=%s",
+                    static_cast<unsigned long>(mbi.Protect), vtblInfo);
+            }
+            return;
+        }
         std::snprintf(out, outSize, "[MEM prot=0x%02lX]", static_cast<unsigned long>(mbi.Protect));
         return;
     }
@@ -487,6 +632,32 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
     }
 
     if (IsReadableMemory(static_cast<uintptr_t>(ctx->Esp), 4)) {
+        const uintptr_t ret0 = *reinterpret_cast<const uintptr_t*>(ctx->Esp);
+        Core::Log::Error("Code Bytes:");
+        DumpCodeBytes("EIP", addr, 8, 16);
+        if (IsExecutableAddress(ret0)) {
+            DumpCodeBytes("[ESP] Caller", ret0, 12, 8);
+        }
+
+        Core::Log::Error("Stack Return Addresses (executable code pointers in ESP..ESP+0x400):");
+        int retCount = 0;
+        for (int i = 0; i < 256; ++i) {
+            const uintptr_t sp = static_cast<uintptr_t>(ctx->Esp) + static_cast<uintptr_t>(i * 4);
+            if (!IsReadableMemory(sp, 4)) {
+                break;
+            }
+            const uint32 val = *reinterpret_cast<const uint32*>(sp);
+            if (IsExecutableAddress(val)) {
+                char codeInfo[384]{};
+                if (FormatAddressDetailed(val, codeInfo, sizeof(codeInfo))) {
+                    Core::Log::Error("  Ret[+%03X]: 0x%08X (%s)", i * 4, val, codeInfo);
+                    if (++retCount >= 24) {
+                        break;
+                    }
+                }
+            }
+        }
+
         Core::Log::Error("Raw Stack (ESP, 0x100 bytes / 64 dwords):");
         for (int i = 0; i < 64; ++i) {
             const uintptr_t sp = static_cast<uintptr_t>(ctx->Esp) + static_cast<uintptr_t>(i * 4);
@@ -499,6 +670,8 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
             Core::Log::Error("  Stack[+%02X]: 0x%08X (%s)", i * 4, val, stackMod);
         }
     }
+
+    WriteCrashMinidump(ex);
 
     t_inCrashHandler = false;
     return EXCEPTION_CONTINUE_SEARCH;
@@ -679,11 +852,14 @@ static void InitPlugin() {
     CPedAudio::InjectHooks();
     CVehicle::InjectHooks();
     CAutomobile::InjectHooks();
+    CBike::InjectHooks();
+    CBoat::InjectHooks();
+    CHeli::InjectHooks();
+    CTrain::InjectHooks();
+    CPlane::InjectHooks();
     CObject::InjectHooks();
     CLoadingScreens::InjectHooks();
-#if 0 // QuickCheck sandbox mode: keep physics 100% original in-game
     CWorld::InjectHooks();
-#endif
     CWeaponInfo::InjectHooks();
     CCam::InjectHooks();
     rage::fiStream::InjectHooks();

@@ -30,6 +30,11 @@ set(CORE_AND_GAME_SOURCES
     source/Game/PedAudio.cpp
     source/Game/Vehicle.cpp
     source/Game/Automobile.cpp
+    source/Game/Bike.cpp
+    source/Game/Boat.cpp
+    source/Game/Heli.cpp
+    source/Game/Train.cpp
+    source/Game/Plane.cpp
     source/Game/Object.cpp
     source/Game/LoadingScreens.cpp
     source/Game/World.cpp
