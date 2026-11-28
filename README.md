@@ -43,7 +43,7 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/Entity.cpp` | 85 | 173 | |
 | Game | `source/Game/EventHandler.cpp` | 55 | 50 | |
 | Game | `source/Game/Explosion.cpp` | 64 | 263 | |
-| Game | `source/Game/FactoriesMisc.cpp` | 61 | 159 | `CPedTargetting` `VFunc03..05/13` currently disabled |
+| Game | `source/Game/FactoriesMisc.cpp` | 61 | 159 | |
 | Game | `source/Game/FileMgr.cpp` | 19 | 39 | |
 | Game | `source/Game/Fire.cpp` | 41 | 79 | |
 | Game | `source/Game/Font.cpp` | 71 | 26 | |

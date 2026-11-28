@@ -659,6 +659,7 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
     if (hasHit)
     {
         alignas(16) uint32 hitResults[24]{};
+        hitResults[19] = 0x0000FFFFu;
         if (Core::Hook::Call<int32>(0x00991D00, ownerPos, targetPos, m_pOwnerPed, hitResults, 32, 1, 4))
         {
             void* hitEnt = Core::Hook::Call<void*>(0x00A72220, hitResults[0]);
@@ -666,11 +667,11 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
                 CallVTable<bool>(this, 10, hitEnt) &&
                 *reinterpret_cast<const uint8*>(reinterpret_cast<uintptr_t>(hitEnt) + 0x211) == 0)
             {
-                entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFFBu) | 3u;
+                entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFF8u) | 3u;
                 return 1;
             }
         }
-        entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFF9u) | 1u;
+        entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFF8u) | 1u;
         return 1;
     }
 
@@ -793,9 +794,12 @@ void** __thiscall CPedTargetting::VFunc05_Impl(const int32* a2)
                     if ((range * range) > (dx * dx + dy * dy + dz * dz))
                     {
                         void* playerInfo = *reinterpret_cast<void**>(targetBase + 0x228);
-                        void* wanted = playerInfo ? reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(playerInfo) + 0x60) : nullptr;
-                        const int32 wantedLevel = Core::Hook::CallMethod<int32>(0x00920FF0, wanted);
-                        Core::Hook::CallMethod<void>(0x00921A50, wanted, mat + 12, wantedLevel, 1);
+                        if (playerInfo)
+                        {
+                            void* wanted = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(playerInfo) + 0x60);
+                            const int32 wantedLevel = Core::Hook::CallMethod<int32>(0x00920FF0, wanted);
+                            Core::Hook::CallMethod<void>(0x00921A50, wanted, mat + 12, wantedLevel, 1);
+                        }
                     }
                 }
 
@@ -983,7 +987,7 @@ void __thiscall CPedTargetting::VFunc13_Impl()
             Core::StaticRef<float>(0x00F22B2C), 2000, ownerPos, targetPos);
         if (res == 1)
         {
-            entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFF9u) | 1u;
+            entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFF8u) | 1u;
             entry.m_nFlags2C &= ~1u;
             entry.m_bNeedsUpdate = 0;
         }
@@ -993,7 +997,7 @@ void __thiscall CPedTargetting::VFunc13_Impl()
             const float dy = ownerPos[1] - targetPos[1];
             const float dz = ownerPos[2] - targetPos[2];
             const bool closeRange = (dx * dx + dy * dy + dz * dz) < Core::StaticRef<float>(0x00DCB2A0);
-            entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFFAu) | 2u;
+            entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFF8u) | 2u;
             entry.m_bNeedsUpdate = 0;
             if (closeRange)
                 entry.m_nFlags2C |= 1u;
@@ -1020,8 +1024,8 @@ void   CPedTargetting::VFunc13()                           { VFunc13_Impl(); }
 void CPedTargetting::InjectHooks()
 {
     Core::Hook::Install(0x00C87E70, &CPedTargetting::Destructor);
-    // Core::Hook::Install(0x00C87EF0, &CPedTargetting::VFunc13_Impl);
-    // Core::Hook::Install(0x00C88090, &CPedTargetting::VFunc04_Impl);
+    Core::Hook::Install(0x00C87EF0, &CPedTargetting::VFunc13_Impl);
+    Core::Hook::Install(0x00C88090, &CPedTargetting::VFunc04_Impl);
     Core::Hook::Install(0x00C88100, &CPedTargetting::VFunc07_Impl);
     Core::Hook::Install(0x00C88210, &CPedTargetting::VFunc08_Impl);
     Core::Hook::Install(0x00C88560, &CPedTargetting::VFunc09_Impl);
@@ -1030,9 +1034,9 @@ void CPedTargetting::InjectHooks()
     Core::Hook::Install(0x00C88630, &CPedTargetting::VFunc06_Impl);
     Core::Hook::Install(0x00C888B0, &CPedTargetting::VFunc02_Ped_Impl);
     Core::Hook::Install(0x00C89000, &CPedTargetting::Constructor);
-    // Core::Hook::Install(0x00C89070, &CPedTargetting::VFunc03_Impl);
+    Core::Hook::Install(0x00C89070, &CPedTargetting::VFunc03_Impl);
     Core::Hook::Install(0x00C89AE0, &CPedTargetting::VFunc12_Ped_Impl);
-    // Core::Hook::Install(0x00C89B50, &CPedTargetting::VFunc05_Impl);
+    Core::Hook::Install(0x00C89B50, &CPedTargetting::VFunc05_Impl);
     Core::Hook::Install(0x00C89F20, &CPedTargetting::VFunc01_Ped_Impl);
     Core::Hook::Install(0x00C8A030, &CPedTargetting::ScalarDeletingDestructor_Impl);
 }
