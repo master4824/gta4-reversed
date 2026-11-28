@@ -8,6 +8,23 @@ struct ModelHashEntry
 };
 VALIDATE_SIZE(ModelHashEntry, 8);
 
+struct CModelInfoStore
+{
+    uint32 m_nCapacity = 0;
+    uint32 m_nCount = 0;
+    void*  m_pData = nullptr;
+};
+VALIDATE_SIZE(CModelInfoStore, 0x0C);
+
+struct CTimeInfo
+{
+    uint32 m_nTimeFlags = 0;
+    int32  m_nOtherTimeModel = -1;
+
+    void* __thiscall FindOtherTimeModel(const char* modelName);
+};
+VALIDATE_SIZE(CTimeInfo, 0x08);
+
 class CBaseModelInfo
 {
 public:
@@ -24,9 +41,17 @@ public:
     uint32  m_nIDEFlags = 0;               // +0x40
     int32   m_nRefCount = 0;               // +0x44
     int16   m_nTexDictionary = -1;         // +0x48
-    uint8   m_pad4A[0x0C]{};               // +0x4A..+0x55
+    int16   m_n2dEffectIndex = -1;         // +0x4A
+    int16   m_nNumSubEntries = 0;          // +0x4C
+    int16   m_nFirstSubEntry = -1;         // +0x4E
+    int16   m_nUnk50 = -2;                 // +0x50
+    int16   m_nColIndex = -1;              // +0x52
+    int16   m_nDwdSlot = -1;               // +0x54
     int16   m_nAnimIndex = -1;             // +0x56
-    uint8   m_pad58[0x08]{};               // +0x58..+0x5F
+    int16   m_nBlendShapeSlot = -1;        // +0x58
+    uint8   m_nNum2dEffects = 0;           // +0x5A
+    uint8   m_nFlags2 = 0;                 // +0x5B
+    uint32  m_nUnk5C = 0;                  // +0x5C
 
     uint8 GetModelType()
     {
@@ -34,8 +59,44 @@ public:
         return reinterpret_cast<Fn>(m_vftable[3])(this);
     }
 
-    int32 __thiscall SetTexDictionary(const char* txdName);
-    int32 __thiscall SetAnimGroup(const char* animGroup);
+    void   __thiscall Init();
+    void   __thiscall Shutdown();
+    bool   __thiscall InitShaderEffect();
+    void   __thiscall ShutdownShaderEffect();
+    void   __thiscall AddRef();
+    void   __thiscall RemoveRef();
+    int32  __thiscall GetNumSubEntries4C() const;
+    void   __thiscall DeleteDrawable();
+    void   __thiscall UpdateBoundMaterialFlags(void* phBound);
+    void*  __thiscall ExtendBounds(const float* phBound);
+    void   __thiscall Defrag(void* defragMap);
+    int32  __thiscall GetNumEmbedded2dEffects() const;
+    int32  __thiscall GetTotalNum2dEffects() const;
+    void*  __thiscall Get2dEffect(int32 index);
+    uint8  __thiscall Add2dEffect(void** effectSlotPtr);
+    void*  __thiscall GetSubEntry4E(int32 index);
+    void   __thiscall AddSubEntry4E(void* entryPtr);
+    uint8  __thiscall SetDrawable(void* drawable);
+    void   __thiscall AddColRef();
+    void   __thiscall RemoveColRef();
+    int32  __thiscall Count2dEffectsOfType(int32 type);
+    int32  __thiscall SetTexDictionary(const char* txdName);
+    int32  __thiscall SetDrawableDictionary(const char* dwdName);
+    void   __thiscall SetPhysics(void* phArchetype, int16 colIndex);
+    void   __thiscall SetFragType(void* fragType);
+    int32  __thiscall SetAnimGroup(const char* animGroup);
+    int32  __thiscall SetBlendShapeDict(const char* name);
+
+    void   __thiscall InitInstanceModelInfo();
+    void   __thiscall CallVirtualShutdown();
+    static uint8 __fastcall GetPedModelType(void*);
+    static int32 __fastcall GetPedField70(const uint32* self);
+    static int32 __fastcall GetPedField78(const uint32* self);
+    static int32 __fastcall GetPedByte134(const uint8* self, void*, int32 idx);
+    static uint8 __fastcall GetVehicleModelType(void*);
+    static uint8 __fastcall GetTimeModelType(void*);
+    static void* __fastcall GetTimeInfoPtr(uint8* self);
+    static uint8 __fastcall GetWeaponModelType(void*);
 };
 
 VALIDATE_SIZE(CBaseModelInfo, 0x60);
@@ -134,4 +195,61 @@ public:
     static int32           __cdecl GetModelRefCount(int32 modelIndex);
     static void*           __cdecl GetModelDrawData(int32 modelIndex);
     static void*           __cdecl GetModelFragType(int32 modelIndex);
+
+    static void* __fastcall InitSeatSubStruct(uint32* self);
+    static void            __cdecl RemoveDrawable(int32 modelIndex);
+    static void            __cdecl RemoveFragType(int32 modelIndex);
+    static void            __cdecl AddModelRef(int32 modelIndex);
+    static void            __cdecl RemoveModelRef(int32 modelIndex);
+    static void            __cdecl Init();
+    static bool            __cdecl PlaceFragType(int32 modelIndex, void* fragType);
+
+    static void*           __cdecl GetPedModelStore();
+    static void*           __cdecl GetVehicleModelStore();
+    static CModelInfoStore* __cdecl Get2dEffectPtrStore();
+    static CModelInfoStore* __cdecl GetStore_F2C1A0();
+    static CModelInfoStore* __cdecl GetStore_F2C17C();
+    static CModelInfoStore* __cdecl GetStore_F2C170();
+    static CModelInfoStore* __cdecl GetStore_F2C188();
+    static void*           __cdecl GetStore_F2C1AC();
+    static void*           __cdecl GetStore_F2C1B8();
+    static void*           __cdecl GetStore_1615810();
+    static void*           __cdecl GetStore_F2C1C4();
+    static void*           __cdecl GetStore_F2C1D0();
+    static void*           __cdecl GetStore_F2C1DC();
+    static void*           __cdecl GetStore_F2C1E8();
+    static void*           __cdecl GetStore_F2C1F4();
+    static void*           __cdecl GetStore_F2C200();
+    static void*           __cdecl GetStore_F2C20C();
+    static void*           __cdecl GetStore_F2C218();
+    static void*           __cdecl GetStore_F2C224();
+    static void*           __cdecl GetStore_F2C230();
+
+    static void            __cdecl Shutdown();
+    static void*           __cdecl AllocStoreEntry_F2C170();
+    static bool            __cdecl LoadDrawable(int32 modelIndex, void* rscMap, int32 arg3);
+    static bool            __cdecl PlaceDrawable(int32 modelIndex, void* drawable);
+    static bool            __cdecl DefragCompleteDrawable(int32 modelIndex, void* oldPtr, void* defragMap);
+    static bool            __cdecl LoadFragType(int32 modelIndex, void* rscMap, int32 arg3);
+    static bool            __cdecl DefragCompleteFragType(int32 modelIndex, void* rscInfo, void* defragMap);
+    static void            __cdecl ResetPedModels();
+    static bool            __cdecl PlaceLodDrawable(int32 modelIndex);
+    static void            __cdecl ShutdownModelInfoData();
+    static CBaseModelInfo* __cdecl GetModelInfoFromName(const char* name, int32* outIndex);
+    static bool            __cdecl LoadFragTypeFromFile(int32 modelIndex, const char* path);
+
+    static CBaseModelInfo* __cdecl AddBaseModel(const char* name);
+    static CBaseModelInfo* __cdecl AddInstanceModel(const char* name);
+    static CBaseModelInfo* __cdecl AddTimeModel(const char* name);
+    static CBaseModelInfo* __cdecl AddWeaponModel(const char* name);
+    static CBaseModelInfo* __cdecl AddVehicleModel(const char* name);
+    static CBaseModelInfo* __cdecl AddPedModel(const char* name);
+    static CBaseModelInfo* __cdecl AddMloModel(const char* name);
+    static int32           __cdecl FindOrAddModelIndex(const char* name);
+
+    static void            __cdecl RemoveColPoolRef(int32 slot);
+    static int32           __cdecl FindBlendShapeSlotByHash(uint32 hash);
+    static int32           __cdecl AddBlendShapeSlot(const char* name);
+    static int32           __cdecl FindBlendShapeSlot(const char* name);
+    static int32           __cdecl FindOrAddBlendShapeSlot(const char* name);
 };

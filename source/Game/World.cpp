@@ -20,9 +20,10 @@ void CPhysicsWorld::InjectHooks()
     INSTALL_LTCG_HOOK(0x518A50, 518A50, &CPhysicsWorld::UpdateCacheEntryContext, "CPhysicsWorld::UpdateCacheEntryContext");
     INSTALL_LTCG_HOOK(0x518A70, 518A70, &CPhysicsWorld::ApplyImpulse,            "CPhysicsWorld::ApplyImpulse");
     INSTALL_LTCG_HOOK(0x518C10, 518C10, &CPhysicsWorld::ApplyScaledImpulse,      "CPhysicsWorld::ApplyScaledImpulse");
+    Core::Hook::Install(0x51A090, &CPhysicsWorld::IsActive);
     INSTALL_LTCG_HOOK(0x51A0E0, 51A0E0, &CPhysicsWorld::GetComponentHealth,      "CPhysicsWorld::GetComponentHealth");
 
-    Core::Log::Info("CPhysicsWorld hooks installed (4 functions; 5 skipped)");
+    Core::Log::Info("CPhysicsWorld hooks installed (5 functions; 4 skipped)");
 }
 
 void CWorld::InjectHooks()
@@ -178,4 +179,26 @@ float __thiscall CPhysicsWorld::GetComponentHealth(int32 componentIdx)
         }
     }
     return ours;
+}
+
+// 0x51A090 (retn)
+uint8 __thiscall CPhysicsWorld::IsActive()
+{
+    if ((m_nFragFlags & 2u) == 0)
+        return 1;
+    if (!m_pCacheEntry)
+        return 0;
+
+    void* fragType = nullptr;
+    if (m_pUnk5C)
+    {
+        if ((m_pUnk5C[2] & 0x30000000) == 0x30000000)
+            fragType = reinterpret_cast<void*>(m_pUnk5C[0]);
+    }
+    else
+    {
+        fragType = m_pFragType;
+    }
+
+    return Core::Hook::CallMethod<uint8>(0x536140, fragType, m_pCacheEntry);
 }

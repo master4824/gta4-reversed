@@ -31,6 +31,7 @@
 #include "Game/WeaponInfo.h"
 #include "Game/Cam.h"
 #include "Game/Camera.h"
+#include "Game/Explosion.h"
 #include "Game/FileMgr.h"
 #include "Game/DummyObject.h"
 #include "Game/IplStore.h"
@@ -42,6 +43,22 @@
 #include "Game/Building.h"
 #include "Game/ModelInfo.h"
 #include "Game/TxdStore.h"
+#include "Game/Task.h"
+#include "Game/TaskMove.h"
+#include "Game/Fire.h"
+#include "Game/Hud.h"
+#include "Game/Effect2d.h"
+#include "Game/FactoriesMisc.h"
+#include "Game/PedFormation.h"
+#include "Game/PedAttractor.h"
+#include "Game/Scanners.h"
+#include "Game/PortalTracker.h"
+#include "Game/AnimPlayer.h"
+#include "Game/IkManager.h"
+#include "Game/EventHandler.h"
+#include "Game/InteriorPortal.h"
+#include "Game/PlayerDummyPed.h"
+#include "Game/AnimScriptMisc.h"
 #include "Game/Streaming.h"
 #include "Game/Pad.h"
 #include "Game/Pickups.h"
@@ -869,6 +886,7 @@ static void InitPlugin() {
     CRadar::InjectHooks();
     CFont::InjectHooks();
     CCamera::InjectHooks();
+    CExplosion::InjectHooks();
     CPlayerInfo::InjectHooks();
     CWanted::InjectHooks();
     CBuilding::InjectHooks();
@@ -879,8 +897,25 @@ static void InitPlugin() {
     CPickups::InjectHooks();
     CGame::InjectHooks();
     CTheZones::InjectHooks();
-    CExplosion::InjectHooks();
     CGarages::InjectHooks();
+    CTask::InjectHooks();
+    CTaskMoveInterface::InstallHooks();
+    CTaskSimpleMove::InstallHooks();
+    CTaskComplexMove::InstallHooks();
+    CFireManager::InstallHooks();
+    CHud::InstallHooks();
+    C2dEffect::InjectHooks();
+    FactoriesMisc::InjectHooks();
+    CPedFormation::InjectHooks();
+    CPedAttractor::InjectHooks();
+    Scanners::InstallHooks();
+    PortalTracker::InstallHooks();
+    AnimPlayer::InstallHooks();
+    Game::IkManager::InstallHooks();
+    Game::EventHandler::InstallHooks();
+    Game::InteriorPortal::InstallHooks();
+    Game::PlayerDummyPed::InstallHooks();
+    Game::AnimScriptMisc::InstallHooks();
     rage::phBound::InjectHooks();
     rage::phBoundComposite::InjectHooks();
     rage::phBoundGeometry::InjectHooks();

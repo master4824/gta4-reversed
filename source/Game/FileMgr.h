@@ -23,4 +23,13 @@ public:
     static int32           __cdecl CloseFile(rage::fiStream* file);
     static int32           __cdecl GetFileLength(rage::fiStream* file);
     static int32           __cdecl Tell(rage::fiStream* file);
+    static long            __cdecl InitMyDocumentsPaths();                                      // 0x007B2470
+    static int32           __cdecl FindClipEpisode(const char* clipName);                       // 0x007B2A10
+    static int32           __cdecl MountCommonDevices();                                        // 0x007B2CE0
+    static long            __cdecl Initialise();                                                // 0x007B2DF0
 };
+
+namespace CFileMgrAux {
+    void* __fastcall HttpUploaderCtor(void* self, void* edx, uint8_t createThread);             // 0x007B1EF0
+    void InstallHooks();
+}

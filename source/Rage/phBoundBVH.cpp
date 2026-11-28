@@ -44,7 +44,7 @@ namespace
     }
 
     // 0x6C2110: phBoundPolyhedron::Fixup
-    void FixupPolyhedron(rage::phBoundGeometry* self)
+    void FixupPolyhedron(rage::phBoundGeometry* self, void* fixupTable)
     {
         self->m_vftable = reinterpret_cast<void**>(Core::Rebase(0x00EBC3A4));
         self->m_nUnkBC = 0xFFFF;
@@ -52,7 +52,6 @@ namespace
         self->m_nUnkC0 = 0;
         self->m_nUnkC4 = 0;
 
-        void* fixupTable = GetRageFixupTable();
         FixupPtr(fixupTable, self->m_pUnk88);
         FixupPtr(fixupTable, self->m_pUnk8C);
         FixupPtr(fixupTable, self->m_pUnkB4);
@@ -141,6 +140,22 @@ namespace
             RageFree(reinterpret_cast<void*>(bvh[0]));
         }
     }
+    rage::phBoundGeometry* __fastcall PhBoundGeometryFixupImpl(rage::phBoundGeometry* self, void* fixupTable)
+    {
+        FixupPolyhedron(self, fixupTable);
+        self->m_vftable = reinterpret_cast<void**>(Core::Rebase(0x00EBC09C));
+        FixupPtr(fixupTable, self->m_pUnkD0);
+        return self;
+    }
+
+    // 0x6B8FB0: phBoundGeometry* __usercall@<eax>(phBoundGeometry* this@<ecx>, void* rscMap@<eax>)
+    __declspec(naked) void Hook_PhBoundGeometryFixup()
+    {
+        __asm {
+            mov edx, eax
+            jmp PhBoundGeometryFixupImpl
+        }
+    }
 }
 
 namespace rage
@@ -149,7 +164,7 @@ namespace rage
     {
         Core::Hook::Install(0x6B8D00, &phBoundGeometry::Dtor);
         Core::Hook::Install(0x6B8CD0, &phBoundGeometry::DeletingDtor);
-        Core::Hook::Install(0x6B8FB0, &phBoundGeometry::Fixup);
+        Core::Hook::Install(0x6B8FB0, &Hook_PhBoundGeometryFixup);
         Core::Hook::Install(0x6B8C50, &phBoundGeometry::GetUnkD8);
         Core::Hook::Install(0x6BA400, &phBoundGeometry::ShiftCentroidOffset);
 
@@ -188,13 +203,10 @@ namespace rage
         return this;
     }
 
-    // 0x6B8FB0 (__thiscall, retn)
+    // 0x6B8FB0 (__usercall, retn)
     phBoundGeometry* __thiscall phBoundGeometry::Fixup()
     {
-        FixupPolyhedron(this);
-        m_vftable = reinterpret_cast<void**>(Core::Rebase(0x00EBC09C));
-        FixupPtr(GetRageFixupTable(), m_pUnkD0);
-        return this;
+        return PhBoundGeometryFixupImpl(this, GetRageFixupTable());
     }
 
     // 0x6B8C50 (__thiscall, retn)

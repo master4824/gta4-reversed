@@ -3,6 +3,7 @@
 #include "Game/Entity.h"
 #include "Game/Ped.h"
 #include "Core/Hook.h"
+#include "Core/Log.h"
 #include "Core/Matrix.h"
 #include "Core/Vector.h"
 #include <cmath>

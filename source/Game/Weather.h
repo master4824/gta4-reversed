@@ -29,9 +29,14 @@ public:
 
     static void InjectHooks();
 
+    static void        __cdecl Init();
     static float       __cdecl CalcNightFactor();
+    static int32       __cdecl ForceWeather(int32 weatherType);
+    static void        __cdecl ForceWeatherNow(int32 weatherType);
+    static void        __cdecl ReleaseWeather();
     static const int8* __cdecl GetWeatherCycle();
     static void        __cdecl ProcessPlayerWetness();
     static int32       __cdecl AdvanceWeather();
+    static void        __cdecl SetWeatherFromNetwork(int32 oldWeather, int32 cycleIndex, bool forced);
     static void        __cdecl Update();
 };

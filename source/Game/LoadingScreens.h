@@ -14,4 +14,10 @@ public:
     static void InjectHooks();
 
     static int32* __cdecl ResetScreenAnimations();
+    static int32* __cdecl AdvanceScreen(bool forceReset, bool randomScreen);
+    static int32  __cdecl LoadActiveScreenDat();
+    static bool   __cdecl LoadLoadingScreenTxds();
+    static void   __cdecl Shutdown(bool force);
+    static uint8  __cdecl IsInitialized();
+    static int32  __cdecl StopLoading();
 };

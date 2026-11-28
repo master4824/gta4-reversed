@@ -15,6 +15,7 @@ struct CStreamingInfo
     uint8  m_nModuleId = 0;         // +0x17
 };
 
+
 VALIDATE_SIZE(CStreamingInfo, 0x18);
 VALIDATE_OFFSET(CStreamingInfo, m_nArchiveIndex, 0x04);
 VALIDATE_OFFSET(CStreamingInfo, m_nStatusFlags, 0x08);
@@ -27,6 +28,7 @@ struct CStreamingModule
     int32 m_nBaseIndex = 0;         // +0x58
     uint8 m_pad5C[0x08]{};          // +0x5C..+0x63
 };
+
 
 VALIDATE_SIZE(CStreamingModule, 0x64);
 VALIDATE_OFFSET(CStreamingModule, m_nBaseIndex, 0x58);
@@ -79,4 +81,31 @@ public:
     static uint8   __cdecl IsStreamingDisabled();
     static void*   __cdecl GetModuleManager();
     static int32   __cdecl ScriptRequestModel(uint32 hash, int32 checkFlag);
+    static int32   __cdecl SetFlag2(int32 localIndex, int32 moduleId);
+    static int32   __cdecl CancelRequest(int32 localIndex, int32 moduleId);
+    static int32   __cdecl ClearFlagsC6(int32 localIndex, int32 moduleId);
+    static int32   __cdecl SetFlag4(int32 localIndex, int32 moduleId);
+    static int32   __cdecl SetFlag80(int32 localIndex, int32 moduleId);
+    static int32   __cdecl SetFlag40(int32 localIndex, int32 moduleId);
+    static int32   __cdecl SetModelNoLongerNeeded(int32 localIndex, int32 moduleId);
+    static int32   __cdecl Init();
+    static int32   __cdecl Shutdown();
+    static uint8   __cdecl GetModelSize(int32 localIndex, int32 moduleId, uint32* outMainSize, uint32* outVramSize, const int32* visitedIndices, int32 numVisited);
 };
+
+
+namespace CStreamingAux {
+    uint8 __fastcall ResetCamHelper(void* self, void* edx);
+    uint8 __fastcall ClearIntermezzoFlag(void* self, void* edx);
+    bool __stdcall IsCamModeActive(int mode, uint8 checkSecond, uint8 checkFirst);
+    bool __cdecl IsMode3Active();
+    int __cdecl TriggerCamUpdate();
+    int __fastcall FadeOut(void* self, void* edx, int duration, uint8 a2, uint8 a3);
+    int __fastcall FadeIn(void* self, void* edx, int duration, uint8 a2, uint8 a3);
+    int __cdecl IsFading();
+    bool __cdecl IsFadingWithGrace();
+    float __stdcall CalcDistanceAttenuation(const float* pos, float scale);
+    void* __cdecl ClearCamByte27C();
+    bool __cdecl IsCamFlag1C4Bit1Set();
+    void InstallHooks();
+}

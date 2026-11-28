@@ -104,7 +104,24 @@ namespace
 // 0x00CA7CE0 — CBoat::~CBoat()
 void CBoat::Dtor()
 {
-    Core::Hook::CallMethod<void>(0x00CA7CE0, this);
+    m_vftable = reinterpret_cast<void**>(Core::Rebase(VTABLE_ADDR));
+    Core::Hook::Call<void>(0x00BC1A90, this);
+    if (m_pWaterInst != nullptr)
+    {
+        const std::uint16_t levelIdx = FieldAt<std::uint16_t>(m_pWaterInst, 8);
+        if (levelIdx != 0xFFFFu)
+        {
+            if ((FieldAt<std::uint16_t>(m_pWaterInst, 10) & 0x2000u) != 0)
+                Core::Hook::CallMethod<void>(0x00A47600, this, m_pWaterInst);
+            void* phSim = Core::StaticRef<void*>(0x01666884);
+            Core::Hook::CallMethod<void>(0x0069A470, phSim, static_cast<std::uint32_t>(levelIdx), 0);
+        }
+        using DeletingDtorFn = void(__thiscall*)(void*, int);
+        GetVtableSlot<DeletingDtorFn>(m_pWaterInst, 0)(m_pWaterInst, 1);
+        m_pWaterInst = nullptr;
+    }
+    Core::Hook::CallMethod<void>(0x00CCF7E0, m_boatSubObj16D0);
+    CVehicle::Dtor();
 }
 
 // 0x00CA7D60 — CBoat::IsInWaterOrMoving()
@@ -133,7 +150,19 @@ int CBoat::SetModelIndex(int modelIndex)
 // 0x00CA7DE0 — CBoat::RemoveFromPhysicsWorld()
 int CBoat::RemoveFromPhysicsWorld()
 {
-    return Core::Hook::CallMethod<int>(0x00CA7DE0, this);
+    CPhysical::RemoveFromPhysicsWorld();
+    if (m_pWaterInst == nullptr)
+        return 0;
+
+    const std::uint16_t levelIdx = FieldAt<std::uint16_t>(m_pWaterInst, 8);
+    if (levelIdx == 0xFFFFu)
+        return reinterpret_cast<int>(m_pWaterInst);
+
+    if ((FieldAt<std::uint16_t>(m_pWaterInst, 10) & 0x2000u) != 0)
+        Core::Hook::CallMethod<void>(0x00A47600, this, m_pWaterInst);
+
+    void* phSim = Core::StaticRef<void*>(0x01666884);
+    return Core::Hook::CallMethod<int>(0x0069A470, phSim, static_cast<std::uint32_t>(levelIdx), 0);
 }
 
 // 0x00CA7E30 — CBoat::UpdateTransformFromPhysics(char* phInstPtr, uint8_t skipUnk)
@@ -288,7 +317,22 @@ CBoat* CBoat::Ctor(std::uint8_t createdBy)
 // 0x00CA8360 — CBoat::AddToPhysicsWorld()
 void CBoat::AddToPhysicsWorld()
 {
-    Core::Hook::CallMethod<void>(0x00CA8360, this);
+    CPhysical::AddToPhysicsWorld();
+    if (m_pWaterInst != nullptr)
+    {
+        const auto* src = FieldAt<const float*>(this, 0x20);
+        auto* dst = static_cast<float*>(m_pWaterInst) + 4;
+        std::memcpy(dst, src, 64);
+        void* phSim = Core::StaticRef<void*>(0x01666884);
+        Core::Hook::CallMethod<void>(0x0069A240, phSim, m_pWaterInst, 0);
+        const std::uint16_t levelIdx = FieldAt<std::uint16_t>(m_pWaterInst, 8);
+        void* phLevel = Core::StaticRef<void*>(0x01666880);
+        auto* states = FieldAt<std::uint8_t*>(phLevel, 0x34);
+        if (states)
+            states[levelIdx] |= 8u;
+    }
+    if ((m_nBoatFlags & 4u) != 0)
+        SetAnchor(1, 1);
 }
 
 // 0x00CA8410 — CBoat::PreRenderBoatParts()
@@ -880,13 +924,16 @@ bool CBoat::AddWaterWakeEntry(CEntity*     owner,
 
 void CBoat::InjectHooks()
 {
+    Core::Hook::Install(0x00CA7CE0, &CBoat::Dtor);
     Core::Hook::Install(0x00CA7D60, &CBoat::IsInWaterOrMoving);
     Core::Hook::Install(0x00CA7D90, &CBoat::SetModelIndex);
+    Core::Hook::Install(0x00CA7DE0, &CBoat::RemoveFromPhysicsWorld);
     Core::Hook::Install(0x00CA7E30, &CBoat::UpdateTransformFromPhysics);
     Core::Hook::Install(0x00CA8070, &CBoat::ProcessCollisionContacts);
     Core::Hook::Install(0x00CA8180, &CBoat::CleanupPhysicsAndAudio);
     Core::Hook::Install(0x00CA81C0, &CBoat::IsOutOfWaterOrSubmerged);
     Core::Hook::Install(0x00CA8260, &CBoat::Ctor);
+    Core::Hook::Install(0x00CA8360, &CBoat::AddToPhysicsWorld);
     Core::Hook::Install(0x00CA8410, &CBoat::PreRenderBoatParts);
     Core::Hook::Install(0x00CA87B0, &CBoat::PreRender);
     Core::Hook::Install(0x00CA8800, &CBoat::AddBoatLight);
@@ -902,7 +949,10 @@ void CBoat::InjectHooks()
     Core::Hook::Install(0x00CA9F60, &CBoat::ScalarDeletingDtor);
     Core::Hook::Install(0x00CA9FC0, &CBoat::AddWaterWakeEntry);
 
+    PatchVtableMatches(VTABLE_ADDR, VTABLE_SLOT_COUNT, 0x00CA7CE0, MemberFuncToVoidPtr(&CBoat::Dtor));
+    PatchVtableMatches(VTABLE_ADDR, VTABLE_SLOT_COUNT, 0x00CA7DE0, MemberFuncToVoidPtr(&CBoat::RemoveFromPhysicsWorld));
+    PatchVtableMatches(VTABLE_ADDR, VTABLE_SLOT_COUNT, 0x00CA8360, MemberFuncToVoidPtr(&CBoat::AddToPhysicsWorld));
     PatchVtableMatches(VTABLE_ADDR, VTABLE_SLOT_COUNT, 0x00CA9F60, MemberFuncToVoidPtr(&CBoat::ScalarDeletingDtor));
 
-    Core::Log::Info("CBoat::InjectHooks installed (vtable 0x00DCA0E4, 21/27 active hooks)");
+    Core::Log::Info("CBoat::InjectHooks installed (vtable 0x00DCA0E4, 24/27 active hooks)");
 }

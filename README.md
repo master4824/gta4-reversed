@@ -13,12 +13,12 @@ The long-term goal is to document every engine/game class and incrementally reim
 
 See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and per-module `Hook::Call` dependency status.
 
-- **Target Binary:** `GTAIV.exe` `1.0.7.0` (x86, `43,740` functions)
-- **Hooked Functions:** `1,378` implemented (`~3.15%`)
+- **Target Binary:** `GTAIV.exe` `1.0.7.0` (x86, `43,742` functions)
+- **Hooked Functions:** `2,674` implemented (`~6.11%`, across `71` `Game`/`Rage` modules + `Core`)
 - **Pure C++ Modules (`0` `Core::Hook::Call` fallbacks):**
   - `Core`: `Matrix.cpp`, `Pool.cpp`, `Vector.cpp`
-  - `Game`: `General.cpp`, `IplStore.cpp`, `LoadingScreens.cpp`
-  - `Rage`: `phBound.cpp`, `phBoundComposite.cpp`, `phCollider.cpp`, `phInst.cpp`, `phArticulatedCollider.cpp`, `phConstraint.cpp`, `phLevelNew.cpp`
+  - `Game`: `General.cpp`
+  - `Rage`: `phBound.cpp`, `phBoundComposite.cpp`, `phConstraint.cpp`, `phLevelNew.cpp`
 
 ### Module Breakdown
 
@@ -27,54 +27,75 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Core | `source/Core/Matrix.cpp` | 1 | 0 | Pure C++ |
 | Core | `source/Core/Pool.cpp` | 9 | 0 | Pure C++ |
 | Core | `source/Core/Vector.cpp` | 2 | 0 | Pure C++ |
+| Game | `source/Game/AnimPlayer.cpp` | 60 | 54 | |
+| Game | `source/Game/AnimScriptMisc.cpp` | 8 | 10 | |
 | Game | `source/Game/Automobile.cpp` | 46 | 349 | |
+| Game | `source/Game/Bike.cpp` | 45 | 158 | |
+| Game | `source/Game/Boat.cpp` | 24 | 64 | |
 | Game | `source/Game/Building.cpp` | 5 | 3 | |
-| Game | `source/Game/Cam.cpp` | 14 | 9 | |
-| Game | `source/Game/Camera.cpp` | 15 | 6 | |
+| Game | `source/Game/Cam.cpp` | 47 | 33 | |
+| Game | `source/Game/Camera.cpp` | 61 | 67 | |
 | Game | `source/Game/Cheat.cpp` | 40 | 21 | |
-| Game | `source/Game/Clock.cpp` | 10 | 2 | |
-| Game | `source/Game/DummyObject.cpp` | 8 | 1 | |
+| Game | `source/Game/Clock.cpp` | 19 | 5 | |
+| Game | `source/Game/DummyObject.cpp` | 13 | 7 | |
 | Game | `source/Game/DynamicEntity.cpp` | 40 | 88 | |
+| Game | `source/Game/Effect2d.cpp` | 23 | 5 | |
 | Game | `source/Game/Entity.cpp` | 85 | 173 | |
-| Game | `source/Game/Explosion.cpp` | 10 | 6 | |
-| Game | `source/Game/FileMgr.cpp` | 14 | 3 | |
+| Game | `source/Game/EventHandler.cpp` | 55 | 50 | |
+| Game | `source/Game/Explosion.cpp` | 64 | 263 | |
+| Game | `source/Game/FactoriesMisc.cpp` | 61 | 159 | `CPedTargetting` `VFunc03..05/13` currently disabled |
+| Game | `source/Game/FileMgr.cpp` | 19 | 39 | |
+| Game | `source/Game/Fire.cpp` | 41 | 79 | |
 | Game | `source/Game/Font.cpp` | 71 | 26 | |
-| Game | `source/Game/Game.cpp` | 7 | 29 | |
-| Game | `source/Game/Garages.cpp` | 13 | 5 | |
+| Game | `source/Game/Game.cpp` | 23 | 198 | |
+| Game | `source/Game/Garages.cpp` | 50 | 95 | |
 | Game | `source/Game/General.cpp` | 4 | 0 | Pure C++ |
-| Game | `source/Game/IplStore.cpp` | 15 | 0 | Pure C++ |
-| Game | `source/Game/LoadingScreens.cpp` | 1 | 0 | Pure C++ (intro skip enabled) |
-| Game | `source/Game/ModelInfo.cpp` | 11 | 1 | |
-| Game | `source/Game/Object.cpp` | 4 | 10 | |
-| Game | `source/Game/Pad.cpp` | 14 | 1 | |
+| Game | `source/Game/Heli.cpp` | 52 | 212 | |
+| Game | `source/Game/Hud.cpp` | 20 | 48 | |
+| Game | `source/Game/IkManager.cpp` | 45 | 104 | |
+| Game | `source/Game/InteriorPortal.cpp` | 41 | 106 | |
+| Game | `source/Game/IplStore.cpp` | 33 | 54 | |
+| Game | `source/Game/LoadingScreens.cpp` | 7 | 11 | Intro skip enabled |
+| Game | `source/Game/ModelInfo.cpp` | 124 | 57 | |
+| Game | `source/Game/Object.cpp` | 55 | 197 | |
+| Game | `source/Game/Pad.cpp` | 22 | 22 | |
 | Game | `source/Game/Ped.cpp` | 159 | 534 | |
+| Game | `source/Game/PedAttractor.cpp` | 19 | 32 | |
 | Game | `source/Game/PedAudio.cpp` | 79 | 371 | |
 | Game | `source/Game/PedData.cpp` | 29 | 36 | |
+| Game | `source/Game/PedFormation.cpp` | 11 | 15 | |
 | Game | `source/Game/PedIntelligence.cpp` | 78 | 197 | |
-| Game | `source/Game/PedMoveBlend.cpp` | 45 | 284 | `ProcessMovement` (`0xA3A200`) currently disabled |
+| Game | `source/Game/PedMoveBlend.cpp` | 46 | 284 | `ProcessMovement` (`0xA3A200`) currently disabled |
 | Game | `source/Game/Physical.cpp` | 62 | 208 | |
-| Game | `source/Game/Pickups.cpp` | 10 | 12 | |
+| Game | `source/Game/Pickups.cpp` | 50 | 111 | |
+| Game | `source/Game/Plane.cpp` | 15 | 39 | |
+| Game | `source/Game/PlayerDummyPed.cpp` | 43 | 211 | |
 | Game | `source/Game/PlayerInfo.cpp` | 34 | 120 | |
+| Game | `source/Game/PortalTracker.cpp` | 30 | 98 | |
 | Game | `source/Game/Radar.cpp` | 25 | 63 | |
+| Game | `source/Game/Scanners.cpp` | 37 | 121 | |
 | Game | `source/Game/Stats.cpp` | 19 | 8 | |
-| Game | `source/Game/Streaming.cpp` | 19 | 7 | |
+| Game | `source/Game/Streaming.cpp` | 41 | 39 | |
+| Game | `source/Game/Task.cpp` | 21 | 47 | |
+| Game | `source/Game/TaskMove.cpp` | 16 | 8 | |
 | Game | `source/Game/Timer.cpp` | 10 | 16 | |
+| Game | `source/Game/Train.cpp` | 61 | 49 | |
 | Game | `source/Game/TxdStore.cpp` | 23 | 3 | |
-| Game | `source/Game/Vehicle.cpp` | 170 | 380 | |
-| Game | `source/Game/Wanted.cpp` | 10 | 8 | |
+| Game | `source/Game/Vehicle.cpp` | 170 | 390 | |
+| Game | `source/Game/Wanted.cpp` | 5 | 97 | |
 | Game | `source/Game/WeaponInfo.cpp` | 70 | 139 | |
-| Game | `source/Game/Weather.cpp` | 5 | 9 | |
-| Game | `source/Game/World.cpp` | 4 | 3 | `CPhysicsWorld::InjectHooks()` currently disabled in `CWorld::InjectHooks()` |
-| Game | `source/Game/Zones.cpp` | 8 | 10 | |
+| Game | `source/Game/Weather.cpp` | 10 | 12 | |
+| Game | `source/Game/World.cpp` | 1 | 4 | `CPhysicsWorld::InjectHooks()` currently disabled in `CWorld::InjectHooks()` |
+| Game | `source/Game/Zones.cpp` | 28 | 19 | |
 | Rage | `source/Rage/fiStream.cpp` | 7 | 6 | |
 | Rage | `source/Rage/phArchetype.cpp` | 15 | 6 | |
-| Rage | `source/Rage/phArticulatedCollider.cpp` | 4 | 0 | Pure C++ |
+| Rage | `source/Rage/phArticulatedCollider.cpp` | 43 | 34 | |
 | Rage | `source/Rage/phBound.cpp` | 4 | 0 | Pure C++ |
 | Rage | `source/Rage/phBoundBVH.cpp` | 8 | 5 | |
 | Rage | `source/Rage/phBoundComposite.cpp` | 10 | 0 | Pure C++ |
-| Rage | `source/Rage/phCollider.cpp` | 9 | 0 | Pure C++ |
+| Rage | `source/Rage/phCollider.cpp` | 51 | 10 | |
 | Rage | `source/Rage/phConstraint.cpp` | 5 | 0 | Pure C++ |
-| Rage | `source/Rage/phInst.cpp` | 8 | 0 | Pure C++ |
+| Rage | `source/Rage/phInst.cpp` | 20 | 16 | |
 | Rage | `source/Rage/phLevelNew.cpp` | 3 | 0 | Pure C++ |
 | Rage | `source/Rage/phSimulator.cpp` | 1 | 1 | |
 

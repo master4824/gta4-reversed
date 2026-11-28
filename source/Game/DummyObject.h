@@ -16,7 +16,12 @@ public:
     void          __thiscall CleanupLinks();
     bool          __thiscall SaveVisibleFlag();
     int32         __thiscall RestoreVisibleFlag();
+    void*         __thiscall CreateObject();
+    void          __thiscall UpdateFromObject(CEntity* obj);
+    void          __thiscall AddToSectors(const float* rect);
+    void          __thiscall AddToWorldSectors();
 
+    static int32  __fastcall PoolGetIndex(void* pool, void* edx, void* elem);
     static int32  __cdecl UpdateAllDummyVisibility(uint8 restore);
     static void*  __cdecl InitPool();
 };

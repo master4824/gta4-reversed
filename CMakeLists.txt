@@ -41,6 +41,7 @@ set(CORE_AND_GAME_SOURCES
     source/Game/WeaponInfo.cpp
     source/Game/Cam.cpp
     source/Game/Camera.cpp
+    source/Game/Explosion.cpp
     source/Game/FileMgr.cpp
     source/Game/DummyObject.cpp
     source/Game/IplStore.cpp
@@ -59,6 +60,22 @@ set(CORE_AND_GAME_SOURCES
     source/Game/Zones.cpp
     source/Game/Explosion.cpp
     source/Game/Garages.cpp
+    source/Game/Task.cpp
+    source/Game/TaskMove.cpp
+    source/Game/Fire.cpp
+    source/Game/Hud.cpp
+    source/Game/Effect2d.cpp
+    source/Game/FactoriesMisc.cpp
+    source/Game/PedFormation.cpp
+    source/Game/PedAttractor.cpp
+    source/Game/Scanners.cpp
+    source/Game/PortalTracker.cpp
+    source/Game/AnimPlayer.cpp
+    source/Game/IkManager.cpp
+    source/Game/EventHandler.cpp
+    source/Game/InteriorPortal.cpp
+    source/Game/PlayerDummyPed.cpp
+    source/Game/AnimScriptMisc.cpp
     source/Rage/phBound.cpp
     source/Rage/phBoundComposite.cpp
     source/Rage/phBoundBVH.cpp
@@ -120,10 +137,16 @@ target_compile_options(gta4_reversed PRIVATE
     /W4
     /MP
     /Zi
+    /GS-
 )
 
 target_link_options(gta4_reversed PRIVATE
     /DEBUG
+)
+
+target_link_libraries(gta4_reversed PRIVATE
+    shlwapi
+    winmm
 )
 
 # Auto-generate QuickCheck registry from all InjectHooks() across source/
@@ -174,4 +197,9 @@ target_compile_options(QuickCheckTests PRIVATE
 
 target_link_options(QuickCheckTests PRIVATE
     /DEBUG
+)
+
+target_link_libraries(QuickCheckTests PRIVATE
+    shlwapi
+    winmm
 )

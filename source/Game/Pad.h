@@ -232,6 +232,7 @@ struct ioMapper
     tPadValues* m_apValues[164]{};            // +0x528
 };
 VALIDATE_SIZE(ioMapper, 0x7B8);
+using CPadMapper = ioMapper;
 
 class CPad
 {
@@ -255,9 +256,10 @@ public:
     tPadValues m_extraValue5{};               // +0x3290..+0x329F
     uint32     m_nUnk32A0 = 0;                // +0x32A0
     int32      m_nPadNumber = 0;              // +0x32A4
-    int32      m_nUnk32A8 = -1;               // +0x32A8
+    int32      m_nSecondaryPadNumber = -1;    // +0x32A8
     ioMapper   m_mapper5{};                   // +0x32AC..+0x3A63
-    uint8      m_pad3A64[8]{};                // +0x3A64..+0x3A6B
+    uint32     m_nMenuAcceptMask = 0;         // +0x3A64
+    uint32     m_nMenuCancelMask = 0;         // +0x3A68
     uint32     m_nLastUpdateTime = 0;         // +0x3A6C
     uint8      m_pad3A70[0x14]{};             // +0x3A70..+0x3A83
 
@@ -281,6 +283,14 @@ public:
     static CPad* __cdecl GetPadChecked(uint8 checkDisabled);
     static CPad* __cdecl GetPlayerPad();
     static CPad* __cdecl GetDebugPad();
+    static int32 __fastcall RemapKey(CPad* self, void* edx, int32 mapperIndex, int32 device, int32 oldKey, int32 controlIndex, int32 newDevice, int32 newKey, uint8 isCompound, uint8 isLowByte, uint8 matchOldKey);
+    static int32 __cdecl GetAnalogAxisInt(const tPadValues* val);
+    static int32 __cdecl GetAnalogAxisIntInverted(const tPadValues* val);
+    static float __cdecl GetAnalogAxisFloat(const tPadValues* val);
+    static float __cdecl GetAnalogAxisFloatInverted(const tPadValues* val);
+    static int32 __cdecl GetAnalogTriggerInt(const tPadValues* val);
+    static float __cdecl GetAnalogTriggerFloat(const tPadValues* val);
+    static int32 __fastcall InitDefaultMappings(CPad* self, void* edx);
 };
 
 VALIDATE_SIZE(CPad, 0x3A84);

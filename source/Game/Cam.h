@@ -11,12 +11,13 @@ public:
     float  m_fNearClip = 0.0f;           // +0x6C
     float  m_fFarClip = 0.0f;            // +0x70
     float  m_fUnk74 = 0.0f;              // +0x74
-    uint8  m_pad78[0x08]{};              // +0x78
+    float  m_fUnk78 = 0.0f;              // +0x78
+    uint32 m_nUnk7C = 0;                 // +0x7C
     uint8  m_nUnk80 = 0;                 // +0x80
     uint8  m_pad81[0x0F]{};              // +0x81
     uint8  m_pad90[0x80]{};              // +0x90 (sub-struct at +0x90, 0x80 bytes)
     void*  m_pUnk110 = nullptr;          // +0x110
-    uint32 m_nUnk114 = 0;                // +0x114
+    void*  m_pCamFactory = nullptr;      // +0x114
     CCam*  m_pParent = nullptr;          // +0x118
     CCam*  m_pNext = nullptr;            // +0x11C
     CCam*  m_pPrev = nullptr;            // +0x120
@@ -47,6 +48,39 @@ public:
     CCam* __thiscall GetCamOfType(int32 type, int32 index);
     int32 __thiscall UpdateChildren();
     void  __thiscall UpdateNearFarClip();
+
+    void     __thiscall StartBlend(const void* srcFrame, int16 durationMs, bool bKeepPos, bool bKeepRot);
+    bool     __thiscall ProcessChildren();
+    bool     __thiscall ActivateAndDestroy();
+    bool     __thiscall CreateUnk12C();
+    bool     __thiscall CreateUnk110();
+    CCam*    __thiscall GetLastChild();
+    int32    __thiscall GetNumChildren(bool includeMarkedForDelete);
+    CCam*    __thiscall InsertAfter(CCam* node);
+    void     __thiscall Unlink();
+    bool     __thiscall IsActiveChain() const;
+    bool     __thiscall IsActiveDescendantOf(const CCam* ancestor) const;
+    int32    __thiscall CollectHierarchy(CCam** outList);
+    CCam*    __thiscall GetDeepestActiveChild();
+    void     __thiscall ActivateChain();
+    CCam*    __thiscall FindCamOfTypeReverse(int32 type, int32* indexPtr);
+    CCam*    __thiscall GetCamOfTypeReverse(int32 type, int32 index);
+    CCam*    __thiscall FindSiblingOfType(int32 type, int32 index, int32 dir);
+    CCam*    __thiscall GetRoot();
+    CCam*    __thiscall GetOrCreateCamOfTypeReverse(int32 type, int32 index);
+    void     __thiscall CopyFrom(const CCam* other);
+    void     __thiscall CopyFrameFrom(const CCam* other);
+    CCam*    __thiscall GetLastActiveChild();
+    void     __thiscall SetActiveState(int32 state);
+    uint32   __thiscall GetActiveState() const;
+    void     __thiscall ProcessBlend();
+    CCam*    __thiscall AttachChildBack(CCam* child);
+    void     __thiscall DestroyHierarchy(bool flag);
+    void     __thiscall DestroyChildren(bool flag);
+    CCam*    __thiscall GetOrCreateCamOfType(int32 type, int32 index);
+    bool     __thiscall Process();
+    bool     __thiscall Shutdown();
+    bool     __thiscall UpdateActiveChildFrame();
 };
 
 VALIDATE_SIZE(CCam, 0x140);

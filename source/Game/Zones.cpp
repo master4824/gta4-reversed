@@ -1,103 +1,159 @@
-#include "StdInc.h"
 #include "Game/Zones.h"
+
 #include "Core/Hook.h"
-#include "Core/Log.h"
 
-void CTheZones::InjectHooks()
-{
-    Core::Hook::Install(0x88C280, &CTheZones::Init);
-    Core::Hook::Install(0x88BF30, &CTheZones::Save);
-    Core::Hook::Install(0x88BF90, &CTheZones::Load);
-    Core::Hook::Install(0x88C2A0, &CTheZones::PostZonesInit);
-    Core::Hook::Install(0x88BEC0, &CTheZones::PointLiesWithinZone);
-    Core::Hook::Install(0x88BFF0, &CTheZones::FindSmallestZoneForPosition);
-    Core::Hook::Install(0x88C080, &CTheZones::GetMapZone);
-    Core::Hook::Install(0x88C370, &CTheZones::IsPointInZone);
+#include <cmath>
+#include <cfloat>
+#include <cstring>
 
-    Core::Log::Info("CTheZones hooks installed (8 functions)");
+namespace {
+
+struct IslandBox {
+    float minX;
+    float minY;
+    float minZ;
+    float pad0C;
+    float maxX;
+    float maxY;
+    float maxZ;
+    float pad1C;
+};
+static_assert(sizeof(IslandBox) == 0x20, "IslandBox size mismatch");
+
+template <typename T>
+T& Ref(uintptr_t addr) {
+    return *reinterpret_cast<T*>(Core::Rebase(addr));
 }
 
-// 0x88C280
-int32 __cdecl CTheZones::Init()
-{
-    return Core::Hook::CallMethod<int32>(
-        0xB3CC50,
-        &Core::StaticRef<uint32>(0x1692078),
-        "Zones",
-        reinterpret_cast<void*>(Core::Rebase(0x88BF90)),
-        reinterpret_cast<void*>(Core::Rebase(0x88BF30)));
+CZone* GetZoneArray() {
+    return reinterpret_cast<CZone*>(Core::Rebase(0x01205D10));
 }
 
-// 0x88BF30
-bool __cdecl CTheZones::Save()
-{
-    Core::Hook::Call<char>(0x82DEA0, &ms_nTotalNumberOfMapZones, static_cast<int32>(sizeof(uint32)));
+uint32_t* GetIslandBoxCounts() {
+    return reinterpret_cast<uint32_t*>(Core::Rebase(0x01205C94));
+}
 
-    CZone* zones = GetMapZoneArray();
-    for (int32 i = 0; i < MAX_NUM_MAP_ZONES; ++i)
-    {
-        Core::Hook::Call<char>(0x82DEA0, &zones[i], static_cast<int32>(sizeof(CZone)));
+IslandBox (*GetIslandBoxes())[10] {
+    return reinterpret_cast<IslandBox(*)[10]>(Core::Rebase(0x01208BF0));
+}
+
+uint8_t IsPointInIslandIndex(const CVector* pos, uint32_t islandIndex) {
+    const uint32_t count = GetIslandBoxCounts()[islandIndex];
+    if (count == 0u) {
+        return 0;
     }
 
-    Core::Hook::Call<char>(0x82DEA0, GetZonesVisited(), MAX_ZONES_VISITED);
-    Core::Hook::Call<char>(0x82DEA0, &ms_nZonesRevealed, static_cast<int32>(sizeof(uint32)));
-    return true;
+    const float x = pos->x;
+    const IslandBox* boxes = GetIslandBoxes()[islandIndex];
+    for (uint32_t i = 0; i < count; ++i) {
+        if (boxes[i].minX <= x && x <= boxes[i].maxX) {
+            const float y = pos->y;
+            if (boxes[i].minY <= y && y <= boxes[i].maxY) {
+                return 1;
+            }
+        }
+    }
+    return 0;
 }
 
-// 0x88BF90
-bool __cdecl CTheZones::Load()
-{
-    Core::Hook::Call<char>(0x82DEB0, &ms_nTotalNumberOfMapZones, static_cast<int32>(sizeof(uint32)));
+} // namespace
 
-    CZone* zones = GetMapZoneArray();
-    for (int32 i = 0; i < MAX_NUM_MAP_ZONES; ++i)
-    {
-        Core::Hook::Call<char>(0x82DEB0, &zones[i], static_cast<int32>(sizeof(CZone)));
+int __cdecl CTheZones::ComputeZoneCentersAndFlags() {
+    const uint32_t numZones = Ref<uint32_t>(0x01205CA4);
+    int result = static_cast<int>(numZones);
+    if (numZones == 0u) {
+        return result;
     }
 
-    Core::Hook::Call<char>(0x82DEB0, GetZonesVisited(), MAX_ZONES_VISITED);
-    Core::Hook::Call<char>(0x82DEB0, &ms_nZonesRevealed, static_cast<int32>(sizeof(uint32)));
-    return true;
-}
+    CZone* zones = GetZoneArray();
+    for (uint32_t i = 0; i < numZones; ++i) {
+        int64_t sumX = 0;
+        int64_t sumY = 0;
+        int32_t matchCount = 0;
+        uint32_t totalDiag = 0;
 
-// 0x88C2A0
-int32 __cdecl CTheZones::PostZonesInit()
-{
-    Core::Hook::Call<int32>(0x88BD20);
-    ms_nZonesRevealed = 0;
-    bool* visited = GetZonesVisited();
-    std::memset(visited, 0, MAX_ZONES_VISITED);
-    return reinterpret_cast<int32>(visited);
-}
+        const uint32_t label0 = *reinterpret_cast<const uint32_t*>(zones[i].m_szTextLabel);
+        const uint32_t label1 = *reinterpret_cast<const uint32_t*>(zones[i].m_szTextLabel + 4);
+        const float outerDz = static_cast<float>(zones[i].m_nMinZ) - static_cast<float>(zones[i].m_nMaxZ);
 
-// 0x88BEC0
-bool __cdecl CTheZones::PointLiesWithinZone(const CVector* pos, const CZone* zone)
-{
-    if (pos->x >= static_cast<float>(zone->m_nMinX) && static_cast<float>(zone->m_nMaxX) >= pos->x &&
-        pos->y >= static_cast<float>(zone->m_nMinY) && static_cast<float>(zone->m_nMaxY) >= pos->y &&
-        pos->z >= static_cast<float>(zone->m_nMinZ) && static_cast<float>(zone->m_nMaxZ) >= pos->z)
-    {
-        return true;
+        for (uint32_t j = 0; j < numZones; ++j) {
+            const uint32_t other0 = *reinterpret_cast<const uint32_t*>(zones[j].m_szTextLabel);
+            const uint32_t other1 = *reinterpret_cast<const uint32_t*>(zones[j].m_szTextLabel + 4);
+            if (other0 == label0 && other1 == label1) {
+                sumX += (static_cast<int32_t>(zones[j].m_nMaxX) + static_cast<int32_t>(zones[j].m_nMinX)) / 2;
+                sumY += (static_cast<int32_t>(zones[j].m_nMaxY) + static_cast<int32_t>(zones[j].m_nMinY)) / 2;
+                const float dx = static_cast<float>(zones[j].m_nMinX) - static_cast<float>(zones[j].m_nMaxX);
+                const float dy = static_cast<float>(zones[j].m_nMinY) - static_cast<float>(zones[j].m_nMaxY);
+                ++matchCount;
+                const double dist = std::sqrt(
+                    static_cast<double>(dx) * static_cast<double>(dx) +
+                    static_cast<double>(outerDz) * static_cast<double>(outerDz) +
+                    static_cast<double>(dy) * static_cast<double>(dy));
+                totalDiag += static_cast<uint32_t>(static_cast<int64_t>(dist));
+            }
+        }
+
+        zones[i].m_nCenterX = static_cast<int16_t>(sumX / matchCount);
+        result = static_cast<int>(sumY / matchCount);
+        zones[i].m_nCenterY = static_cast<int16_t>(result);
+
+        const uint8_t isLarge = (totalDiag > 200u) ? 1u : 0u;
+        zones[i].m_nFlags ^= (zones[i].m_nFlags ^ isLarge) & 1u;
     }
-    return false;
+
+    return result;
 }
 
-// 0x88BFF0
-CZone* __cdecl CTheZones::FindSmallestZoneForPosition(const CVector* pos)
-{
-    CZone* zones = GetMapZoneArray();
-    uint32 bestSize = static_cast<uint32>(zones[0].m_nMaxX + zones[0].m_nMaxY - zones[0].m_nMinX - zones[0].m_nMinY);
+uint8_t __cdecl CTheZones::PointLiesWithinZone(const CVector* pos, const CZone* zone) {
+    if (pos->x >= static_cast<float>(zone->m_nMinX) &&
+        static_cast<float>(zone->m_nMaxX) >= pos->x &&
+        pos->y >= static_cast<float>(zone->m_nMinY) &&
+        static_cast<float>(zone->m_nMaxY) >= pos->y &&
+        pos->z >= static_cast<float>(zone->m_nMinZ) &&
+        static_cast<float>(zone->m_nMaxZ) >= pos->z) {
+        return 1;
+    }
+    return 0;
+}
+
+uint8_t __cdecl CTheZones::Save() {
+    Core::Hook::Call<void>(0x0082DEA0, reinterpret_cast<void*>(Core::Rebase(0x01205CA4)), 4);
+    CZone* zones = GetZoneArray();
+    for (int i = 0; i < 300; ++i) {
+        Core::Hook::Call<void>(0x0082DEA0, &zones[i], static_cast<int>(sizeof(CZone)));
+    }
+    Core::Hook::Call<void>(0x0082DEA0, reinterpret_cast<void*>(Core::Rebase(0x01205CA8)), 100);
+    Core::Hook::Call<void>(0x0082DEA0, reinterpret_cast<void*>(Core::Rebase(0x01205C90)), 4);
+    return 1;
+}
+
+uint8_t __cdecl CTheZones::Load() {
+    Core::Hook::Call<void>(0x0082DEB0, reinterpret_cast<void*>(Core::Rebase(0x01205CA4)), 4);
+    CZone* zones = GetZoneArray();
+    for (int i = 0; i < 300; ++i) {
+        Core::Hook::Call<void>(0x0082DEB0, &zones[i], static_cast<int>(sizeof(CZone)));
+    }
+    Core::Hook::Call<void>(0x0082DEB0, reinterpret_cast<void*>(Core::Rebase(0x01205CA8)), 100);
+    Core::Hook::Call<void>(0x0082DEB0, reinterpret_cast<void*>(Core::Rebase(0x01205C90)), 4);
+    return 1;
+}
+
+CZone* __cdecl CTheZones::FindSmallestZoneForPosition(const CVector* pos) {
+    CZone* zones = GetZoneArray();
+    uint32_t bestSpan = static_cast<uint32_t>(
+        (static_cast<int32_t>(zones[0].m_nMaxX) - static_cast<int32_t>(zones[0].m_nMinX)) +
+        (static_cast<int32_t>(zones[0].m_nMaxY) - static_cast<int32_t>(zones[0].m_nMinY)));
     CZone* bestZone = &zones[0];
 
-    for (uint32 i = 1; i < ms_nTotalNumberOfMapZones; ++i)
-    {
-        if (PointLiesWithinZone(pos, &zones[i]))
-        {
-            const uint32 size = static_cast<uint32>(zones[i].m_nMaxX + zones[i].m_nMaxY - zones[i].m_nMinX - zones[i].m_nMinY);
-            if (size < bestSize)
-            {
+    const uint32_t numZones = Ref<uint32_t>(0x01205CA4);
+    for (uint32_t i = 1; i < numZones; ++i) {
+        if (PointLiesWithinZone(pos, &zones[i]) != 0) {
+            const uint32_t span = static_cast<uint32_t>(
+                (static_cast<int32_t>(zones[i].m_nMaxX) - static_cast<int32_t>(zones[i].m_nMinX)) +
+                (static_cast<int32_t>(zones[i].m_nMaxY) - static_cast<int32_t>(zones[i].m_nMinY)));
+            if (span < bestSpan) {
                 bestZone = &zones[i];
-                bestSize = size;
+                bestSpan = span;
             }
         }
     }
@@ -105,24 +161,433 @@ CZone* __cdecl CTheZones::FindSmallestZoneForPosition(const CVector* pos)
     return bestZone;
 }
 
-// 0x88C080
-CZone* __cdecl CTheZones::GetMapZone(int32 index)
-{
-    return &GetMapZoneArray()[index];
+CZone* __cdecl CTheZones::GetMapZone(int index) {
+    return &GetZoneArray()[index];
 }
 
-// 0x88C370
-bool __cdecl CTheZones::IsPointInZone(const CVector* pos, uint32 textLabelPart1, uint32 textLabelPart2)
-{
-    const uint32 count = ms_nTotalNumberOfMapZones;
-    for (uint32 i = 0; i < count; ++i)
-    {
-        const CZone* zone = GetMapZone(static_cast<int32>(i));
-        const auto* labelParts = reinterpret_cast<const uint32*>(zone->m_szTextLabel);
-        if (labelParts[0] == textLabelPart1 && labelParts[1] == textLabelPart2 && PointLiesWithinZone(pos, zone))
-        {
-            return true;
+int __cdecl CTheZones::GetIslandForPosition(const CVector* pos) {
+    const uint32_t* counts = GetIslandBoxCounts();
+    const IslandBox (*boxes)[10] = GetIslandBoxes();
+
+    for (uint32_t island = 0; island < 4u; ++island) {
+        const uint32_t count = counts[island];
+        if (count == 0u) {
+            continue;
+        }
+        const float x = pos->x;
+        for (uint32_t i = 0; i < count; ++i) {
+            if (boxes[island][i].minX <= x && x <= boxes[island][i].maxX) {
+                const float y = pos->y;
+                if (boxes[island][i].minY <= y && y <= boxes[island][i].maxY) {
+                    return static_cast<int>(island);
+                }
+            }
         }
     }
-    return false;
+    return 5;
 }
+
+uint8_t __cdecl CTheZones::IsPointInIsland2(const CVector* pos) {
+    return IsPointInIslandIndex(pos, 2u);
+}
+
+uint8_t __cdecl CTheZones::IsPointInIsland3(const CVector* pos) {
+    return IsPointInIslandIndex(pos, 3u);
+}
+
+uint8_t __cdecl CTheZones::IsPointInIsland0(const CVector* pos) {
+    return IsPointInIslandIndex(pos, 0u);
+}
+
+uint8_t __cdecl CTheZones::IsPointInIsland1(const CVector* pos) {
+    return IsPointInIslandIndex(pos, 1u);
+}
+
+int __cdecl CTheZones::Init() {
+    return Core::Hook::CallMethod<int>(
+        0x00B3CC50,
+        reinterpret_cast<void*>(Core::Rebase(0x01692078)),
+        "Zones",
+        reinterpret_cast<void*>(&Load),
+        reinterpret_cast<void*>(&Save));
+}
+
+int __cdecl CTheZones::PostZonesInit() {
+    ComputeZoneCentersAndFlags();
+    return Core::Hook::Call<int>(0x0088BB90);
+}
+
+void __cdecl CTheZones::AddIslandBounds(
+    float minX,
+    float minY,
+    float minZ,
+    float maxX,
+    float maxY,
+    float maxZ,
+    uint32_t islandIndex) {
+    if (minX > maxX) {
+        const float tmp = minX;
+        minX = maxX;
+        maxX = tmp;
+    }
+    if (minY > maxY) {
+        const float tmp = minY;
+        minY = maxY;
+        maxY = tmp;
+    }
+    if (minZ > maxZ) {
+        const float tmp = minZ;
+        minZ = maxZ;
+        maxZ = tmp;
+    }
+
+    if (islandIndex <= 3u) {
+        uint32_t& count = GetIslandBoxCounts()[islandIndex];
+        if (count < 10u) {
+            IslandBox& box = GetIslandBoxes()[islandIndex][count];
+            box.minX = minX;
+            box.minY = minY;
+            box.minZ = minZ;
+            box.pad0C = 0.0f;
+            box.maxX = maxX;
+            box.maxY = maxY;
+            box.maxZ = maxZ;
+            box.pad1C = 0.0f;
+            ++count;
+        }
+    }
+}
+
+uint8_t __cdecl CTheZones::IsPointInZone(const CVector* pos, uint32_t textLabelPart1, uint32_t textLabelPart2) {
+    const uint32_t numZones = Ref<uint32_t>(0x01205CA4);
+    for (uint32_t i = 0; i < numZones; ++i) {
+        const CZone* zone = GetMapZone(static_cast<int>(i));
+        if (*reinterpret_cast<const uint32_t*>(zone->m_szTextLabel) == textLabelPart1 &&
+            *reinterpret_cast<const uint32_t*>(zone->m_szTextLabel + 4) == textLabelPart2 &&
+            PointLiesWithinZone(pos, zone) != 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void* __cdecl CTheZones::Initialise() {
+    CZone* zones = GetZoneArray();
+    for (int i = 0; i < 300; ++i) {
+        *reinterpret_cast<uint32_t*>(zones[i].m_szInfoLabel) = 0;
+        *reinterpret_cast<uint32_t*>(zones[i].m_szInfoLabel + 4) = 0;
+        *reinterpret_cast<uint32_t*>(zones[i].m_szTextLabel) = 0;
+        *reinterpret_cast<uint32_t*>(zones[i].m_szTextLabel + 4) = 0;
+        zones[i].m_nMinX = 0;
+        zones[i].m_nMinY = 0;
+        zones[i].m_nMinZ = 0;
+        zones[i].m_nMaxX = 0;
+        zones[i].m_nMaxY = 0;
+        zones[i].m_nMaxZ = 0;
+        zones[i].m_nPopulationType = 35u;
+        zones[i].m_nFlags = static_cast<uint8_t>((zones[i].m_nFlags & 0xF5u) | 4u);
+    }
+
+    std::memcpy(zones[0].m_szInfoLabel, "LIBERTY", 8);
+    std::memcpy(zones[0].m_szTextLabel, "LIBERTY", 8);
+    zones[0].m_nMinX = -3000;
+    zones[0].m_nMinY = -3000;
+    zones[0].m_nMinZ = -2000;
+    zones[0].m_nMaxX = 3000;
+    zones[0].m_nMaxY = 3000;
+    zones[0].m_nMaxZ = 2000;
+
+    uint32_t* counts = GetIslandBoxCounts();
+    counts[0] = 0;
+    counts[1] = 0;
+    counts[2] = 0;
+    counts[3] = 0;
+    Ref<uint32_t>(0x01205CA4) = 1;
+
+    IslandBox (*boxes)[10] = GetIslandBoxes();
+    for (int island = 0; island < 4; ++island) {
+        for (int j = 0; j < 10; ++j) {
+            boxes[island][j].minX = FLT_MAX;
+            boxes[island][j].minY = FLT_MAX;
+            boxes[island][j].minZ = FLT_MAX;
+            boxes[island][j].pad0C = 0.0f;
+            boxes[island][j].maxX = -FLT_MAX;
+            boxes[island][j].maxY = -FLT_MAX;
+            boxes[island][j].maxZ = -FLT_MAX;
+            boxes[island][j].pad1C = 0.0f;
+        }
+    }
+
+    return reinterpret_cast<uint8_t*>(boxes) + sizeof(IslandBox) * 40 + 0x18;
+}
+
+void CTheZones::InjectHooks() {
+    Core::Hook::Install(0x0088BD20, &ComputeZoneCentersAndFlags);
+    Core::Hook::Install(0x0088BEC0, &PointLiesWithinZone);
+    Core::Hook::Install(0x0088BF30, &Save);
+    Core::Hook::Install(0x0088BF90, &Load);
+    Core::Hook::Install(0x0088BFF0, &FindSmallestZoneForPosition);
+    Core::Hook::Install(0x0088C080, &GetMapZone);
+    Core::Hook::Install(0x0088C090, &GetIslandForPosition);
+    Core::Hook::Install(0x0088C100, &IsPointInIsland2);
+    Core::Hook::Install(0x0088C160, &IsPointInIsland3);
+    Core::Hook::Install(0x0088C1C0, &IsPointInIsland0);
+    Core::Hook::Install(0x0088C220, &IsPointInIsland1);
+    Core::Hook::Install(0x0088C280, &Init);
+    Core::Hook::Install(0x0088C2A0, &PostZonesInit);
+    Core::Hook::Install(0x0088C2B0, &AddIslandBounds);
+    Core::Hook::Install(0x0088C370, &IsPointInZone);
+    // 0x0088C3D0 (FindZoneIndexByInfoLabel): Kural 5 - TlsIndex adresi eksik
+    Core::Hook::Install(0x0088C490, &Initialise);
+
+    CTheZonesAux::InstallHooks();
+}
+
+namespace CTheZonesAux {
+
+void __fastcall ClearHashNodeValue(void* self, void* /*edx*/) {
+    auto* p = static_cast<uint8_t*>(self);
+    p[0] = 0;
+    *reinterpret_cast<uint32_t*>(p + 4) = 0;
+}
+
+int __fastcall HashMapClear(void* self, void* /*edx*/) {
+    struct HashMap {
+        void** m_ppBuckets;
+        uint16_t m_nCapacity;
+        uint16_t m_nCount;
+    };
+
+    auto* map = static_cast<HashMap*>(self);
+    for (uint32_t i = 0; i < map->m_nCapacity; ++i) {
+        auto* node = static_cast<uint8_t*>(map->m_ppBuckets[i]);
+        while (node != nullptr) {
+            auto* next = *reinterpret_cast<uint8_t**>(node + 0x0C);
+            ClearHashNodeValue(node + 4, nullptr);
+            Core::Hook::Call<void>(0x005B1C10, node);
+            node = next;
+        }
+    }
+
+    const int result = Core::Hook::Call<int>(0x005B1C10, map->m_ppBuckets);
+    map->m_ppBuckets = nullptr;
+    map->m_nCount = 0;
+    map->m_nCapacity = 0;
+    return result;
+}
+
+int __fastcall ClearPairOfMaps(void* self, void* /*edx*/) {
+    auto* p = static_cast<uint8_t*>(self);
+    Core::Hook::CallMethod<void>(0x007C14E0, p + 4);
+    return HashMapClear(p + 0x10, nullptr);
+}
+
+void* __fastcall CtorPairOfMaps(void* self, void* /*edx*/) {
+    auto* p = static_cast<uint8_t*>(self);
+    *reinterpret_cast<uint32_t*>(p + 0x00) = 0;
+    *reinterpret_cast<uint16_t*>(p + 0x0A) = 0;
+    *reinterpret_cast<uint16_t*>(p + 0x08) = 0;
+    *reinterpret_cast<uint32_t*>(p + 0x04) = 0;
+    p[0x0F] = 0;
+    *reinterpret_cast<uint16_t*>(p + 0x16) = 0;
+    *reinterpret_cast<uint16_t*>(p + 0x14) = 0;
+    *reinterpret_cast<uint32_t*>(p + 0x10) = 0;
+    p[0x1B] = 0;
+    Core::Hook::CallMethod<void>(0x007C14E0, p + 4);
+    HashMapClear(p + 0x10, nullptr);
+    return p;
+}
+
+int __cdecl GetTrafficLightStateNS(uint8_t isLongCycle, int timeOffset) {
+    const uint32_t gameTime = Ref<uint32_t>(0x011DDF3C) + static_cast<uint32_t>(timeOffset);
+    if (isLongCycle != 0) {
+        const uint32_t phase = gameTime % 40000u;
+        if (phase < 25000u) {
+            return 0;
+        }
+        return (phase < 27500u) ? 1 : 2;
+    }
+
+    const uint32_t phase = gameTime % 25000u;
+    if (phase < 10000u) {
+        return 0;
+    }
+    return (phase < 12500u) ? 1 : 2;
+}
+
+int __cdecl GetTrafficLightStateEW(uint8_t isLongCycle, int timeOffset) {
+    const uint32_t gameTime = Ref<uint32_t>(0x011DDF3C) + static_cast<uint32_t>(timeOffset);
+    if (isLongCycle != 0) {
+        const uint32_t phase = gameTime % 40000u;
+        if (phase < 27500u) {
+            return 2;
+        }
+        return (phase < 37500u) ? 0 : 1;
+    }
+
+    const uint32_t phase = gameTime % 25000u;
+    if (phase < 12500u) {
+        return 2;
+    }
+    return (phase < 22500u) ? 0 : 1;
+}
+
+int __cdecl GetTrafficLightStateNSNow(uint8_t isLongCycle) {
+    return GetTrafficLightStateNS(isLongCycle, 0);
+}
+
+int __cdecl GetTrafficLightStateEWNow(uint8_t isLongCycle) {
+    return GetTrafficLightStateEW(isLongCycle, 0);
+}
+
+int __cdecl GetTrafficLightOrientationFromDeg(float angleDeg) {
+    if ((angleDeg > 60.0f && angleDeg < 150.0f) || (angleDeg > 240.0f && angleDeg < 330.0f)) {
+        return 1;
+    }
+    return 2;
+}
+
+int __cdecl GetTrafficLightOrientationFromDir(float dirX, float dirY) {
+    float deg = static_cast<float>(std::atan2(-static_cast<double>(dirX), static_cast<double>(dirY))) * 57.2957763671875f;
+    while (deg < 0.0f) {
+        deg += 360.0f;
+    }
+    return GetTrafficLightOrientationFromDeg(deg);
+}
+
+float* __cdecl InitTrafficLightColors() {
+    Core::Hook::CallMethod<void>(
+        0x0088A3E0,
+        reinterpret_cast<void*>(Core::Rebase(0x01209140)),
+        reinterpret_cast<void*>(Core::Rebase(0x011E916C)),
+        "trafficLight",
+        reinterpret_cast<void*>(Core::Rebase(0x00D673D0)));
+
+    float tmp[4]{};
+    auto* green = Core::Hook::CallMethod<float*>(
+        0x0088A230,
+        reinterpret_cast<void*>(Core::Rebase(0x011E916C)),
+        tmp,
+        "trafficLight.green.color");
+    auto* greenDst = reinterpret_cast<float*>(Core::Rebase(0x01209120));
+    greenDst[0] = green[0];
+    greenDst[1] = green[1];
+    greenDst[2] = green[2];
+    greenDst[3] = green[3];
+
+    auto* amber = Core::Hook::CallMethod<float*>(
+        0x0088A230,
+        reinterpret_cast<void*>(Core::Rebase(0x011E916C)),
+        tmp,
+        "trafficLight.amber.color");
+    auto* amberDst = reinterpret_cast<float*>(Core::Rebase(0x01209130));
+    amberDst[0] = amber[0];
+    amberDst[1] = amber[1];
+    amberDst[2] = amber[2];
+    amberDst[3] = amber[3];
+    return amber;
+}
+
+uint8_t __cdecl ShouldVehicleStopForTrafficLight(void* vehicle, float* outSpeed, int nodeIdx, int linkIdx) {
+    auto* veh = static_cast<uint8_t*>(vehicle);
+    const uint32_t curNodeAddr = *reinterpret_cast<const uint32_t*>(veh + 0xE24 + nodeIdx * 4);
+    const uint16_t areaId = static_cast<uint16_t>(curNodeAddr & 0xFFFFu);
+    if (areaId == 0xFFFFu) {
+        return 0;
+    }
+
+    auto** nodeArrays = reinterpret_cast<uint8_t**>(Core::Rebase(0x01640B64));
+    auto** linkArrays = reinterpret_cast<uint8_t**>(Core::Rebase(0x01640C64));
+    if (nodeArrays[areaId] == nullptr) {
+        return 0;
+    }
+
+    const int16_t linkSlot = *reinterpret_cast<const int16_t*>(veh + 0xE5C + linkIdx * 2);
+    const uint8_t lightType = static_cast<uint8_t>(linkArrays[areaId][8 * linkSlot + 5] >> 6);
+    if (lightType == 0u) {
+        return 0;
+    }
+
+    const uint16_t curNodeIndex = static_cast<uint16_t>(curNodeAddr >> 16);
+    const uint8_t isLongCycle = static_cast<uint8_t>((nodeArrays[areaId][32 * curNodeIndex + 0x1F] >> 5) & 1u);
+
+    const int lightState = (lightType == 1u)
+        ? GetTrafficLightStateNS(isLongCycle, 0)
+        : GetTrafficLightStateEW(isLongCycle, 0);
+
+    if (lightState != 2) {
+        if (lightState != 1) {
+            return 0;
+        }
+        if (Core::Hook::Call<uint8_t>(0x00BE6140, *reinterpret_cast<void**>(veh + 0xFA0)) != 0) {
+            return 0;
+        }
+    }
+
+    const uint32_t nextNodeAddr = *reinterpret_cast<const uint32_t*>(veh + 0xE28 + nodeIdx * 4);
+    const uint16_t nextAreaId = static_cast<uint16_t>(nextNodeAddr & 0xFFFFu);
+    if (nextAreaId == 0xFFFFu || nodeArrays[nextAreaId] == nullptr) {
+        return 0;
+    }
+
+    const uint16_t nextNodeIndex = static_cast<uint16_t>(nextNodeAddr >> 16);
+    const auto* nextCoords = reinterpret_cast<const int16_t*>(nodeArrays[nextAreaId] + 32 * nextNodeIndex);
+    const auto* curCoords = reinterpret_cast<const int16_t*>(nodeArrays[areaId] + 32 * curNodeIndex);
+
+    const float curX = static_cast<float>(curCoords[10]) * 0.125f;
+    const float curY = static_cast<float>(curCoords[11]) * 0.125f;
+    const float curZ = static_cast<float>(curCoords[12]) * 0.015625f;
+
+    const float nextX = static_cast<float>(nextCoords[10]) * 0.125f;
+    const float nextY = static_cast<float>(nextCoords[11]) * 0.125f;
+    const float nextZ = static_cast<float>(nextCoords[12]) * 0.015625f;
+
+    const float stopRatio = static_cast<float>((linkArrays[areaId][8 * linkSlot + 6] >> 4) & 7u) * 0.125f;
+
+    CVector dir{
+        nextX - curX,
+        nextY - curY,
+        nextZ - curZ
+    };
+    const CVector stopPos{
+        dir.x * stopRatio + curX,
+        dir.y * stopRatio + curY,
+        dir.z * stopRatio + curZ
+    };
+
+    Core::Hook::CallMethod<void>(0x0042F5D0, &dir);
+
+    const auto* mat = *reinterpret_cast<const float* const*>(veh + 0x20);
+    const float proj =
+        (mat[14] - stopPos.z) * dir.z +
+        (mat[13] - stopPos.y) * dir.y +
+        (mat[12] - stopPos.x) * dir.x;
+
+    if (proj >= 0.0f || proj <= -14.0f) {
+        return 0;
+    }
+
+    if (proj > -4.0f) {
+        *outSpeed = 0.0f;
+    } else {
+        *outSpeed = 0.5f - (proj + 14.0f) * 0.04f;
+    }
+    return 1;
+}
+
+void InstallHooks() {
+    Core::Hook::Install(0x0088C5E0, &ClearHashNodeValue);
+    Core::Hook::Install(0x0088C5F0, &HashMapClear);
+    Core::Hook::Install(0x0088C660, &ClearPairOfMaps);
+    Core::Hook::Install(0x0088C680, &CtorPairOfMaps);
+    Core::Hook::Install(0x0088C6F0, &GetTrafficLightStateNS);
+    Core::Hook::Install(0x0088C750, &GetTrafficLightStateEW);
+    Core::Hook::Install(0x0088C7B0, &GetTrafficLightStateNSNow);
+    Core::Hook::Install(0x0088C7C0, &GetTrafficLightStateEWNow);
+    Core::Hook::Install(0x0088C7D0, &GetTrafficLightOrientationFromDeg);
+    Core::Hook::Install(0x0088C810, &GetTrafficLightOrientationFromDir);
+    Core::Hook::Install(0x0088C880, &InitTrafficLightColors);
+    Core::Hook::Install(0x0088C940, &ShouldVehicleStopForTrafficLight);
+}
+
+} // namespace CTheZonesAux

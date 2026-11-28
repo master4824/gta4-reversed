@@ -8,13 +8,104 @@
 
 #include <cmath>
 
+namespace
+{
+    const uintptr_t kEpisodeAddr = Core::Rebase(0x010F8044);
+    const uintptr_t kCycleE2     = Core::Rebase(0x00F34508);
+    const uintptr_t kCycleMain   = Core::Rebase(0x00F34488);
+
+    // LTCG ECX-preserving naked thunk (CWeather::Update and SetWeatherFromNetwork keep cycleIndex in ECX)
+    __declspec(naked) const int8* GetWeatherCycle_Naked()
+    {
+        __asm {
+            mov eax, kEpisodeAddr
+            cmp dword ptr [eax], 2
+            jz is_ep2
+            mov eax, kCycleMain
+            retn
+        is_ep2:
+            mov eax, kCycleE2
+            retn
+        }
+    }
+}
+
 void CWeather::InjectHooks() {
+    Core::Hook::Install(0x9E4090, &CWeather::Init);
     Core::Hook::Install(0x9E4100, &CWeather::CalcNightFactor);
-    Core::Hook::Install(0x9E4250, &CWeather::GetWeatherCycle);
+    Core::Hook::Install(0x9E41C0, &CWeather::ForceWeather);
+    Core::Hook::Install(0x9E41D0, &CWeather::ForceWeatherNow);
+    Core::Hook::Install(0x9E4240, &CWeather::ReleaseWeather);
+    Core::Hook::Install(0x9E4250, &GetWeatherCycle_Naked);
     Core::Hook::Install(0x9E4270, &CWeather::ProcessPlayerWetness);
     Core::Hook::Install(0x9E4490, &CWeather::Update);
     Core::Hook::Install(0x9E42A0, &CWeather::AdvanceWeather);
-    Core::Log::Info("CWeather hooks installed (5 functions).");
+    Core::Hook::Install(0x9E4B30, &CWeather::SetWeatherFromNetwork);
+    Core::Log::Info("CWeather hooks installed (10 functions).");
+}
+
+// 0x9E4090
+void __cdecl CWeather::Init() {
+    NewWeatherType = 1;
+    OldWeatherType = 1;
+    Core::StaticRef<uint32>(0x01639510) = 0;
+    InterpolationValue = 0.0f;
+    WeatherTypeList = 0;
+    ForcedWeatherType = -1;
+    NextThunderTime = 0;
+    Core::StaticRef<uint8>(0x0163951D) = 0;
+    WetRoads = 0.0f;
+    Core::StaticRef<uint32>(0x01639528) = 0;
+    Core::StaticRef<uint32>(0x016394E0) = 0;
+    Core::StaticRef<uint32>(0x01639518) = 0;
+    ForcedWind = -1.0f;
+    Thunder = 0.0f;
+}
+
+// 0x9E41C0
+int32 __cdecl CWeather::ForceWeather(int32 weatherType) {
+    ForcedWeatherType = weatherType;
+    return weatherType;
+}
+
+// 0x9E41D0
+void __cdecl CWeather::ForceWeatherNow(int32 weatherType) {
+    if (NewWeatherType != weatherType || OldWeatherType != weatherType) {
+        auto* p = Core::StaticRef<uint8*>(0x011E8F0C);
+        *reinterpret_cast<int32*>(p + 0x260) = 2;
+    }
+    const auto* rainTable = reinterpret_cast<const float*>(Core::Rebase(0x00F34430));
+    ForcedWeatherType = weatherType;
+    OldWeatherType = weatherType;
+    NewWeatherType = weatherType;
+    WetRoads = rainTable[weatherType];
+    if (Core::Hook::Call<bool>(0x00462F90) && Core::Hook::Call<bool>(0x00463000)) {
+        Core::Hook::CallMethod<void>(0x00470760, reinterpret_cast<void*>(Core::Rebase(0x018CF5C8)), 0);
+    }
+}
+
+// 0x9E4240
+void __cdecl CWeather::ReleaseWeather() {
+    ForcedWeatherType = -1;
+}
+
+// 0x9E4B30
+void __cdecl CWeather::SetWeatherFromNetwork(int32 oldWeather, int32 cycleIndex, bool forced) {
+    if (forced) {
+        ForceWeatherNow(oldWeather);
+    } else {
+        ReleaseWeather();
+        if (OldWeatherType != oldWeather && WeatherTypeList != cycleIndex) {
+            auto* p = Core::StaticRef<uint8*>(0x011E8F0C);
+            *reinterpret_cast<int32*>(p + 0x260) = 2;
+        }
+        WeatherTypeList = cycleIndex;
+        OldWeatherType = oldWeather;
+        NewWeatherType = GetWeatherCycle()[cycleIndex];
+    }
+    int32 mins = Core::StaticRef<int32>(0x011D52F0);
+    if (mins == -1) mins = CClock::ms_nGameClockMinutes;
+    InterpolationValue = (static_cast<float>(CClock::ms_nGameClockSeconds) * (1.0f / 60.0f) + static_cast<float>(mins)) * (1.0f / 60.0f);
 }
 
 // 0x9E4100

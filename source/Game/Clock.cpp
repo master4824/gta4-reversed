@@ -5,6 +5,11 @@
 #include "Core/Log.h"
 
 namespace {
+    template <typename T>
+    T& Ref(uintptr_t addr) {
+        return *reinterpret_cast<T*>(Core::Rebase(addr));
+    }
+
     // 0x794330
     bool IsNetworkSessionBlocked() {
         const int32  netState = Core::StaticRef<int32>(0x10D0170);
@@ -47,6 +52,10 @@ void CClock::InjectHooks() {
     Core::Hook::Install(0x821200, &CClock::SetGameClock);
     Core::Hook::Install(0x821260, &CClock::OffsetClockByADayOrAdvance);
     Core::Hook::Install(0x8212E0, &CClock::Update);
+    Core::Hook::Install(0x00821090, &CClock::ApplyCurrentTimeFactor);
+    Core::Hook::Install(0x00821190, &CClock::GetDayOfYear);
+    Core::Hook::Install(0x008211D0, &CClock::GetDayOfWeekGxtKey);
+    CClockAux::InstallHooks();
     Core::Log::Info("CClock hooks installed.");
 }
 
@@ -240,3 +249,89 @@ void __cdecl CClock::Update() {
         birdCycle[ep] = totalSecs * kInvHalfDay;
     }
 }
+
+// --- Merged from part_1_answer.txt ---
+int __cdecl CClock::ApplyCurrentTimeFactor() {
+    const int idx = Ref<int>(0x010F9AC4);
+    const auto* factors = reinterpret_cast<const float*>(Core::Rebase(0x00F1CDA0));
+    return Core::Hook::Call<int>(0x0098FEC0, factors[idx]);
+}
+
+int __cdecl CClock::GetDayOfYear(int month, int day) {
+    int prevMonths = month - 1;
+    int totalDays = 0;
+    if (prevMonths > 0) {
+        const auto* daysInMonth = reinterpret_cast<const uint8_t*>(Core::Rebase(0x00F1CD94));
+        while (prevMonths > 0) {
+            totalDays += daysInMonth[--prevMonths];
+        }
+    }
+    return totalDays + day;
+}
+
+const char* __cdecl CClock::GetDayOfWeekGxtKey(int dayIndex) {
+    if (Ref<uint8_t>(0x010C7F6F) != 0) {
+        const auto* table = reinterpret_cast<const char* const*>(Core::Rebase(0x00F1CDA8));
+        return table[dayIndex];
+    }
+    const auto* table = reinterpret_cast<const char* const*>(Core::Rebase(0x00F1CDC4));
+    return table[dayIndex];
+}
+
+
+namespace CClockAux {
+
+void* __fastcall ResetStruct10A(void* self, void* /*edx*/) {
+    auto* p = static_cast<uint8_t*>(self);
+    *reinterpret_cast<uint32_t*>(p + 0x000) = 0;
+    *reinterpret_cast<uint32_t*>(p + 0x104) = 0;
+    p[0x108] = 0;
+    p[0x109] = 0;
+    p[0x004] = 0;
+    return p;
+}
+
+void* __fastcall ResetStruct314(void* self, void* /*edx*/) {
+    auto* p = static_cast<uint8_t*>(self);
+    *reinterpret_cast<uint32_t*>(p + 0x000) = 0;
+    *reinterpret_cast<uint32_t*>(p + 0x004) = 0;
+    *reinterpret_cast<uint32_t*>(p + 0x008) = 0;
+    *reinterpret_cast<uint32_t*>(p + 0x00C) = 0;
+    p[0x30D] = 0;
+    *reinterpret_cast<float*>(p + 0x310) = 0.0f;
+    p[0x010] = 0;
+    p[0x10F] = 0;
+    return p;
+}
+
+uint32_t __fastcall GetSubField0A(void* self, void* /*edx*/) {
+    auto* sub = *reinterpret_cast<uint8_t**>(static_cast<uint8_t*>(self) + 0x17D0);
+    if (sub == nullptr) {
+        return 0;
+    }
+    return *reinterpret_cast<uint32_t*>(sub + 0x0A);
+}
+
+bool __fastcall IsStateTwo(void* self, void* /*edx*/) {
+    const auto* p = static_cast<const uint32_t*>(self);
+    return p[27] == 2u || p[28] == 2u;
+}
+
+int __fastcall ForwardOffset4(void* self, void* /*edx*/) {
+    return Core::Hook::CallMethod<int>(0x008523E0, static_cast<uint8_t*>(self) + 4);
+}
+
+int __fastcall ForwardOffset8(void* self, void* /*edx*/) {
+    return Core::Hook::CallMethod<int>(0x008523E0, static_cast<uint8_t*>(self) + 8);
+}
+
+void InstallHooks() {
+    Core::Hook::Install(0x00821460, &ResetStruct10A);
+    Core::Hook::Install(0x00821480, &ResetStruct314);
+    Core::Hook::Install(0x008214B0, &GetSubField0A);
+    Core::Hook::Install(0x008214C0, &IsStateTwo);
+    Core::Hook::Install(0x008214E0, &ForwardOffset4);
+    Core::Hook::Install(0x008214F0, &ForwardOffset8);
+}
+
+} // namespace CClockAux

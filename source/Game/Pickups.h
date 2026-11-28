@@ -1,55 +1,134 @@
 #pragma once
+
+#include <cstddef>
+#include <cstdint>
+
 #include "Core/Vector.h"
 
+class CEntity;
+class CDynamicEntity;
 class CObject;
+class CPed;
+class CVehicle;
+class CPlayerInfo;
 
-class CPickup
-{
+class CPickup;
+
+class CSavePickup {
 public:
-    uint8    m_pad00[0x04]{};           // +0x00..+0x03
-    CObject* m_pObject = nullptr;       // +0x04
-    void*    m_pUnk08 = nullptr;        // +0x08
-    uint8    m_pad0C[0x04]{};           // +0x0C..+0x0F
-    int32    m_nBlipIndex = -1;         // +0x10
-    uint8    m_pad14[0x04]{};           // +0x14..+0x17
-    CVector  m_vecPos{};                // +0x18..+0x23
-    uint8    m_pad24[0x1E]{};           // +0x24..+0x41
-    uint16   m_nReferenceIndex = 0;     // +0x42
-    uint8    m_nType = 0;               // +0x44
-    uint8    m_pad45[0x0B]{};           // +0x45..+0x4F
+    uint32_t m_nLastAmmoGiveTime;
+    uint32_t m_pObjectRaw;
+    int32_t m_nAmmo;
+    uint32_t m_pInteriorInstRaw;
+    uint32_t m_nUnk0C;
+    int32_t m_nBlipIndex;
+    uint32_t m_nRegenerationTime;
+    CVector m_vecPos;
+    uint8_t m_pad28[8];
+    float m_vecRotation[4];
+    int16_t m_nModelIndex;
+    uint16_t m_nReferenceIndex;
+    uint8_t m_nType;
+    uint8_t m_nFlags;
+    uint8_t m_nFlags2;
+    uint8_t m_pad47[9];
 
-    void  __thiscall DestroyObject();
-    uint8 __thiscall Remove();
+    void CopyFromPickup(const CPickup* src);
+    void CopyToPickup(CPickup* dst) const;
 };
+static_assert(sizeof(CSavePickup) == 0x50, "CSavePickup size mismatch");
 
-VALIDATE_SIZE(CPickup, 0x50);
-VALIDATE_OFFSET(CPickup, m_pObject, 0x04);
-VALIDATE_OFFSET(CPickup, m_pUnk08, 0x08);
-VALIDATE_OFFSET(CPickup, m_nBlipIndex, 0x10);
-VALIDATE_OFFSET(CPickup, m_vecPos, 0x18);
-VALIDATE_OFFSET(CPickup, m_nReferenceIndex, 0x42);
-VALIDATE_OFFSET(CPickup, m_nType, 0x44);
-
-class CPickups
-{
+class CPickup {
 public:
-    static constexpr int32 MAX_NUM_PICKUPS = 1500;
+    uint32_t m_nLastAmmoGiveTime;
+    CObject* m_pObject;
+    void* m_pInteriorInst;
+    uint32_t m_nUnk0C;
+    int32_t m_nBlipIndex;
+    uint32_t m_nRegenerationTime;
+    CVector m_vecPos;
+    uint8_t m_pad24[0x0C];
+    float m_vecRotation[4];
+    int16_t m_nModelIndex;
+    uint16_t m_nReferenceIndex;
+    uint8_t m_nType;
+    uint8_t m_nFlags;
+    uint8_t m_nFlags2;
+    uint8_t m_pad47;
+    uint32_t m_nAmmoEncrypted[2];
 
-    static inline int32& ms_nNumType23Pickups = Core::StaticRef<int32>(0x1549110);
+    bool CanBePickedUpByPed(CPed* ped) const;
+    CObject* SetInterior(void* interiorNameOrPtr, int32_t interiorIndex);
+    bool IsWithinStreamingRange() const;
+    void DestroyObject();
+    bool IsBlockedFromPickup() const;
+    void SetRegenerationTime();
+    void SetAmmo(int32_t ammo);
+    void Init(bool resetRefIndex);
+    void GiveAmmoToPed(CPed* ped);
+    CPickup* CopyFrom(const CPickup* src);
+    uint8_t Remove();
+    CVector* GetWorldCenter(CVector* outPos) const;
+    bool GiveUsRewardTimeToLive(CPlayerInfo* playerInfo, bool forceNoSwitch);
+};
+static_assert(sizeof(CPickup) == 0x50, "CPickup size mismatch");
 
-    static CPickup* GetArray()
-    {
-        return reinterpret_cast<CPickup*>(Core::Rebase(0x1549150));
-    }
+class CPickups {
+public:
+    static constexpr int32_t MAX_PICKUPS = 1500;
+    static constexpr int32_t MAX_SAVE_PICKUPS = 650;
+    static constexpr int32_t MAX_COLLECTED_LIST = 20;
+    static constexpr int32_t MAX_GLOWS = 12;
 
+        static constexpr int32_t MAX_NUM_PICKUPS = MAX_PICKUPS;
+    static CPickup* GetArray() { return GetPickupsArray(); }
     static void InjectHooks();
 
-    static int32 __cdecl Init();
-    static uint8 __cdecl RemoveAllPickups();
-    static int32 __cdecl GetActualPickupIndex(int32 uniqueIndex);
-    static int32 __cdecl GetNewUniquePickupIndex(int32 index);
-    static uint8 __cdecl RemoveMoneyAndWeaponDropsInArea(const CVector* pos, float radius);
-    static uint8 __cdecl RemoveTemporaryPickups();
-    static uint8 __cdecl RemovePickupsOfType(int32 type);
-    static uint8 __cdecl RemovePickup(int32 uniqueIndex);
+    static CPickup* GetPickupsArray();
+
+    static bool RemoveFromCollectedList(int32_t uniqueIndex, int32_t* outPlayerIndex);
+    static bool HasPickupBeenCollectedByPlayer(int32_t playerIndex, int32_t uniqueIndex);
+    static bool IsAnyPickupNearPos(const CVector* pos, float radius);
+    static void PassTime(uint32_t deltaMs);
+    static uint32_t AddToCollectedList(int32_t index, int32_t playerIndex);
+    static int32_t GetActualPickupIndex(int32_t uniqueIndex);
+    static int32_t CountPickupsOfType(int32_t type);
+    static void SetPickupsOfTypeFlag10(int32_t type, bool enable);
+    static void CheckLineForPigeonHit(const CVector* start, const CVector* end);
+    static void CheckSphereForPigeonHit(const CVector* pos, float radius);
+    static void CreateTempBlipsNearPos(const CVector* pos, float radius, int32_t category);
+    static void RemoveTempBlips();
+    static bool IsWeaponBetterThanCurrent(int32_t currentWeapon, int32_t newWeapon);
+    static void ResetWeaponRegenTime();
+    static void ResetArmourRegenTime();
+    static void ResetMoneyRegenTime();
+    static void AddPickupGlow(CDynamicEntity* entity);
+    static void RenderPickupGlows();
+    static float* FindPositionForNewPickup(
+        float x,
+        float y,
+        float z,
+        float* outX,
+        float* outY,
+        float* outZ,
+        float extraRadius);
+    static int32_t SnapObjectToGround(CEntity* obj);
+    static int32_t GetNewUniquePickupIndex(int32_t index);
+    static void RepairPlayerVehicle(CVehicle* veh);
+    static bool FindNearestPigeonPos(CVector* outPos);
+    static double CalcPickupScale(int32_t modelIndex);
+    static bool Load();
+    static void Reset();
+    static void RemoveMoneyAndWeaponDropsInArea(const CVector* pos, float radius);
+    static bool GiveSpecialPickup(int32_t modelIndex, CPed* ped, CPlayerInfo* playerInfo);
+    static void RemoveTemporaryPickups();
+    static void RemovePickupsOfType(int32_t type);
+    static bool Save();
+    static int32_t Init();
+    static void RemoveAllPickups();
+    static void RemovePickup(int32_t uniqueIndex);
 };
+
+namespace CPickupsAux {
+float* __fastcall FindPickupPosNearEntity(CEntity* entity, void* edx, float* outX, float* outY, float* outZ);
+}

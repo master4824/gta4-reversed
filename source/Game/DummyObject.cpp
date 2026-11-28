@@ -4,6 +4,8 @@
 #include "Core/Hook.h"
 #include "Core/Log.h"
 #include <intrin.h>
+#include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -41,14 +43,132 @@ void CDummyObject::InjectHooks()
 {
     Core::Hook::Install(0xB25590, &CDummyObject::Ctor);
     Core::Hook::Install(0xB255C0, &CDummyObject::Dtor);
+    Core::Hook::Install(0xB255E0, &CDummyObject::CreateObject);
+    Core::Hook::Install(0xB25660, &CDummyObject::UpdateFromObject);
+    Core::Hook::Install(0xB25790, &CDummyObject::PoolGetIndex);
+    Core::Hook::Install(0xB257E0, &CDummyObject::AddToSectors);
     Core::Hook::Install(0xB25A60, &CDummyObject::DeletingDtor);
+    Core::Hook::Install(0xB25A90, &CDummyObject::AddToWorldSectors);
     Core::Hook::Install(0xB25AC0, &CDummyObject::CleanupLinks);
     Core::Hook::Install(0xB25640, &HookedSaveVisibleFlag);
     Core::Hook::Install(0xB25650, &CDummyObject::RestoreVisibleFlag);
     Core::Hook::Install(0xB25740, &CDummyObject::UpdateAllDummyVisibility);
     Core::Hook::Install(0xB257A0, &CDummyObject::InitPool);
 
-    Core::Log::Info("CDummyObject hooks installed (8 functions)");
+    Core::Log::Info("CDummyObject hooks installed (13 functions)");
+}
+
+// 0xB255E0
+void* __thiscall CDummyObject::CreateObject()
+{
+    m_nFlags |= 0x800u;
+    void* obj = Core::Hook::Call<void*>(0x008E5AB0, this);
+    m_nFlags &= ~0x800u;
+    if (!obj) return nullptr;
+    Core::Hook::CallMethod<void>(0x00A00E00, reinterpret_cast<void*>(Core::Rebase(0x0118D820)), obj, 1);
+    void* lod = m_pLod;
+    m_nFlags &= ~0x21u;
+    Core::Hook::CallMethod<void>(0x008033A0, obj, lod);
+    m_pLod = nullptr;
+    return obj;
+}
+
+// 0xB25660
+void __thiscall CDummyObject::UpdateFromObject(CEntity* obj)
+{
+    m_nFlags |= 0x21u;
+    obj->m_nFlags |= 0x800u;
+    InitModelEffects();
+    using VtVoidFn = void(__thiscall*)(void*);
+    reinterpret_cast<VtVoidFn>(m_vftable[16])(this);
+    obj->m_nFlags &= ~0x800u;
+    reinterpret_cast<VtVoidFn>(obj->m_vftable[17])(obj);
+    obj->GetNum2dEffects();
+
+    const uint16 iplIdx = obj->m_nUnk5C & 0x1FFFu;
+    if (iplIdx != 0)
+    {
+        auto* iplPool = Core::StaticRef<uint32*>(0x0168FF98);
+        auto* flags   = reinterpret_cast<int8*>(iplPool[1]);
+        uint8* def    = (flags[iplIdx] >= 0) ? (reinterpret_cast<uint8*>(iplPool[0]) + iplIdx * iplPool[3]) : nullptr;
+        if (def && def[0x54])
+        {
+            m_nFlags ^= (m_nFlags ^ obj->m_nFlags) & 0x100u;
+            m_nFlags ^= (m_nFlags ^ obj->m_nFlags) & 0x20u;
+            m_nFlags ^= (m_nFlags ^ obj->m_nFlags) & 0x01u;
+        }
+    }
+
+    *reinterpret_cast<float*>(&m_nUnk50) = *reinterpret_cast<float*>(&obj->m_nUnk50);
+    m_pLod = obj->m_pLod;
+    const uint32 hasLod = m_pLod ? 1u : ((m_nFlags >> 30) & 1u);
+    m_nFlags ^= (m_nFlags ^ (hasLod << 30)) & 0x40000000u;
+    obj->m_pLod = nullptr;
+}
+
+// 0xB25790
+int32 __fastcall CDummyObject::PoolGetIndex(void* pool, void* /*edx*/, void* elem)
+{
+    return Core::Hook::CallMethod<int32>(0x0096C730, pool, elem);
+}
+
+// 0xB257E0
+void __thiscall CDummyObject::AddToSectors(const float* rect)
+{
+    const int32 minX = static_cast<int32>(std::floor(rect[0] * 0.02f + 60.0f));
+    const int32 minY = static_cast<int32>(std::floor(rect[3] * 0.02f + 60.0f));
+    const int32 maxX = static_cast<int32>(std::floor(rect[2] * 0.02f + 60.0f));
+    const int32 maxY = static_cast<int32>(std::floor(rect[1] * 0.02f + 60.0f));
+
+    *reinterpret_cast<uint32*>(reinterpret_cast<uint8*>(this) + 4) =
+        (static_cast<uint32>(minX - 1024) & 0x7FFu)
+        | (((static_cast<uint32>(minY) << 11) - 0x1FF801u) & 0x3FF800u)
+        | ((static_cast<uint32>(maxX - minX) << 22) & 0x7C00000u)
+        | (static_cast<uint32>(maxY - minY) << 27);
+
+    auto* gridBase = reinterpret_cast<uint8*>(Core::Rebase(0x011A8568));
+    void* linkPool = Core::StaticRef<void*>(0x01706E98);
+    void* nodePool = Core::StaticRef<void*>(0x016B775C);
+
+    for (int32 y = minY; y <= maxY; ++y)
+    {
+        const int32 cy = std::clamp(y, 0, 119);
+        for (int32 x = minX; x <= maxX; ++x)
+        {
+            const int32 cx = std::clamp(x, 0, 119);
+            uint8* sector  = gridBase + static_cast<size_t>(cy) * 1440 + static_cast<size_t>(cx) * 12;
+            auto** headPtr = reinterpret_cast<void**>(sector + 4);
+
+            auto** link = Core::Hook::CallMethod<void**>(0x0096D520, linkPool);
+            if (link)
+            {
+                auto** node = Core::Hook::CallMethod<void**>(0x0096D520, nodePool);
+                if (node) node[0] = this;
+                node[2] = nullptr;
+                node[1] = *headPtr;
+                if (*headPtr)
+                    reinterpret_cast<void**>(*headPtr)[2] = node;
+                *headPtr = node;
+                link[0] = headPtr;
+                link[1] = node;
+                link[2] = sector;
+            }
+            link[3] = nullptr;
+            link[4] = m_pFragLink;
+            if (m_pFragLink)
+                reinterpret_cast<void**>(m_pFragLink)[3] = link;
+            m_pFragLink = link;
+        }
+    }
+}
+
+// 0xB25A90
+void __thiscall CDummyObject::AddToWorldSectors()
+{
+    float rect[4]{};
+    using VtRectFn = const float*(__thiscall*)(void*, float*);
+    const float* r = reinterpret_cast<VtRectFn>(m_vftable[26])(this, rect);
+    AddToSectors(r);
 }
 
 // 0xB25590

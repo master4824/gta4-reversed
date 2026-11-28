@@ -26,4 +26,17 @@ public:
     static void   __cdecl SetGameClock(int32 hours, int32 minutes, int32 seconds, int32 day);
     static void   __cdecl OffsetClockByADayOrAdvance(int32 hours, int32 minutes);
     static void   __cdecl Update();
+    static int32       __cdecl ApplyCurrentTimeFactor();                                    // 0x00821090
+    static int32       __cdecl GetDayOfYear(int32 month, int32 day);                        // 0x00821190
+    static const char* __cdecl GetDayOfWeekGxtKey(int32 dayIndex);                         // 0x008211D0
 };
+
+namespace CClockAux {
+    void*    __fastcall ResetStruct10A(void* self, void* edx);                                // 0x00821460
+    void*    __fastcall ResetStruct314(void* self, void* edx);                                // 0x00821480
+    uint32_t __fastcall GetSubField0A(void* self, void* edx);                                 // 0x008214B0
+    bool     __fastcall IsStateTwo(void* self, void* edx);                                    // 0x008214C0
+    int      __fastcall ForwardOffset4(void* self, void* edx);                                // 0x008214E0
+    int      __fastcall ForwardOffset8(void* self, void* edx);                                // 0x008214F0
+    void InstallHooks();
+}

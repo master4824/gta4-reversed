@@ -22,12 +22,14 @@ public:
     // 0x518C10 (__thiscall, retn 10h)
     int32 __thiscall ApplyScaledImpulse(const float* impulse, int32 a3, int32 a4, float a5);
 
+    // 0x51A090 (__thiscall, retn)
+    uint8 __thiscall IsActive();
+
     // 0x51A0E0 (__thiscall, retn 4)
     float __thiscall GetComponentHealth(int32 componentIdx);
 
     // Skipped __thiscall functions (unsafe / ambiguous callee signatures):
     // - 0x518180: implicit ECX (this) unknown in 0x6A4470 (__thiscall, retn 0Ch) call
-    // - 0x51A090: a2 parameter missing in IDA for 0x536140 (__thiscall, retn 4) call
     // - 0x51A390: calls 0x53B2C0 (__userpurge)
     // - 0x51A700: calls 0x51A720 (__usercall)
     // - 0x51A960: ECX (this) unknown in 0x63DD40 (__thiscall, retn 8) and 0x51B0B0 (__thiscall, retn 0Ch) calls
