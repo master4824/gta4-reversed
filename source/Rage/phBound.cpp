@@ -105,7 +105,7 @@ namespace rage
         m_vecCenterOfGravityOffset = defaultVec;
         m_vecUnk50 = defaultVec;
 
-        const float unk60 = Core::StaticRef<float>(0xEBDED8);
+        const float unk60 = (-3.40282347e+38f);
         m_vecUnk60[0] = unk60;
         m_vecUnk60[1] = unk60;
         m_vecUnk60[2] = unk60;

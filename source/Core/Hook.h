@@ -57,3 +57,10 @@ namespace Core::Hook {
         return reinterpret_cast<Fn>(Rebase(idaAddr))(self, args...);
     }
 }
+
+namespace Core::GameCRT {
+    // Calls GTAIV.exe's MSVC 2008 CRT rand() so ASI code stays synchronized with the game's RNG state.
+    inline int32_t Rand() {
+        return Core::Hook::Call<int32_t>(0x00D0D21A);
+    }
+}

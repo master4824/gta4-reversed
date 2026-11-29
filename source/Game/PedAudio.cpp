@@ -96,7 +96,7 @@ namespace
     {
         std::memset(&params, 0, sizeof(params));
         *reinterpret_cast<int32*>(params.data + 0x38) = -1;
-        *reinterpret_cast<float*>(params.data + 0x3C) = Core::StaticRef<float>(0xD90AA0);
+        *reinterpret_cast<float*>(params.data + 0x3C) = 23900.0f;
         *reinterpret_cast<int32*>(params.data + 0x40) = -1;
         params.data[0x44] = 0xFF;
         params.data[0x45] = 0;
@@ -132,7 +132,7 @@ namespace
     inline float ComputeLinearToMillibels(float gain)
     {
         const float l = static_cast<float>(std::log10(static_cast<double>(gain)));
-        return l * Core::StaticRef<float>(0xD91D68) * Core::StaticRef<float>(0xD83530);
+        return l * 3.32192802f * 1200.0f;
     }
 
     inline void SetEntityRef(uint8** slot, uint8* newEntity)
@@ -214,7 +214,7 @@ namespace
         *reinterpret_cast<void**>(self + 0x134) = nullptr;
         *reinterpret_cast<uint32*>(self + 0x138) = 0;
         *reinterpret_cast<uint32*>(self + 0x13C) = 0;
-        Core::Hook::CallMethod<void>(0xCECFF0, self + 0x24, Core::StaticRef<float>(0xEBE4AC), Core::StaticRef<float>(0xEBE4AC), 0.0f, 1.0f);
+        Core::Hook::CallMethod<void>(0xCECFF0, self + 0x24, 0.00200000009f, 0.00200000009f, 0.0f, 1.0f);
         *reinterpret_cast<void**>(self + 0x20) = nullptr;
         *reinterpret_cast<void**>(self + 0x18) = nullptr;
         *reinterpret_cast<void**>(self + 0x124) = nullptr;
@@ -351,19 +351,19 @@ namespace
             int32 val78 = *reinterpret_cast<int32*>(self + 0x78);
             if (val78 == 0)
             {
-                *reinterpret_cast<int32*>(self + 0x78) = Core::Hook::Call<bool>(0xCDBD10, Core::StaticRef<float>(0xD79274)) ? 1 : 2;
+                *reinterpret_cast<int32*>(self + 0x78) = Core::Hook::Call<bool>(0xCDBD10, 0.400000006f) ? 1 : 2;
             }
             else if (val78 > 6)
             {
                 *reinterpret_cast<int32*>(self + 0x78) = 2;
             }
 
-            *reinterpret_cast<float*>(self + 0xBC) = Core::Hook::Call<float>(0xCDBCC0, Core::StaticRef<float>(0xD886BC), 0.0f);
+            *reinterpret_cast<float*>(self + 0xBC) = Core::Hook::Call<float>(0xCDBCC0, (-4.0f), 0.0f);
             if (Core::Hook::CallMethod<bool>(0xAACF30, self))
             {
-                bool b1 = Core::Hook::Call<bool>(0xCDBD10, Core::StaticRef<float>(0xDCE03C));
-                bool b2 = Core::Hook::Call<bool>(0xCDBD10, Core::StaticRef<float>(0xDC9290));
-                bool b3 = Core::Hook::Call<bool>(0xCDBD10, Core::StaticRef<float>(0xDC9290));
+                bool b1 = Core::Hook::Call<bool>(0xCDBD10, 0.5f);
+                bool b2 = Core::Hook::Call<bool>(0xCDBD10, 0.100000001f);
+                bool b3 = Core::Hook::Call<bool>(0xCDBD10, 0.100000001f);
                 if (b1)
                 {
                     if (b2) self[0x128] |= 1;
@@ -378,15 +378,15 @@ namespace
         }
 
         const int32 r = Core::Hook::Call<int32>(0xCDBC80, -600, 400);
-        const double expVal = static_cast<double>(static_cast<float>(r) * Core::StaticRef<float>(0xD52954));
+        const double expVal = static_cast<double>(static_cast<float>(r) * 0.000833333354f);
         *reinterpret_cast<float*>(self + 0xC0) = static_cast<float>(std::pow(Core::StaticRef<double>(0xEBE5F8), expVal));
 
         ped = *reinterpret_cast<uint8**>(self + 0x120);
         if (ped[0x219] == 0 && *reinterpret_cast<int32*>(self + 0x78) == 2)
         {
-            const uint32 bit0 = Core::Hook::Call<bool>(0xCDBD10, Core::StaticRef<float>(0xD90B0C)) ? 1u : 0u;
+            const uint32 bit0 = Core::Hook::Call<bool>(0xCDBD10, 0.300000012f) ? 1u : 0u;
             *reinterpret_cast<uint32*>(self + 0x74) |= bit0;
-            const uint32 bit1 = Core::Hook::Call<bool>(0xCDBD10, Core::StaticRef<float>(0xD90B0C)) ? 2u : 0u;
+            const uint32 bit1 = Core::Hook::Call<bool>(0xCDBD10, 0.300000012f) ? 2u : 0u;
             *reinterpret_cast<uint32*>(self + 0x74) |= bit1;
         }
         *reinterpret_cast<float*>(self + 0x12C) = Core::Hook::Call<float>(0xCDBCC0, 0.0f, 1.0f);
@@ -517,26 +517,26 @@ namespace
         float pitch = 0.0f;
         if (Core::Hook::CallMethod<bool>(0x89C780, ped))
         {
-            pitch = Core::StaticRef<float>(0xD90AF0);
+            pitch = (-8.0f);
         }
         else
         {
             const int32 pedType = *reinterpret_cast<int32*>(ped + 0xB90);
             if (pedType == 3)
-                pitch = Core::StaticRef<float>(0xD90AE0);
+                pitch = (-1.5f);
             else if (pedType == 4)
                 pitch = 0.0f;
             else
-                pitch = Core::StaticRef<float>(0xD90AD8);
+                pitch = (-3.0f);
         }
 
         *outPitch = pitch;
-        *outVol = Core::StaticRef<float>(0xD50398);
+        *outVol = 1.0f;
 
         ped = *reinterpret_cast<uint8**>(self + 0x120);
-        const float step = Core::StaticRef<float>(0xD90B00);
+        const float step = 1.5f;
         if (IsPedFemale(ped))
-            *outPitch += Core::StaticRef<float>(0xD90AFC);
+            *outPitch += 7.0f;
         else
             *outPitch += step;
 
@@ -548,8 +548,8 @@ namespace
         if ((*reinterpret_cast<uint32*>(ped + 0x24) & 0x20000000) != 0
             && (*reinterpret_cast<uint32*>(ped + 0x118) & 0x80000) != 0)
         {
-            const float f = Core::Hook::CallMethod<float>(0x89E570, ped) * Core::StaticRef<float>(0xEBDFB4);
-            const float one = Core::StaticRef<float>(0xD50398);
+            const float f = Core::Hook::CallMethod<float>(0x89E570, ped) * 2.5f;
+            const float one = 1.0f;
             const float clamped = (f > 1.0f) ? one : f;
             *outPitch += Core::Hook::Call<float>(0x794280, one - clamped);
         }
@@ -573,7 +573,7 @@ namespace
                 if (*reinterpret_cast<uint32*>(sub + 0x138) == 0x2F)
                 {
                     if (sub[0x154] == 1)
-                        val = speed * Core::StaticRef<float>(0xDCE03C);
+                        val = speed * 0.5f;
                 }
             }
         }
@@ -582,7 +582,7 @@ namespace
         {
             if (Core::Hook::Call<bool>(0x9EC270, unkB8))
             {
-                val = speed * Core::StaticRef<float>(0xDCE03C);
+                val = speed * 0.5f;
             }
             else
             {
@@ -591,21 +591,21 @@ namespace
                 case 0x24: case 0x25: case 0x26: case 0x27:
                 case 0x2C: case 0x2D: case 0x2E: case 0x2F:
                 case 0x39: case 0x3A:
-                    val = speed * Core::StaticRef<float>(0xD50964);
+                    val = speed * 0.25f;
                     break;
                 case 0x33: case 0x34: case 0x3B: case 0x3C:
-                    val = speed * Core::StaticRef<float>(0xDCE03C);
+                    val = speed * 0.5f;
                     break;
                 default:
                     break;
                 }
             }
-            const float one = Core::StaticRef<float>(0xD50398);
+            const float one = 1.0f;
             if (val > one)
                 val = one;
         }
 
-        return val * Core::StaticRef<float>(0xDCE03C) * 1.0f;
+        return val * 0.5f * 1.0f;
     }
 
     // 0xAADC90
@@ -706,7 +706,7 @@ namespace
         {
             uint8* targetPed = Core::Hook::Call<uint8*>(0xA72220, colEntityId);
             const uint32 boneTag = *reinterpret_cast<uint16*>(colInfo + 0x52);
-            Core::Hook::CallMethod<void>(0xAAD770, targetPed + 0x3D0, boneTag, Core::StaticRef<float>(0xDCE03C));
+            Core::Hook::CallMethod<void>(0xAAD770, targetPed + 0x3D0, boneTag, 0.5f);
         }
     }
 
@@ -792,7 +792,7 @@ namespace
         uint8* entry = (*reinterpret_cast<uint8***>(animData + 0x8))[idx];
         void* obj = *reinterpret_cast<void**>(entry + 0x4);
         uint32 flags = 0;
-        const float timeOffset = Core::StaticRef<float>(0xEBDED0) - static_cast<float>(count * idx);
+        const float timeOffset = (-0.0f) - static_cast<float>(count * idx);
         using VFn5 = void(__thiscall*)(void*, float, uint32*);
         reinterpret_cast<VFn5>((*reinterpret_cast<void***>(obj))[0x14 / 4])(obj, timeOffset, &flags);
 
@@ -944,7 +944,7 @@ namespace
         const float dz = pedPos[2] - refPos[2];
         const float distSq = dx * dx + dy * dy + dz * dz;
 
-        if ((ped[0x218] != 0 || ped[0x219] == 0) && distSq >= Core::StaticRef<float>(0xEBE3BC))
+        if ((ped[0x218] != 0 || ped[0x219] == 0) && distSq >= 225.0f)
         {
             *reinterpret_cast<float*>(self + 0xC4) = 0.0f;
             *reinterpret_cast<float*>(self + 0xC8) = 0.0f;
@@ -973,25 +973,25 @@ namespace
             const float* bm = reinterpret_cast<const float*>(boneMatrices + (bones[i] << 6) + 0x30);
             const float bx = bm[0], by = bm[1], bz = bm[2], bw = bm[3];
 
-            const float scaleA = (ped[0x219] != 0) ? Core::StaticRef<float>(0xD50398) : Core::StaticRef<float>(0xD90BB8);
+            const float scaleA = (ped[0x219] != 0) ? 1.0f : 1.14999998f;
             const float scaleB = (*reinterpret_cast<int32*>(ped + 0xB90) == 4 || (ped[0x26C] & 1) == 0)
-                ? Core::StaticRef<float>(0xD90BBC)
-                : Core::StaticRef<float>(0xD50398);
+                ? 0.649999976f
+                : 1.0f;
 
             const float ddx = bx - prevPos[i].x;
             const float ddy = by - prevPos[i].y;
             const float ddz = bz - prevPos[i].z;
             float val = std::sqrt(ddx * ddx + ddy * ddy + ddz * ddz)
-                * Core::StaticRef<float>(0x11DDE7C) * scaleB * scaleA * Core::StaticRef<float>(0xD7E2BC);
+                * Core::StaticRef<float>(0x11DDE7C) * scaleB * scaleA * 20.0f;
 
-            const float one = Core::StaticRef<float>(0xD50398);
+            const float one = 1.0f;
             if (val > one)
                 val = one;
 
             const float cur = outSpeeds[i];
-            if (val - cur <= Core::StaticRef<float>(0xDCC5F8))
+            if (val - cur <= 0.600000024f)
             {
-                const float step = Core::StaticRef<float>(0xD90BC0);
+                const float step = 0.0500000007f;
                 outSpeeds[i] = (cur - val > step) ? (cur - step) : val;
             }
             prevPos[i] = { bx, by, bz, bw };
@@ -1075,7 +1075,7 @@ namespace
 
         float vol1 = Core::Hook::Call<float>(0xCDBCC0, minVal, maxVal) + levelOffsets[level];
         if (hashSelf == hashOther)
-            vol1 += Core::StaticRef<float>(0xDCD0EC);
+            vol1 += 3.0f;
         *reinterpret_cast<float*>(params.data + 0x00) = vol1;
 
         auto playOne = [&](uint32 sndHash, int32 speechType) {
@@ -1173,8 +1173,8 @@ namespace
         *reinterpret_cast<void**>(params.data + 0x20) = *reinterpret_cast<void**>(self + 0x8);
         *reinterpret_cast<int32*>(params.data + 0x28) = randPitch2;
 
-        const float rndVol = Core::Hook::Call<float>(0xCDBCC0, Core::StaticRef<float>(0xEBDED4), 1.0f);
-        *reinterpret_cast<float*>(params.data + 0x00) = rndVol + (extraVol - Core::StaticRef<float>(0xDCB2A0));
+        const float rndVol = Core::Hook::Call<float>(0xCDBCC0, (-1.0f), 1.0f);
+        *reinterpret_cast<float*>(params.data + 0x00) = rndVol + (extraVol - 4.0f);
 
         auto playSwing = [&](uint32 sndHash, int32 speechType) {
             void* mem = Core::Hook::Call<void*>(0x799A90);
@@ -1192,7 +1192,7 @@ namespace
 
         playSwing(hashSelf, 0x3A);
 
-        const float rndVol2 = Core::Hook::Call<float>(0xCDBCC0, Core::StaticRef<float>(0xEBDED4), 1.0f);
+        const float rndVol2 = Core::Hook::Call<float>(0xCDBCC0, (-1.0f), 1.0f);
         *reinterpret_cast<float*>(params.data + 0x00) = rndVol2 + extraVol;
         *reinterpret_cast<int32*>(params.data + 0x28) = 0;
         playSwing(Core::StaticRef<uint32>(0x166793C), 0x39);
@@ -1200,7 +1200,7 @@ namespace
         if (arg0 == Core::StaticRef<uint32>(0x1667A0C))
             return;
 
-        const float rndVol3 = Core::Hook::Call<float>(0xCDBCC0, Core::StaticRef<float>(0xEBDED4), 1.0f);
+        const float rndVol3 = Core::Hook::Call<float>(0xCDBCC0, (-1.0f), 1.0f);
         *reinterpret_cast<float*>(params.data + 0x00) = rndVol3 + extraVol;
         *reinterpret_cast<int32*>(params.data + 0x28) = randPitch1;
         ped = *reinterpret_cast<uint8**>(self + 0x120);
@@ -1271,15 +1271,15 @@ namespace
     // 0xAAF330
     void __fastcall AccumulateUnk40And144(uint8* self, void* /*edx*/, float val)
     {
-        float v = val * Core::StaticRef<float>(0xDC9290);
-        const float one = Core::StaticRef<float>(0xD50398);
+        float v = val * 0.100000001f;
+        const float one = 1.0f;
         if (v > one)
             v = one;
         if (v < *reinterpret_cast<float*>(self + 0x40))
             v = *reinterpret_cast<float*>(self + 0x40);
         *reinterpret_cast<float*>(self + 0x40) = v;
 
-        float v144 = *reinterpret_cast<float*>(self + 0x144) + Core::StaticRef<float>(0xD79274);
+        float v144 = *reinterpret_cast<float*>(self + 0x144) + 0.400000006f;
         *reinterpret_cast<float*>(self + 0x144) = (v144 > one) ? one : v144;
     }
 
@@ -1292,7 +1292,7 @@ namespace
         if (*reinterpret_cast<uint32*>(self + 0x140) + 0x3E8 >= Core::StaticRef<uint32>(0x11DDE74))
             return;
 
-        *reinterpret_cast<float*>(self + 0x144) = Core::StaticRef<float>(0xD50398);
+        *reinterpret_cast<float*>(self + 0x144) = 1.0f;
         *reinterpret_cast<uint32*>(self + 0x140) = Core::StaticRef<uint32>(0x11DDE74);
 
         AudSoundInitParams params;
@@ -1444,12 +1444,12 @@ namespace
             if (ped != nullptr && (ped[0x26C] & 4) != 0 && *reinterpret_cast<void**>(ped + 0xB40) != nullptr)
             {
                 uint8* veh = *reinterpret_cast<uint8**>(ped + 0xB40);
-                Core::Hook::CallMethod<void>(0xAC7AC0, speechCtrl, (ped[0x219] != 0) ? 0xC8 : 0x3E8, 0xFA0, Core::StaticRef<float>(0xDCE03C));
+                Core::Hook::CallMethod<void>(0xAC7AC0, speechCtrl, (ped[0x219] != 0) ? 0xC8 : 0x3E8, 0xFA0, 0.5f);
                 Core::Hook::CallMethod<void>(0xAC7B40, speechCtrl, *reinterpret_cast<uint32*>(veh + 0xC80));
             }
             else
             {
-                Core::Hook::CallMethod<void>(0xAC7AC0, speechCtrl, (ped != nullptr && ped[0x219] != 0) ? 0xC8 : 0x3E8, 0xFA0, Core::StaticRef<float>(0xDCE03C));
+                Core::Hook::CallMethod<void>(0xAC7AC0, speechCtrl, (ped != nullptr && ped[0x219] != 0) ? 0xC8 : 0x3E8, 0xFA0, 0.5f);
                 Core::Hook::CallMethod<void>(0xAC7B40, speechCtrl, 0);
             }
             uint8* ped2 = *reinterpret_cast<uint8**>(self + 0x120);
@@ -1512,13 +1512,13 @@ namespace
 
             float f1 = Core::Hook::CallMethod<float>(0xCE4D10, reinterpret_cast<void*>(Core::Rebase(0x1667940)), maxLimb);
             if (f1 > 1.0f)
-                f1 = Core::StaticRef<float>(0xD50398);
+                f1 = 1.0f;
 
             const float f2 = Core::Hook::CallMethod<float>(0xCE4D10, reinterpret_cast<void*>(Core::Rebase(0x1667AB4)), maxLimb);
-            const int32 pitchVal = static_cast<int32>(f2 * Core::StaticRef<float>(0xD8F340));
+            const int32 pitchVal = static_cast<int32>(f2 * 100.0f);
 
             uint8** sndSlot18 = reinterpret_cast<uint8**>(self + 0x18);
-            if (f1 > Core::StaticRef<float>(0xD90AA8))
+            if (f1 > 9.99999975e-06f)
             {
                 if (*sndSlot18 == nullptr)
                 {
@@ -1605,16 +1605,16 @@ namespace
                 AudVec4 velTmp;
                 float* vel = reinterpret_cast<GetVelFn>((*reinterpret_cast<void***>(ped))[0xEC / 4])(ped, &velTmp);
                 float spd = std::sqrt(vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2])
-                    * Core::StaticRef<float>(0x11DDE7C) * Core::StaticRef<float>(0xD7E2BC);
-                const float one = Core::StaticRef<float>(0xD50398);
+                    * Core::StaticRef<float>(0x11DDE7C) * 20.0f;
+                const float one = 1.0f;
                 if (spd > one)
                     spd = one;
 
                 const float armLimb = Core::Hook::CallMethod<float>(0xAACF20, self, 2) * spd;
                 const float smoothed = Core::Hook::CallMethod<float>(0xCED4B0, self + 0x90, armLimb, now);
                 const float rawVol = Core::Hook::CallMethod<float>(0xAE5390, reinterpret_cast<void*>(Core::Rebase(0x168CFF0)), 7);
-                const float mixVol = rawVol * Core::StaticRef<float>(0xDCB2A0) + smoothed * Core::StaticRef<float>(0xD8523C);
-                const int32 mixPitch = static_cast<int32>(rawVol * Core::StaticRef<float>(0xD582A0) + smoothed * Core::StaticRef<float>(0xD84CA0));
+                const float mixVol = rawVol * 4.0f + smoothed * 9.0f;
+                const int32 mixPitch = static_cast<int32>(rawVol * 300.0f + smoothed * 450.0f);
 
                 Core::Hook::CallMethod<void>(0x7B95C0, *sndSlot14, mixVol);
                 Core::Hook::CallMethod<void>(0x8B5750, *sndSlot14, mixPitch);
@@ -1642,9 +1642,9 @@ namespace
         updateSpeechFlags(*reinterpret_cast<uint8**>(self + 0x8));
 
         const float smooth40 = Core::Hook::CallMethod<float>(0xCED4B0, self + 0x24, *reinterpret_cast<float*>(self + 0x40), now);
-        *reinterpret_cast<float*>(self + 0x40) *= Core::StaticRef<float>(0xD90BB4);
+        *reinterpret_cast<float*>(self + 0x40) *= 0.850000024f;
         uint8** sndSlot20 = reinterpret_cast<uint8**>(self + 0x20);
-        if (*sndSlot20 == nullptr && smooth40 > Core::StaticRef<float>(0xD90AA8))
+        if (*sndSlot20 == nullptr && smooth40 > 9.99999975e-06f)
         {
             uint32& guard = Core::StaticRef<uint32>(0x1667BB4);
             if ((guard & 1) == 0)
@@ -1671,7 +1671,7 @@ namespace
         {
             const float volDb = Core::Hook::Call<float>(0x794280, smooth40);
             Core::Hook::CallMethod<void>(0x7B95C0, *sndSlot20, volDb);
-            if (smooth40 <= Core::StaticRef<float>(0xD90AA8))
+            if (smooth40 <= 9.99999975e-06f)
                 StopSoundImmediate(*sndSlot20);
         }
 
@@ -1705,7 +1705,7 @@ namespace
         const float windVol = Core::Hook::CallMethod<float>(0xCED4B0, self + 0x17C, rawWindVol, now);
 
         uint8** sndSlot198 = reinterpret_cast<uint8**>(self + 0x198);
-        if (windVol <= Core::StaticRef<float>(0xD90AA8))
+        if (windVol <= 9.99999975e-06f)
         {
             StopSoundImmediate(*sndSlot198);
             return;
@@ -1788,7 +1788,7 @@ namespace
         }
         else if (flag32 == 0)
         {
-            if (Core::StaticRef<float>(0xD50398) > Core::StaticRef<float>(0xF1D9D8))
+            if (1.0f > Core::StaticRef<float>(0xF1D9D8))
             {
                 uint32& guard = Core::StaticRef<uint32>(0x1667BBC);
                 if ((guard & 1) == 0)
@@ -1815,7 +1815,7 @@ namespace
         AudSpeechParams sp{ 0, -1, 0x56 };
         if (mat != nullptr)
         {
-            const float volDb = Core::Hook::Call<float>(0x794280, static_cast<float>(mat[0x1A]) * Core::StaticRef<float>(0xDAFA18));
+            const float volDb = Core::Hook::Call<float>(0x794280, static_cast<float>(mat[0x1A]) * 0.00999999978f);
             Core::Hook::CallMethod<void>(0x7B95C0, snd, volDb);
 
             AudAnimSpeechParams animSp;
@@ -1871,8 +1871,8 @@ namespace
         float* volPtr = reinterpret_cast<VFn0>((*reinterpret_cast<void***>(snd))[0])(snd, Core::StaticRef<uint32>(0x1667A38));
         if (volPtr != nullptr)
         {
-            const float one = Core::StaticRef<float>(0xD50398);
-            *volPtr = one - ((arg0 - one) * Core::StaticRef<float>(0xEBE088));
+            const float one = 1.0f;
+            *volPtr = one - ((arg0 - one) * 0.333333343f);
         }
         Core::Hook::CallMethod<void>(0x8B6310, snd, 4);
         Core::Hook::CallMethod<void>(0x7B9610, snd, &bonePos);
@@ -1902,20 +1902,20 @@ namespace
                 || !Core::Hook::CallMethod<bool>(0xAD9AE0, reinterpret_cast<void*>(Core::Rebase(0x10CC370)))))
         {
             const float glob = Core::StaticRef<float>(0x163952C);
-            if (glob > Core::StaticRef<float>(0xD79274))
-                v144 += glob * Core::StaticRef<float>(0xDCB2A8);
+            if (glob > 0.400000006f)
+                v144 += glob * 0.200000003f;
             else
-                v144 -= Core::StaticRef<float>(0xEBDEE0);
+                v144 -= 0.0350000001f;
         }
         else
         {
-            v144 -= Core::StaticRef<float>(0xEBDEE0);
+            v144 -= 0.0350000001f;
         }
 
         if (v144 < 0.0f)
             v144 = 0.0f;
-        else if (v144 > Core::StaticRef<float>(0xD50398))
-            v144 = Core::StaticRef<float>(0xD50398);
+        else if (v144 > 1.0f)
+            v144 = 1.0f;
         *reinterpret_cast<float*>(self + 0x144) = v144;
 
         if (stepType <= 5 && !forceFlag && (ped[0x26C] & 1) == 0)
@@ -1998,8 +1998,8 @@ namespace
                 if (stepType == 0x10 || stepType == 0x11)
                 {
                     ped = *reinterpret_cast<uint8**>(self + 0x120);
-                    pitch = IsPedFemale(ped) ? Core::StaticRef<float>(0xD91D8C) : Core::StaticRef<float>(0xD90B00);
-                    vol = Core::StaticRef<float>(0xD50398);
+                    pitch = IsPedFemale(ped) ? 8.5f : 1.5f;
+                    vol = 1.0f;
                 }
                 else
                 {
@@ -2007,7 +2007,7 @@ namespace
                 }
 
                 if (stepType == 2 || stepType == 3)
-                    pitch -= Core::StaticRef<float>(0xDCB2A4);
+                    pitch -= 2.0f;
 
                 AudSoundInitParams footParams;
                 InitSoundParams(footParams);
@@ -2021,7 +2021,7 @@ namespace
                     *reinterpret_cast<uint32*>(footParams.data + 0x1C) = (&Core::StaticRef<uint32>(0x1667844))[stepGroup];
                     *reinterpret_cast<void**>(footParams.data + 0x20) = *reinterpret_cast<void**>(self + 0x8);
                     *reinterpret_cast<AudVec4**>(footParams.data + 0x14) = &bonePos;
-                    const float baseDb = Core::Hook::Call<float>(0x794280, static_cast<float>(mat[0x25]) * Core::StaticRef<float>(0xDAFA18));
+                    const float baseDb = Core::Hook::Call<float>(0x794280, static_cast<float>(mat[0x25]) * 0.00999999978f);
                     *reinterpret_cast<float*>(footParams.data + 0x00) = baseDb + *reinterpret_cast<float*>(self + 0xBC) + pitch;
                     *reinterpret_cast<int32*>(footParams.data + 0x04) = static_cast<int32>(ComputeLinearToMillibels(vol));
                     *reinterpret_cast<uint32*>(footParams.data + 0x34) = boneType;
@@ -2034,17 +2034,17 @@ namespace
                         float f63 = 0.0f;
                         uint8* pedObj = *reinterpret_cast<uint8**>(self + 0x120);
                         Core::Hook::CallMethod<void>(0xA598A0, pedObj + 0x580, 1, &f62, &f63, 0);
-                        if (f62 > Core::StaticRef<float>(0xD908F8))
+                        if (f62 > (-60.0f))
                         {
                             *reinterpret_cast<float*>(footParams.data + 0x28) = f63;
-                            *reinterpret_cast<float*>(footParams.data + 0x00) += f62 - Core::StaticRef<float>(0xDCB2A0);
+                            *reinterpret_cast<float*>(footParams.data + 0x00) += f62 - 4.0f;
                             uint8* snd = nullptr;
                             Core::Hook::CallMethod<void>(0xCE86D0, self, sndHash, &snd, &footParams, -1, 0, 0);
                             if (snd != nullptr)
                             {
                                 const float* camPos = Core::Hook::CallMethod<const float*>(0x8B4CA0, reinterpret_cast<void*>(Core::Rebase(0x17171F0)), 0);
                                 AudVec4 dir{ bonePos.x - camPos[0], bonePos.y - camPos[1], bonePos.z - camPos[2], 0.0f };
-                                Core::Hook::CallMethod<void>(0x5B1DC0, &dir, Core::StaticRef<float>(0xEBE478), 0x7A);
+                                Core::Hook::CallMethod<void>(0x5B1DC0, &dir, 0.785398185f, 0x7A);
                                 AudVec4 finalPos{ camPos[0] + dir.x, camPos[1] + dir.y, camPos[2] + dir.z, 0.0f };
                                 Core::Hook::CallMethod<void>(0x7B9610, snd, &finalPos);
                                 Core::Hook::CallMethod<void>(0xCE1720, snd, 0, 0, 0);
@@ -2053,7 +2053,7 @@ namespace
                     }
                 }
 
-                if (*reinterpret_cast<float*>(self + 0x144) > Core::StaticRef<float>(0xDAFA18))
+                if (*reinterpret_cast<float*>(self + 0x144) > 0.00999999978f)
                 {
                     uint32& guard = Core::StaticRef<uint32>(0x1667BC4);
                     if ((guard & 1) == 0)
@@ -2063,7 +2063,7 @@ namespace
                     }
                     footParams.data[0x44] = 0xFF;
                     const float baseDb = Core::Hook::Call<float>(0x794280,
-                        static_cast<float>(mat[0x25]) * Core::StaticRef<float>(0xDAFA18) * *reinterpret_cast<float*>(self + 0x144));
+                        static_cast<float>(mat[0x25]) * 0.00999999978f * *reinterpret_cast<float*>(self + 0x144));
                     *reinterpret_cast<float*>(footParams.data + 0x00) = baseDb + *reinterpret_cast<float*>(self + 0xBC) + pitch;
                     Core::Hook::CallMethod<void>(0xCE8930, self, Core::StaticRef<uint32>(0x1667BC0), &footParams, -1, 0, 0);
                 }
@@ -2098,7 +2098,7 @@ namespace
                         *reinterpret_cast<float*>(impactBuf + 0x10) = bonePos.x;
                         *reinterpret_cast<float*>(impactBuf + 0x14) = bonePos.y;
                         *reinterpret_cast<float*>(impactBuf + 0x18) = bonePos.z;
-                        Core::Hook::CallMethod<void>(0xAD8FB0, reinterpret_cast<void*>(Core::Rebase(0x1674D30)), impactBuf, Core::StaticRef<float>(0xDC9290), 0, 0);
+                        Core::Hook::CallMethod<void>(0xAD8FB0, reinterpret_cast<void*>(Core::Rebase(0x1674D30)), impactBuf, 0.100000001f, 0, 0);
                     }
                 }
 
@@ -2115,7 +2115,7 @@ namespace
                         *reinterpret_cast<float*>(impactBuf + 0x10) = bonePos.x;
                         *reinterpret_cast<float*>(impactBuf + 0x14) = bonePos.y;
                         *reinterpret_cast<float*>(impactBuf + 0x18) = bonePos.z;
-                        const float f = static_cast<float>(mat[0x26]) * Core::StaticRef<float>(0xDAFA18) * Core::StaticRef<float>(0xD90B00);
+                        const float f = static_cast<float>(mat[0x26]) * 0.00999999978f * 1.5f;
                         Core::Hook::CallMethod<void>(0xAD8FB0, reinterpret_cast<void*>(Core::Rebase(0x1674D30)), impactBuf, f, 0, 0);
                     }
                 }
@@ -2136,8 +2136,8 @@ namespace
                 if (stepType == 0 || stepType == 1)
                 {
                     const float ambScale = Core::Hook::CallMethod<float>(0xAADB50, self);
-                    if (ambScale > Core::StaticRef<float>(0xD90AA8)
-                        && Core::Hook::Call<bool>(0xCDBD10, Core::StaticRef<float>(0xD90B08)))
+                    if (ambScale > 9.99999975e-06f
+                        && Core::Hook::Call<bool>(0xCDBD10, 0.800000012f))
                     {
                         const int32 stepGroup2 = *reinterpret_cast<int32*>(self + 0x78);
                         const uint32 sndHash = Core::Hook::CallMethod<uint32>(0xAACE00, self, matSnd, 4, stepGroup2);
@@ -2314,10 +2314,10 @@ namespace
         const float dz = bonePos.z - *reinterpret_cast<float*>(self + 0x68);
         float dist = std::sqrt(dx * dx + dy * dy + dz * dz) * Core::StaticRef<float>(0x11DDE80);
         if (self[0x12A] != 0)
-            dist *= Core::StaticRef<float>(0xDCE03C);
+            dist *= 0.5f;
         dist /= Core::StaticRef<float>(0xF38010);
 
-        const float one = Core::StaticRef<float>(0xD50398);
+        const float one = 1.0f;
         const float clamped = (dist < one) ? dist : one;
 
         const uint32 divisor = Core::StaticRef<uint32>(0xF38014);
@@ -2387,7 +2387,7 @@ namespace
         }
 
         const float vol = Core::Hook::CallMethod<float>(0xCE4D10, reinterpret_cast<void*>(Core::Rebase(0x1667A44)), arg2);
-        if (vol <= Core::StaticRef<float>(0xD90AA8))
+        if (vol <= 9.99999975e-06f)
             return;
 
         AudSoundInitParams params;
@@ -2665,7 +2665,7 @@ namespace
             return;
 
         const float finalVol = Core::Hook::CallMethod<float>(0xCE4D10, reinterpret_cast<void*>(Core::Rebase(0x1667868)), vol);
-        if (finalVol <= Core::StaticRef<float>(0xD90AA8))
+        if (finalVol <= 9.99999975e-06f)
             return;
 
         uint32 soundHash = Core::StaticRef<uint32>(0x17192D0);
@@ -2707,7 +2707,7 @@ namespace
         }
 
         const float extraVol = *reinterpret_cast<float*>(self + 0x144) * vol;
-        if (extraVol <= Core::StaticRef<float>(0xD90AA8))
+        if (extraVol <= 9.99999975e-06f)
             return;
 
         AudSoundInitParams p2;
@@ -2833,13 +2833,13 @@ namespace
         if (*reinterpret_cast<float*>(self + 0x50) < 0.0f)
         {
             const int32 pedType = *reinterpret_cast<int32*>(ped + 0xB90);
-            float val = Core::StaticRef<float>(0xDCD0EC);
+            float val = 3.0f;
             if (pedType == 1)
                 val = 0.0f;
             else if (pedType == 2)
-                val = Core::StaticRef<float>(0xD50398);
+                val = 1.0f;
             else if (pedType == 3)
-                val = Core::StaticRef<float>(0xDCB2A4);
+                val = 2.0f;
             *reinterpret_cast<float*>(self + 0x50) = val;
         }
         using VFn18 = void(__thiscall*)(void*, void*);
@@ -2850,15 +2850,15 @@ namespace
     void __fastcall UpdateSpeechIntensity(uint8* self, void* /*edx*/, uint32 /*unused*/)
     {
         uint32& initFlags = Core::StaticRef<uint32>(0x1667C5C);
-        if ((initFlags & 0x01) == 0) { initFlags |= 0x01; Core::StaticRef<float>(0x1667C58) = Core::StaticRef<float>(0xD675BC); }
-        if ((initFlags & 0x02) == 0) { initFlags |= 0x02; Core::StaticRef<float>(0x1667C54) = Core::StaticRef<float>(0xD50398); }
-        if ((initFlags & 0x04) == 0) { initFlags |= 0x04; Core::StaticRef<float>(0x1667C50) = Core::StaticRef<float>(0xD5A154); }
-        if ((initFlags & 0x08) == 0) { initFlags |= 0x08; Core::StaticRef<float>(0x1667C4C) = Core::StaticRef<float>(0xD50964); }
-        if ((initFlags & 0x10) == 0) { initFlags |= 0x10; Core::StaticRef<float>(0x1667C48) = Core::StaticRef<float>(0xEBE2C0); }
+        if ((initFlags & 0x01) == 0) { initFlags |= 0x01; Core::StaticRef<float>(0x1667C58) = 0.0400000028f; }
+        if ((initFlags & 0x02) == 0) { initFlags |= 0x02; Core::StaticRef<float>(0x1667C54) = 1.0f; }
+        if ((initFlags & 0x04) == 0) { initFlags |= 0x04; Core::StaticRef<float>(0x1667C50) = 25.0f; }
+        if ((initFlags & 0x08) == 0) { initFlags |= 0x08; Core::StaticRef<float>(0x1667C4C) = 0.25f; }
+        if ((initFlags & 0x10) == 0) { initFlags |= 0x10; Core::StaticRef<float>(0x1667C48) = 1.25f; }
 
         const float minVal = Core::StaticRef<float>(0x1667C58);
-        const float one = Core::StaticRef<float>(0xD50398);
-        const float step = Core::StaticRef<float>(0xDCB2A8);
+        const float one = 1.0f;
+        const float step = 0.200000003f;
         const float cur70 = *reinterpret_cast<float*>(self + 0x70);
 
         float val54 = 0.0f;
@@ -2872,17 +2872,17 @@ namespace
         }
         else if (Core::StaticRef<float>(0x1667C54) > cur70)
         {
-            val54 = (std::sqrt(cur70) - step) * Core::StaticRef<float>(0x1667C48) * Core::StaticRef<float>(0xDCE03C);
+            val54 = (std::sqrt(cur70) - step) * Core::StaticRef<float>(0x1667C48) * 0.5f;
         }
         else
         {
-            const float half = Core::StaticRef<float>(0xDCE03C);
+            const float half = 0.5f;
             val54 = (std::sqrt(cur70) - one) * Core::StaticRef<float>(0x1667C4C) * half + half;
         }
 
-        val54 = std::sqrt(val54) * Core::StaticRef<float>(0xDCD0EC);
-        if (self[0x30] == 0 && val54 > Core::StaticRef<float>(0xDCB2A4))
-            val54 = Core::StaticRef<float>(0xDCB2A4);
+        val54 = std::sqrt(val54) * 3.0f;
+        if (self[0x30] == 0 && val54 > 2.0f)
+            val54 = 2.0f;
         *reinterpret_cast<float*>(self + 0x54) = val54;
 
         const float cur50 = *reinterpret_cast<float*>(self + 0x50);
@@ -2931,7 +2931,7 @@ namespace
     // 0xAB2D60
     float __fastcall GetUnkFloatEBDED4(uint8* /*self*/, void* /*edx*/, uint32 /*unused*/)
     {
-        return Core::StaticRef<float>(0xEBDED4);
+        return (-1.0f);
     }
 
     // 0xAB2D70
@@ -2952,7 +2952,7 @@ namespace
         self[0x40] = flag40;
         void** refSlot = reinterpret_cast<void**>(self + 0x14);
         Core::Hook::CallMethod<void>(0x9E6550, *refSlot, refSlot);
-        *reinterpret_cast<float*>(self + 0x50) = Core::StaticRef<float>(0xEBDED4);
+        *reinterpret_cast<float*>(self + 0x50) = (-1.0f);
         return self;
     }
 }

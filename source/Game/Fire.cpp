@@ -1195,7 +1195,7 @@ void __cdecl CFire::CheckPedInFire(CPed* pPed, const FireVec3* pFirePos, float f
     const float dy = pMat->d.y - pFirePos->y;
     const float dz = pMat->d.z - pFirePos->z;
 
-    if (Core::Hook::Call<float>(0x00424C00, dz) >= 1.12f)
+    if (std::fabs(dz) >= 1.12f)
         return;
 
     const float thresh = fRadius + 0.25f;

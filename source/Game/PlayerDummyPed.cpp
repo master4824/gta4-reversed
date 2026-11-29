@@ -1162,7 +1162,7 @@ CDummyPed* CDummyPed::CtorFromModel_Impl(int modelIndex, const PedMat34* mat)
     Core::Hook::CallMethod<int>(0x00A661E0, m_pPedData, 0);
     m_bUnk3A0 = 0;
 
-    const uint16_t rnd = static_cast<uint16_t>(Core::Hook::Call<int>(0x00D0D21A));
+    const uint16_t rnd = static_cast<uint16_t>(Core::GameCRT::Rand());
     m_nTimerStart    = Core::StaticRef<uint32_t>(0x011DDE74);
     m_nTimerDuration = 750 - static_cast<int>(static_cast<float>(rnd) * 0.000030517578f * -750.0f);
     m_bTimerActive   = 1;
@@ -1296,7 +1296,7 @@ CDummyPed* CDummyPed::CtorFromPed_Impl(CPlayerPed* ped)
         void* clip = Core::Hook::CallMethod<void*>(0x009EBF50, m_pAnimBlender, 0x0F);
         if (clip)
         {
-            const float rndPhase = static_cast<float>(static_cast<double>(Core::Hook::Call<int>(0x00D0D21A)) * 0.00003051850947599719);
+            const float rndPhase = static_cast<float>(static_cast<double>(Core::GameCRT::Rand()) * 0.00003051850947599719);
             Core::Hook::CallMethod<void>(0x00A4D6E0, clip, rndPhase);
         }
     }
@@ -1366,7 +1366,7 @@ CDummyPed* CDummyPed::CtorFromPed_Impl(CPlayerPed* ped)
     *reinterpret_cast<uint32_t*>(reinterpret_cast<uintptr_t>(ped) + 0x270) |= 0x4000u;
     m_nFlags |= 0x10000u;
 
-    const uint16_t rnd = static_cast<uint16_t>(Core::Hook::Call<int>(0x00D0D21A));
+    const uint16_t rnd = static_cast<uint16_t>(Core::GameCRT::Rand());
     m_nTimerStart    = Core::StaticRef<uint32_t>(0x011DDE74);
     m_nTimerDuration = 500 - static_cast<int>(static_cast<float>(rnd) * 0.000030517578f * -500.0f);
     m_bTimerActive   = 1;
@@ -1441,7 +1441,7 @@ uint8_t CDummyPed::ProcessControl_Impl()
             const int32_t now = static_cast<int32_t>(Core::StaticRef<uint32_t>(0x011DDE74));
             if (static_cast<int32_t>(m_nTimerStart) + m_nTimerDuration <= now && taskReady)
             {
-                const uint16_t rnd = static_cast<uint16_t>(Core::Hook::Call<int>(0x00D0D21A));
+                const uint16_t rnd = static_cast<uint16_t>(Core::GameCRT::Rand());
                 m_nTimerStart    = Core::StaticRef<uint32_t>(0x011DDE74);
                 m_nTimerDuration = 750 - static_cast<int>(static_cast<float>(rnd) * 0.000030517578f * -750.0f);
                 m_bTimerActive   = 1;

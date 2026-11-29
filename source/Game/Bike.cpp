@@ -173,7 +173,7 @@ int CBike::SetModelIndex(int modelIndex)
 
     const auto* const* modelInfoPtrs = reinterpret_cast<const uint8_t* const*>(Core::Rebase(0x015F73B0));
     const float rawForkAngle = *reinterpret_cast<const float*>(modelInfoPtrs[modelIndex] + 0xB4);
-    const double rad = static_cast<double>(rawForkAngle * Core::StaticRef<float>(0x00EBE128));
+    const double rad = static_cast<double>(rawForkAngle * 0.0174532924f);
     m_fForkRakeValue = static_cast<float>(CallGameSseUnary(0x00D119F8, rad));
 
     const auto* handling = BaseField<const uint8_t*>(0x0E18);
@@ -277,7 +277,7 @@ uint8_t CBike::TriggerHorn(bool bForce)
             uint8_t& delayCounter = BaseField<uint8_t>(0x1341);
             if (delayCounter == 0u || bForce)
             {
-                const int rnd = Core::Hook::Call<int>(0x00D0D21A);
+                const int rnd = Core::GameCRT::Rand();
                 const uint8_t nextDelay = static_cast<uint8_t>((static_cast<uint8_t>(rnd) & 0x7Fu) - 0x6Au);
                 delayCounter = nextDelay;
                 if ((nextDelay & 7u) < 4u)
@@ -301,9 +301,9 @@ void CBike::ProcessAIHorn()
     if ((BaseField<uint8_t>(0x0F48) & 5u) != 0u
         && !Core::Hook::CallMethod<bool>(0x00A016B0, this, 1))
     {
-        const int rnd = Core::Hook::Call<int>(0x00D0D21A);
-        const float prob = static_cast<float>(rnd) * Core::StaticRef<float>(0x00EBE17C);
-        if (prob > Core::StaticRef<float>(0x00DCA2A8))
+        const int rnd = Core::GameCRT::Rand();
+        const float prob = static_cast<float>(rnd) * 3.05185094e-05f;
+        if (prob > 0.800000012f)
             CallVTable<void>(this, 0x1A8, 0);
     }
 }
@@ -318,8 +318,8 @@ uint8_t CBike::SetOnStand(bool bOnStand, bool bImmediate)
     {
         if (bOnStand)
         {
-            BaseField<float>(0x10D8) = Core::StaticRef<float>(0x00DB3F88);
-            m_fLeanAngle             = Core::StaticRef<float>(0x00DB3F80);
+            BaseField<float>(0x10D8) = 0.300000012f;
+            m_fLeanAngle             = (-0.261799991f);
             if (BaseField<int32_t>(0x0FDC) > 0)
             {
                 void* pDoors = BaseField<void*>(0x0FD8);
@@ -353,7 +353,7 @@ bool CBike::IsBikeActiveOrLeaning()
         if (mat[10] < -0.5f)
             result = true;
     }
-    if ((m_nBikeFlags & 0x10u) != 0u && m_fLeanAngle > Core::StaticRef<float>(0x00DB3F80))
+    if ((m_nBikeFlags & 0x10u) != 0u && m_fLeanAngle > (-0.261799991f))
         return true;
     return result;
 }
@@ -592,7 +592,7 @@ int CBike::ProcessWheelCollisions(float* pMat)
 void CBike::UpdatePrevForward(const Matrix34* pMat, float fTimeStep)
 {
     const auto* m = reinterpret_cast<const float*>(pMat);
-    if (std::fabs(m[6]) >= Core::StaticRef<float>(0x00DB3FFC))
+    if (std::fabs(m[6]) >= 0.965900004f)
     {
         m_fForwardBlend = 1.0f;
         return;
@@ -601,7 +601,7 @@ void CBike::UpdatePrevForward(const Matrix34* pMat, float fTimeStep)
     if (fTimeStep < 0.0f)
         m_fForwardBlend = 0.0f;
     else
-        m_fForwardBlend = std::clamp(m_fForwardBlend - fTimeStep * Core::StaticRef<float>(0x00DB3FF8), 0.0f, 1.0f);
+        m_fForwardBlend = std::clamp(m_fForwardBlend - fTimeStep * 2.0f, 0.0f, 1.0f);
 
     const auto* driver = BaseField<const uint8_t*>(0x0FA0);
     const bool driverSpecial = (driver != nullptr) && ((*reinterpret_cast<const uint32_t*>(driver + 0x264) & 6u) == 2u);
@@ -744,7 +744,7 @@ void CBike::ProcessPitchAndWheeliePhysics(float fTimeStep, float* pOutLeanY)
         const auto* m = BaseField<const float*>(0x0020);
         const auto* curVel = CallVTable<const float*>(this, 0xEC, inertiaBuf);
         const float latVel = curVel[2] * m[2] + curVel[1] * m[1] + curVel[0] * m[0];
-        const float absLatVel = Core::Hook::Call<float>(0x00424C00, latVel);
+        const float absLatVel = std::fabs(latVel);
 
         if (absLatVel > 0.001f && BaseField<float>(0x10CC) > 0.0f)
         {
@@ -1126,7 +1126,7 @@ void CBike::BlowUpCar(CPed* pCulprit, int arg4, bool bCreateExplosion, int argC,
 uint32_t CBike::UpdateHornTimer()
 {
     const float dt = Core::StaticRef<float>(0x011DDE7C);
-    const float rate = Core::StaticRef<float>(0x00DB4230);
+    const float rate = 30.30303f;
     uint32_t dec = static_cast<uint32_t>(static_cast<int64_t>(dt * rate));
     if (dec < 1u) dec = 1u;
 
@@ -1142,8 +1142,8 @@ void CBike::SetHeading(void* a2, float angle, int a3)
     UpdatePrevForward(BaseField<const Matrix34*>(0x0020), -1.0f);
 
     if (BaseField<void*>(0x0FA0) == nullptr
-        && angle >= Core::StaticRef<float>(0x00EBDFFC)
-        && angle <= Core::StaticRef<float>(0x00EBDEE4))
+        && angle >= (-3.14159274f)
+        && angle <= 6.28318548f)
     {
         SetOnStand(true, true);
     }
@@ -1255,7 +1255,7 @@ bool CBike::ProcessControl()
         {
             const bool isNet = Core::Hook::Call<bool>(0x00462F90);
             baseDrag = *reinterpret_cast<const float*>(BaseField<const uint8_t*>(0x0E18) + 0x14);
-            drag = isNet ? baseDrag : (baseDrag * Core::StaticRef<float>(0x00DB3F90));
+            drag = isNet ? baseDrag : (baseDrag * 1.29999995f);
         }
 
         auto* driver = BaseField<uint8_t*>(0x0FA0);
@@ -1275,7 +1275,7 @@ bool CBike::ProcessControl()
             const float slipstream = BaseField<float>(0x1318);
             if (slipstream > 0.0f)
             {
-                const float slipDrag = slipstream * Core::StaticRef<float>(0x00DB4234);
+                const float slipDrag = slipstream * 0.219999999f;
                 if (drag <= slipDrag) drag = slipDrag;
             }
         }
@@ -1402,8 +1402,8 @@ uint32_t CBike::ProcessControlInputs()
                 BaseField<float>(0x10CC)    = 0.2f;
                 if ((m_nBikeFlags & 0x10u) != 0u)
                 {
-                    const float standRatio = std::clamp(m_fLeanAngle * Core::StaticRef<float>(0x00DB3F84), 0.0f, 1.0f);
-                    BaseField<float>(0x10D8) = standRatio * Core::StaticRef<float>(0x00DB3F88);
+                    const float standRatio = std::clamp(m_fLeanAngle * (-3.81970978f), 0.0f, 1.0f);
+                    BaseField<float>(0x10D8) = standRatio * 0.300000012f;
                 }
             }
             BaseField<uint32_t>(0x133C) = 0u;
@@ -1922,7 +1922,7 @@ int CBike::ProcessPhysics(float fTimeStep, bool bUnk, int nTimeSlice)
         }
         else if ((m_nBikeFlags & 0x10u) != 0u)
         {
-            targetLean = Core::StaticRef<float>(0x00DB3F80);
+            targetLean = (-0.261799991f);
             void* pDoor = (BaseField<int32_t>(0x0FDC) > 0) ? BaseField<void*>(0x0FD8) : nullptr;
             Core::Hook::CallMethod<void>(0x00A5DDD0, pDoor);
         }
@@ -1976,9 +1976,9 @@ int CBike::ProcessPhysics(float fTimeStep, bool bUnk, int nTimeSlice)
             m_fLeanAngle = std::clamp(m_fLeanAngle, -bikeHandling[4], bikeHandling[4]);
 
         totalLeanAngle = m_fLeanAngle + m_fGroundSlopeAngle;
-        const float pi = Core::StaticRef<float>(0x00EBDFF0);
+        const float pi = 3.14159274f;
         if (totalLeanAngle > pi) totalLeanAngle -= pi;
-        else if (totalLeanAngle < Core::StaticRef<float>(0x00EBDFFC)) totalLeanAngle += pi;
+        else if (totalLeanAngle < (-3.14159274f)) totalLeanAngle += pi;
     }
 
     ApplyBikeOrientationAndColliderConstraints(bUpright, totalLeanAngle, &groundNormal, fTimeStep);
@@ -2296,8 +2296,8 @@ namespace CStaticBoundsStore
                 {
                     pool = Core::StaticRef<StaticBoundsPoolHeader*>(0x016D7028);
                     auto* slot = reinterpret_cast<float*>(GetPoolSlot(pool, i));
-                    const float posMax = Core::StaticRef<float>(0x00EBDECC);
-                    const float negMax = Core::StaticRef<float>(0x00EBDED8);
+                    const float posMax = 3.40282347e+38f;
+                    const float negMax = (-3.40282347e+38f);
                     slot[4] = posMax; slot[5] = posMax; slot[6]  = posMax; slot[7]  = 0.0f;
                     slot[8] = negMax; slot[9] = negMax; slot[10] = negMax; slot[11] = 0.0f;
                     Core::Hook::Call<void>(0x00A722F0, i, 0);

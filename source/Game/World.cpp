@@ -92,9 +92,9 @@ void __thiscall CPhysicsWorld::ApplyImpulse(const float* impulse, const float* p
     ev.magnitude = Core::Hook::Call<float>(0x404B80, lenSq);
 
     const auto* pScaleData = static_cast<const uint8*>(CWorld::ms_pImpulseScaleData);
-    float multiplier = Core::StaticRef<float>(0xE93650);
-    float minThresh = Core::StaticRef<float>(0xE93650);
-    float maxThresh = Core::StaticRef<float>(0xE7DE20);
+    float multiplier = 1.0f;
+    float minThresh = 1.0f;
+    float maxThresh = 16.0f;
     if (pScaleData)
     {
         multiplier = *reinterpret_cast<const float*>(pScaleData + 0x28);
@@ -122,7 +122,7 @@ void __thiscall CPhysicsWorld::ApplyImpulse(const float* impulse, const float* p
 // 0x518C10 (retn 10h)
 int32 __thiscall CPhysicsWorld::ApplyScaledImpulse(const float* impulse, int32 a3, int32 a4, float a5)
 {
-    const float fScale = Core::StaticRef<float>(0xEBE04C);
+    const float fScale = 0.0333333351f;
     alignas(16) float scaled[4]{
         impulse[0] * fScale,
         impulse[1] * fScale,

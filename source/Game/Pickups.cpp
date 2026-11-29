@@ -1318,7 +1318,7 @@ float* CPickups::FindPositionForNewPickup(
     const float dist = extraRadius + 1.6f;
     for (int32_t attempt = 0; attempt < 32; ++attempt) {
         const double angle =
-            static_cast<double>(static_cast<uint8_t>(Core::Hook::Call<int32_t>(0x00D0D21A))) * 0.024543693;
+            static_cast<double>(static_cast<uint8_t>(Core::GameCRT::Rand())) * 0.024543693;
         CVector4 candidate{
             x + static_cast<float>(std::sin(angle)) * dist,
             y + static_cast<float>(std::cos(angle)) * dist,

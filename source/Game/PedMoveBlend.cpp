@@ -43,15 +43,15 @@ namespace {
 
     inline float WrapPiDiff(float a)
     {
-        const float twoPi = Core::StaticRef<float>(0xEBDED0);
+        const float twoPi = (-0.0f);
         return (a < 0.0f) ? (twoPi - a) : a;
     }
 
     inline float SignOrZero(float v)
     {
-        if (v < 0.0f) return Core::StaticRef<float>(0xEBDED4);
+        if (v < 0.0f) return (-1.0f);
         if (v == 0.0f) return 0.0f;
-        return Core::StaticRef<float>(0xD50398);
+        return 1.0f;
     }
 
     inline float StepMoveCoord(float cur, float target, float step)
@@ -159,12 +159,12 @@ float __cdecl CPedMoveBlend::ComputeBlendSegment(const float* thresholds, float 
         float b = thresholds[i + 1];
         if (speed >= a && b >= speed) {
             if (a == b) {
-                return static_cast<float>(i) + Core::StaticRef<float>(0xD50398);
+                return static_cast<float>(i) + 1.0f;
             }
             return static_cast<float>(i) + (speed - a) / (b - a);
         }
     }
-    return Core::StaticRef<float>(0xD885D4);
+    return 3.0f;
 }
 
 // 0xA35260
@@ -207,7 +207,7 @@ bool __thiscall CPedMoveBlend::IsMovingOrTurning(void* pedInfo)
     if (reinterpret_cast<CheckFn>((*reinterpret_cast<void***>(this))[0x58 / 4])(this, animPlayer))
         return true;
 
-    if (*reinterpret_cast<float*>(self + 0x54) != Core::StaticRef<float>(0xD885D4))
+    if (*reinterpret_cast<float*>(self + 0x54) != 3.0f)
         return true;
 
     return false;
@@ -218,8 +218,8 @@ void __thiscall CPedMoveBlend::ClampMoveSpeeds()
 {
     uint8* self = reinterpret_cast<uint8*>(this);
     if (*reinterpret_cast<uint32*>(self + 0x50) & 0x2u) {
-        float minV = Core::StaticRef<float>(0xEBE0FC);
-        float maxV = Core::StaticRef<float>(0xDCB2A4);
+        float minV = (-2.0f);
+        float maxV = 2.0f;
         float& x = *reinterpret_cast<float*>(self + 0xC);
         if (x < minV) x = minV;
         else if (x > maxV) x = maxV;
@@ -230,7 +230,7 @@ void __thiscall CPedMoveBlend::ClampMoveSpeeds()
     } else {
         *reinterpret_cast<float*>(self + 0xC) = 0.0f;
         float& y = *reinterpret_cast<float*>(self + 0x10);
-        float maxV = Core::StaticRef<float>(0xD885D4);
+        float maxV = 3.0f;
         if (y < 0.0f) y = 0.0f;
         else if (y > maxV) y = maxV;
     }
@@ -265,7 +265,7 @@ void __cdecl CPedMoveBlend::StartIdleAnim(void* ped, uint32* animData)
     void* animPlayer = *reinterpret_cast<void**>(p + 0x78);
     if (!Core::Hook::CallMethod<void*>(0x9ED5A0, animPlayer, 0)) {
         uint32 unk = Core::Hook::CallMethod<uint32>(0x89C8C0, ped);
-        Core::Hook::Call<void*>(0xA34CE0, animPlayer, animData[0], 0xF, Core::StaticRef<float>(0xDCB2A0), unk);
+        Core::Hook::Call<void*>(0xA34CE0, animPlayer, animData[0], 0xF, 4.0f, unk);
     }
 }
 
@@ -306,7 +306,7 @@ bool __thiscall CPedMoveBlend::ProcessStopBlend(uint32* arg0, void* arg1, float 
 
     *reinterpret_cast<int32*>(self + 0x40) = -1;
     float f89d180 = Core::Hook::CallMethod<float>(0x89D180, *reinterpret_cast<void**>(self + 0x24));
-    float rate = f89d180 / Core::StaticRef<float>(0xDB0870);
+    float rate = f89d180 / 11.0f;
 
     if (arg3 || (*reinterpret_cast<uint32*>(self + 0x50) & 0x200u) || !Core::StaticRef<uint8>(0xF3594C)
         || !((*reinterpret_cast<uint32*>(reinterpret_cast<uint8*>(arg0) + 0x378) >> 8) & 1u))
@@ -320,7 +320,7 @@ bool __thiscall CPedMoveBlend::ProcessStopBlend(uint32* arg0, void* arg1, float 
     }
 
     ped = *reinterpret_cast<uint8**>(self + 0x24);
-    if ((ped[0x1E2] & 0xFu) >= 2 && *reinterpret_cast<float*>(ped + 0xD5C) == Core::StaticRef<float>(0xDECD60)) {
+    if ((ped[0x1E2] & 0xFu) >= 2 && *reinterpret_cast<float*>(ped + 0xD5C) == 0.0f) {
         *reinterpret_cast<float*>(self + 0x30) = *reinterpret_cast<float*>(self + 0x28)
             * Core::StaticRef<float>(0x11DDE7C) * Core::StaticRef<float>(0xF35954) * rate;
         int32 id = static_cast<int32>(arg0[1]);
@@ -335,14 +335,14 @@ bool __thiscall CPedMoveBlend::ProcessStopBlend(uint32* arg0, void* arg1, float 
 
     float diff = *reinterpret_cast<float*>(ped + 0xAB4) - *reinterpret_cast<float*>(ped + 0xAB0);
     float wrapped = Core::Hook::Call<float>(0xA4E400, diff);
-    float absWrapped = Core::Hook::Call<float>(0x424C00, wrapped) * Core::StaticRef<float>(0xD646A0);
-    float clamped = (absWrapped > 1.0f) ? Core::StaticRef<float>(0xD50398) : absWrapped;
-    float blendRate = clamped * Core::StaticRef<float>(0xD57060);
+    float absWrapped = std::fabs(wrapped) * 0.159154937f;
+    float clamped = (absWrapped > 1.0f) ? 1.0f : absWrapped;
+    float blendRate = clamped * 16.0f;
 
     uint8* anim10 = Core::Hook::CallMethod<uint8*>(0x9EBF50, animPlayer, 0x10);
     uint8* anim11 = Core::Hook::CallMethod<uint8*>(0x9EBF50, animPlayer, 0x11);
 
-    if (wrapped != Core::StaticRef<float>(0xDECD60)
+    if (wrapped != 0.0f
         && ((*reinterpret_cast<uint32*>(reinterpret_cast<uint8*>(arg0) + 0x378) >> 8) & 1u))
     {
         if (wrapped > Core::StaticRef<float>(0xF35950)) {
@@ -356,13 +356,13 @@ bool __thiscall CPedMoveBlend::ProcessStopBlend(uint32* arg0, void* arg1, float 
                 anim10 = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x10, blendRate, arg0[1]);
                 if (anim10) {
                     if (arg1) {
-                        Core::Hook::CallMethod<void>(0xA4D6E0, anim10, Core::StaticRef<float>(0xD50964));
+                        Core::Hook::CallMethod<void>(0xA4D6E0, anim10, 0.25f);
                     }
-                    float rem = (Core::StaticRef<float>(0xD50398) - *reinterpret_cast<float*>(anim10 + 0x4C))
-                        * Core::StaticRef<float>(0xD85DA8);
+                    float rem = (1.0f - *reinterpret_cast<float*>(anim10 + 0x4C))
+                        * 1.57079637f;
                     if (wrapped > rem) {
                         float d = wrapped - rem;
-                        if (d > Core::StaticRef<float>(0xDECD60)) {
+                        if (d > 0.0f) {
                             *reinterpret_cast<float*>(self + 0x68) = d / Core::Hook::CallMethod<float>(0xA4C450, anim10);
                         }
                     } else {
@@ -385,7 +385,7 @@ bool __thiscall CPedMoveBlend::ProcessStopBlend(uint32* arg0, void* arg1, float 
             return true;
         }
 
-        if (Core::StaticRef<float>(0xEBDED0) - Core::StaticRef<float>(0xF35950) > wrapped) {
+        if ((-0.0f) - Core::StaticRef<float>(0xF35950) > wrapped) {
             *reinterpret_cast<uint32*>(self + 0x50) |= 0x100000u;
             ped = *reinterpret_cast<uint8**>(self + 0x24);
             *reinterpret_cast<uint32*>(ped + 0x29C) |= 0xC00000u;
@@ -394,10 +394,10 @@ bool __thiscall CPedMoveBlend::ProcessStopBlend(uint32* arg0, void* arg1, float 
                 anim11 = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x11, blendRate, arg0[1]);
                 if (anim11) {
                     if (arg1) {
-                        Core::Hook::CallMethod<void>(0xA4D6E0, anim11, Core::StaticRef<float>(0xD50964));
+                        Core::Hook::CallMethod<void>(0xA4D6E0, anim11, 0.25f);
                     }
-                    float rem = (Core::StaticRef<float>(0xD50398) - *reinterpret_cast<float*>(anim11 + 0x4C))
-                        * Core::StaticRef<float>(0xEBE050);
+                    float rem = (1.0f - *reinterpret_cast<float*>(anim11 + 0x4C))
+                        * (-1.57079637f);
                     if (rem > wrapped) {
                         float d = wrapped - rem;
                         if (d < 0.0f) {
@@ -424,7 +424,7 @@ bool __thiscall CPedMoveBlend::ProcessStopBlend(uint32* arg0, void* arg1, float 
         }
 
         if (Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x10)) {
-            arg2 = Core::StaticRef<float>(0xDCB2A0);
+            arg2 = 4.0f;
         }
     }
 
@@ -445,11 +445,11 @@ void* __thiscall CPedMoveBlend::ProcessStartTurnBlend(uint32* arg0)
     float wrapped = Core::Hook::Call<float>(0xA4E400, diff);
 
     float angle = wrapped;
-    float minA = Core::StaticRef<float>(0xD88738);
+    float minA = (-3.10667992f);
     if (angle <= minA) {
         angle = minA;
     } else {
-        float maxA = Core::StaticRef<float>(0xD88734);
+        float maxA = 3.10667992f;
         if (angle >= maxA) {
             angle = maxA;
         }
@@ -457,7 +457,7 @@ void* __thiscall CPedMoveBlend::ProcessStartTurnBlend(uint32* arg0)
 
     bool bIsCrouched = ((*reinterpret_cast<uint32*>(self + 0x50) >> 13) & 1u) != 0;
     float desiredSpeed = *reinterpret_cast<float*>(self + 0x10);
-    float speedThresh = bIsCrouched ? Core::StaticRef<float>(0xEBE08C) : Core::StaticRef<float>(0xDCB2A4);
+    float speedThresh = bIsCrouched ? 1.60000002f : 2.0f;
     bool bHighSpeed = desiredSpeed >= speedThresh;
 
     if (bIsCrouched) {
@@ -484,7 +484,7 @@ void* __thiscall CPedMoveBlend::ProcessStartTurnBlend(uint32* arg0)
 
     if (!((argFlags >> 2) & 1u)
         || (*reinterpret_cast<uint32*>(self + 0x50) & 0x80000u)
-        || Core::StaticRef<float>(0xDCB2A4) > *reinterpret_cast<float*>(self + 0x70))
+        || 2.0f > *reinterpret_cast<float*>(self + 0x70))
     {
         bHighSpeed = false;
     }
@@ -524,7 +524,7 @@ void* __thiscall CPedMoveBlend::ProcessStartTurnBlend(uint32* arg0)
             float prev94 = *reinterpret_cast<float*>(self + 0x94);
             if (Core::Hook::Call<float>(0x6001C0, heading) == Core::Hook::Call<float>(0x6001C0, prev94)) {
                 float sub = Core::Hook::Call<float>(0x5C90C0, prev94, heading);
-                if (Core::Hook::Call<float>(0x424C00, sub) < Core::StaticRef<float>(0xD88730)) {
+                if (std::fabs(sub) < 0.558505356f) {
                     *reinterpret_cast<float*>(self + 0x30) = *reinterpret_cast<float*>(self + 0x90) * Core::StaticRef<float>(0x11DDE7C);
                     return activeAnim;
                 }
@@ -532,33 +532,33 @@ void* __thiscall CPedMoveBlend::ProcessStartTurnBlend(uint32* arg0)
         }
 
         float turnAngle = *reinterpret_cast<float*>(self + 0x2C);
-        float minT = Core::StaticRef<float>(0xEBDFFC);
-        float maxT = Core::StaticRef<float>(0xEBDFF0);
+        float minT = (-3.14159274f);
+        float maxT = 3.14159274f;
         if (turnAngle < minT) turnAngle = minT;
         else if (turnAngle > maxT) turnAngle = maxT;
         *reinterpret_cast<float*>(self + 0x30) = turnAngle * Core::StaticRef<float>(0x11DDE7C);
         return activeAnim;
     }
 
-    float absWrapped = (angle < 0.0f) ? (Core::StaticRef<float>(0xEBDED0) - angle) : angle;
+    float absWrapped = (angle < 0.0f) ? ((-0.0f) - angle) : angle;
     float targetBlend = 0.0f;
     int32 animSlot = 0;
 
-    if (absWrapped >= Core::StaticRef<float>(0xDA63E4) && bAllowed) {
-        if (absWrapped < Core::StaticRef<float>(0xD8872C)) {
+    if (absWrapped >= 1.48352993f && bAllowed) {
+        if (absWrapped < 2.09439516f) {
             if (angle > 0.0f) {
-                targetBlend = Core::StaticRef<float>(0xD85DA8);
+                targetBlend = 1.57079637f;
                 animSlot = (bHighSpeed ? 5 : 0) + 0x13;
             } else {
-                targetBlend = Core::StaticRef<float>(0xEBE050);
+                targetBlend = (-1.57079637f);
                 animSlot = (bHighSpeed ? 5 : 0) + 0x14;
             }
         } else {
             if (angle > 0.0f) {
-                targetBlend = Core::StaticRef<float>(0xD88734);
+                targetBlend = 3.10667992f;
                 animSlot = (bHighSpeed ? 5 : 0) + 0x15;
             } else {
-                targetBlend = Core::StaticRef<float>(0xD88738);
+                targetBlend = (-3.10667992f);
                 animSlot = (bHighSpeed ? 5 : 0) + 0x16;
             }
         }
@@ -568,7 +568,7 @@ void* __thiscall CPedMoveBlend::ProcessStartTurnBlend(uint32* arg0)
 
     using CheckV58Fn = bool(__thiscall*)(void*, void*);
     bool b58 = reinterpret_cast<CheckV58Fn>((*reinterpret_cast<void***>(this))[0x58 / 4])(this, animPlayer);
-    float blendIn = b58 ? Core::StaticRef<float>(0xDCB2A0) : Core::StaticRef<float>(0xF35970);
+    float blendIn = b58 ? 4.0f : Core::StaticRef<float>(0xF35970);
 
     uint8* newAnim = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], animSlot, blendIn, arg0[1]);
     if (!newAnim)
@@ -581,11 +581,11 @@ void* __thiscall CPedMoveBlend::ProcessStartTurnBlend(uint32* arg0)
     if (targetBlend == 0.0f) {
         *reinterpret_cast<float*>(self + 0x90) = *reinterpret_cast<float*>(self + 0x28);
     } else {
-        float denom = (Core::StaticRef<float>(0xEBE128) * Core::StaticRef<float>(0xDCEA38))
+        float denom = (0.0174532924f * 50.0f)
             * (*reinterpret_cast<float*>(ped + 0xAB8));
         float dur = Core::Hook::CallMethod<float>(0xA4C450, newAnim);
         float val = (angle - targetBlend) / dur;
-        float negDenom = Core::StaticRef<float>(0xEBDED0) - denom;
+        float negDenom = (-0.0f) - denom;
         if (val < negDenom) val = negDenom;
         if (val > denom) val = denom;
         *reinterpret_cast<float*>(self + 0x90) = val;
@@ -604,10 +604,10 @@ void __thiscall CPedMoveBlend::BuildBlendWeights(float* outWeights)
 {
     float val = Core::StaticRef<float>(0x165D194);
     float frac = std::fmodf(val, 1.0f);
-    float absFrac = (frac < 0.0f) ? (Core::StaticRef<float>(0xEBDED0) - frac) : frac;
+    float absFrac = (frac < 0.0f) ? ((-0.0f) - frac) : frac;
     int32 baseIdx = static_cast<int32>(val);
-    float eps = Core::StaticRef<float>(0xDAFA18);
-    float one = Core::StaticRef<float>(0xD50398);
+    float eps = 0.00999999978f;
+    float one = 1.0f;
     float rate = Core::StaticRef<float>(0x1544AE0);
 
     int32* outIndices = reinterpret_cast<int32*>(outWeights);
@@ -641,7 +641,7 @@ bool __thiscall CPedMoveBlend::CanTriggerQuickTurn(uint8* arg0)
 
     uint8* ped = *reinterpret_cast<uint8**>(self + 0x24);
     float diff = Core::Hook::Call<float>(0xA4E400, *reinterpret_cast<float*>(ped + 0xAB4) - *reinterpret_cast<float*>(ped + 0xAB0));
-    float absDiff = Core::Hook::Call<float>(0x424C00, diff);
+    float absDiff = std::fabs(diff);
     return absDiff >= Core::StaticRef<float>(0xF35978);
 }
 
@@ -661,7 +661,7 @@ void __thiscall CPedMoveBlend::UpdateSlopeAndObstacleCheck(uint8* arg0)
         return;
     }
 
-    float two = Core::StaticRef<float>(0xDCB2A4);
+    float two = 2.0f;
     bool bCrouched = ((*reinterpret_cast<uint32*>(self + 0x50) >> 13) & 1u) != 0;
     if (bCrouched && *reinterpret_cast<float*>(self + 0x8) < two) {
         Core::StaticRef<uint8>(0x165D17B) = 0;
@@ -670,7 +670,7 @@ void __thiscall CPedMoveBlend::UpdateSlopeAndObstacleCheck(uint8* arg0)
     float thresh = Core::StaticRef<float>(0xF359CC);
     if (!(Core::StaticRef<uint32>(0x165D2C4) & 1u)) {
         Core::StaticRef<uint32>(0x165D2C4) |= 1u;
-        float t = thresh * Core::StaticRef<float>(0xD82338);
+        float t = thresh * 5.0f;
         Core::StaticRef<float>(0x165D2C0) = t * t;
     }
     float distSqThresh = Core::StaticRef<float>(0x165D2C0);
@@ -688,7 +688,7 @@ void __thiscall CPedMoveBlend::UpdateSlopeAndObstacleCheck(uint8* arg0)
                 float dz = *reinterpret_cast<float*>(ped + 0xB20) - *reinterpret_cast<float*>(self + 0xA4);
                 if (dz >= thresh) {
                     *reinterpret_cast<int16*>(self + 0xAA) = 1;
-                } else if (Core::StaticRef<float>(0xEBDED0) - thresh >= dz) {
+                } else if ((-0.0f) - thresh >= dz) {
                     *reinterpret_cast<int16*>(self + 0xAA) = -1;
                 } else {
                     *reinterpret_cast<int16*>(self + 0xAA) = 0;
@@ -716,27 +716,27 @@ void __thiscall CPedMoveBlend::UpdateSlopeAndObstacleCheck(uint8* arg0)
                 CVector4 velOut;
                 using GetVelFn = CVector*(__thiscall*)(void*, CVector4*);
                 CVector* vel = reinterpret_cast<GetVelFn>((*reinterpret_cast<void***>(ped))[0xEC / 4])(ped, &velOut);
-                float mult = Core::StaticRef<float>(0xD885EC);
+                float mult = 0.5f;
                 ped = *reinterpret_cast<uint8**>(self + 0x24);
                 float* pMat = *reinterpret_cast<float**>(ped + 0x20);
                 CVector probePos(
                     pMat[12] + vel->x * mult,
                     pMat[13] + vel->y * mult,
-                    pMat[14] + vel->z * mult + Core::StaticRef<float>(0xD50398));
+                    pMat[14] + vel->z * mult + 1.0f);
 
                 alignas(16) uint8 probe[0x60]{};
                 Core::Hook::CallMethod<void>(0x425360, probe);
-                float zBot = probePos.z - Core::StaticRef<float>(0xDCB2A0);
+                float zBot = probePos.z - 4.0f;
                 if (Core::Hook::Call<bool>(0x991E90, &probePos, zBot, ped, probe, 6, 0)
                     && ((*reinterpret_cast<uint32*>(probe + 0x48) >> 24) & 1u))
                 {
                     Core::StaticRef<uint8>(0x165D17B) = 1;
                     float hitZ = *reinterpret_cast<float*>(probe + 0x18);
                     float* curMat = *reinterpret_cast<float**>((*reinterpret_cast<uint8**>(self + 0x24)) + 0x20);
-                    float dz = hitZ - (curMat[14] - Core::StaticRef<float>(0xD50398));
+                    float dz = hitZ - (curMat[14] - 1.0f);
                     if (dz > thresh) {
                         *reinterpret_cast<int16*>(self + 0xAA) = 1;
-                    } else if (Core::StaticRef<float>(0xEBDED0) - thresh > dz) {
+                    } else if ((-0.0f) - thresh > dz) {
                         *reinterpret_cast<int16*>(self + 0xAA) = -1;
                     } else {
                         *reinterpret_cast<int16*>(self + 0xAA) = 0;
@@ -780,7 +780,7 @@ void __thiscall CPedMoveBlend::UpdateHeadingAndSpeed(uint8* arg0)
         if (targetY > curY) {
             curY += Core::StaticRef<float>(0x11DDE7C) * accel;
             if (curY > targetY) curY = targetY;
-            float maxSpd = *reinterpret_cast<float*>(arg0 + 0x350) + Core::StaticRef<float>(0xD50398);
+            float maxSpd = *reinterpret_cast<float*>(arg0 + 0x350) + 1.0f;
             if (curY > maxSpd) curY = maxSpd;
             *reinterpret_cast<float*>(self + 0x8) = curY;
         } else if (curY > targetY) {
@@ -804,7 +804,7 @@ void __thiscall CPedMoveBlend::UpdateHeadingAndSpeed(uint8* arg0)
     float prevDiff = *reinterpret_cast<float*>(self + 0x58) - *reinterpret_cast<float*>(ped + 0xAB4);
 
     if ((Core::StaticRef<uint8>(0x165D174) && bCrouched) || (Core::StaticRef<uint8>(0x165D175) && !bCrouched)) {
-        if (WrapPiDiff(prevDiff) > Core::StaticRef<float>(0xEBE478)) {
+        if (WrapPiDiff(prevDiff) > 0.785398185f) {
             if (Core::Hook::Call<float>(0x6001C0, diff) == Core::Hook::Call<float>(0x6001C0, prevDiff)) {
                 *reinterpret_cast<float*>(self + 0x2C) = diff + prevDiff;
             }
@@ -812,13 +812,13 @@ void __thiscall CPedMoveBlend::UpdateHeadingAndSpeed(uint8* arg0)
     }
 
     float& turnTarget = *reinterpret_cast<float*>(self + 0x2C);
-    if (turnTarget > Core::StaticRef<float>(0xEBDFF0)) {
-        turnTarget -= Core::StaticRef<float>(0xEBDEE4);
-    } else if (Core::StaticRef<float>(0xEBDFFC) > turnTarget) {
-        turnTarget += Core::StaticRef<float>(0xEBDEE4);
+    if (turnTarget > 3.14159274f) {
+        turnTarget -= 6.28318548f;
+    } else if ((-3.14159274f) > turnTarget) {
+        turnTarget += 6.28318548f;
     }
 
-    if (Core::StaticRef<float>(0xEBE3F0) > WrapPiDiff(turnTarget)) {
+    if (0.00872664619f > WrapPiDiff(turnTarget)) {
         *reinterpret_cast<float*>(self + 0x30) = turnTarget;
         turnTarget = 0.0f;
     }
@@ -832,8 +832,8 @@ void __thiscall CPedMoveBlend::UpdateHeadingAndSpeed(uint8* arg0)
     bool bTurnSq = (Core::StaticRef<uint8>(0xF3596F) && bCrouched) || (Core::StaticRef<uint8>(0xF3597C) && !bCrouched);
 
     if (bTurnScaled) {
-        float t = WrapPiDiff(turnTarget) * Core::StaticRef<float>(0xD646A0) + Core::StaticRef<float>(0xD885EC);
-        float one = Core::StaticRef<float>(0xD50398);
+        float t = WrapPiDiff(turnTarget) * 0.159154937f + 0.5f;
+        float one = 1.0f;
         if (t < 0.0f) t = 0.0f;
         else if (t > one) t = one;
         float tOrig = t;
@@ -844,7 +844,7 @@ void __thiscall CPedMoveBlend::UpdateHeadingAndSpeed(uint8* arg0)
         }
         if (Core::StaticRef<uint8>(0x165D2CB) && !bCrouched) {
             if (*reinterpret_cast<float*>(self + 0x8) > 0.0f && *reinterpret_cast<float*>(self + 0x20) > one) {
-                float mult = Core::StaticRef<float>(0xD885EC);
+                float mult = 0.5f;
                 float v = tOrig;
                 if (Core::StaticRef<uint8>(0x165D2CA)) {
                     v = v * mult + mult;
@@ -866,21 +866,21 @@ void __thiscall CPedMoveBlend::UpdateHeadingAndSpeed(uint8* arg0)
     float maxTurn = *reinterpret_cast<float*>(ped + 0xAB8);
     if (veh && ((*reinterpret_cast<uint32*>(veh + 0x28) & 0x3C0u) == 0x80u)) {
         if ((Core::StaticRef<uint8>(0x165D2C9) || !bCrouched) && *reinterpret_cast<int32*>(veh + 0x1354) == 2) {
-            maxTurn *= Core::StaticRef<float>(0xD5829C);
+            maxTurn *= 8.0f;
         }
     }
-    maxTurn *= Core::StaticRef<float>(0xEBE128) * Core::StaticRef<float>(0xDCEA38);
+    maxTurn *= 0.0174532924f * 50.0f;
     if (turnTarget > maxTurn) {
         turnTarget = maxTurn;
     } else {
-        float negMax = Core::StaticRef<float>(0xEBDED0) - maxTurn;
+        float negMax = (-0.0f) - maxTurn;
         if (negMax > turnTarget)
             turnTarget = negMax;
     }
 
     if ((Core::StaticRef<uint8>(0x165D178) && bCrouched) || Core::StaticRef<uint8>(0x165D177)) {
         if (Core::StaticRef<uint8>(0x165D2C8) || (*reinterpret_cast<uint32*>(ped + 0x29C) & 0x800u)) {
-            if (*reinterpret_cast<float*>(self + 0x8) >= Core::StaticRef<float>(0xDCB2A4)) {
+            if (*reinterpret_cast<float*>(self + 0x8) >= 2.0f) {
                 float cur28 = *reinterpret_cast<float*>(self + 0x28);
                 if ((cur28 > 0.0f && turnTarget < 0.0f) || (cur28 < 0.0f && turnTarget > 0.0f)) {
                     *reinterpret_cast<float*>(self + 0x28) = turnTarget;
@@ -891,11 +891,11 @@ void __thiscall CPedMoveBlend::UpdateHeadingAndSpeed(uint8* arg0)
 
     float cur28 = *reinterpret_cast<float*>(self + 0x28);
     float dt = Core::StaticRef<float>(0x11DDE7C);
-    if (turnTarget > cur28 && cur28 > Core::StaticRef<float>(0xEBE1E4)) {
+    if (turnTarget > cur28 && cur28 > (-0.00999999978f)) {
         cur28 += dt * turnAccel;
         if (cur28 > turnTarget) cur28 = turnTarget;
         *reinterpret_cast<float*>(self + 0x28) = cur28;
-    } else if (cur28 > turnTarget && Core::StaticRef<float>(0xDAFA18) > cur28) {
+    } else if (cur28 > turnTarget && 0.00999999978f > cur28) {
         cur28 -= dt * turnAccel;
         if (turnTarget > cur28) cur28 = turnTarget;
         *reinterpret_cast<float*>(self + 0x28) = cur28;
@@ -921,19 +921,19 @@ void __thiscall CPedMoveBlend::UpdateHeadingOnly()
     ped = *reinterpret_cast<uint8**>(self + 0x24);
 
     float diff = *reinterpret_cast<float*>(ped + 0xAB4) - *reinterpret_cast<float*>(ped + 0xAB0);
-    if (diff > Core::StaticRef<float>(0xEBDFF0)) diff -= Core::StaticRef<float>(0xEBDEE4);
-    else if (Core::StaticRef<float>(0xEBDFFC) > diff) diff += Core::StaticRef<float>(0xEBDEE4);
+    if (diff > 3.14159274f) diff -= 6.28318548f;
+    else if ((-3.14159274f) > diff) diff += 6.28318548f;
 
-    if (Core::StaticRef<float>(0xEBE3F0) > WrapPiDiff(diff)) {
+    if (0.00872664619f > WrapPiDiff(diff)) {
         *reinterpret_cast<float*>(self + 0x30) = diff;
         diff = 0.0f;
     }
     *reinterpret_cast<float*>(self + 0x2C) = diff;
 
-    float maxTurn = *reinterpret_cast<float*>(ped + 0xAB8) * Core::StaticRef<float>(0xEBE128) * Core::StaticRef<float>(0xDCEA38);
+    float maxTurn = *reinterpret_cast<float*>(ped + 0xAB8) * 0.0174532924f * 50.0f;
     float rate1 = Core::StaticRef<float>(0xF27D70);
     float rate2 = Core::StaticRef<float>(0xF27D74);
-    float div = Core::StaticRef<float>(0xD796E4);
+    float div = 0.300000012f;
 
     if (ped) {
         using HasWeaponFn = bool(__thiscall*)(void*);
@@ -942,15 +942,15 @@ void __thiscall CPedMoveBlend::UpdateHeadingOnly()
             uint8* cam = Core::Hook::Call<uint8*>(0x7C3900);
             if (cam[0x328D]) {
                 if (bFlag) {
-                    float s = Core::StaticRef<float>(0xD50960);
+                    float s = 15.0f;
                     div *= s;
                     rate1 *= s;
                     rate2 *= s;
-                    maxTurn *= Core::StaticRef<float>(0xD7E2BC);
+                    maxTurn *= 20.0f;
                     (void)div;
-                    div = Core::StaticRef<float>(0xDAFA18);
+                    div = 0.00999999978f;
                 } else {
-                    float s = Core::StaticRef<float>(0xDCB2A0);
+                    float s = 4.0f;
                     rate1 *= s;
                     rate2 *= s;
                     maxTurn *= s;
@@ -963,16 +963,16 @@ void __thiscall CPedMoveBlend::UpdateHeadingOnly()
     target /= div;
     if (target > maxTurn) target = maxTurn;
     else {
-        float negMax = Core::StaticRef<float>(0xEBDED0) - maxTurn;
+        float negMax = (-0.0f) - maxTurn;
         if (negMax > target) target = negMax;
     }
 
     float cur = *reinterpret_cast<float*>(self + 0x28);
     float dt = Core::StaticRef<float>(0x11DDE7C);
-    if (target > cur && cur > Core::StaticRef<float>(0xEBE1E4)) {
+    if (target > cur && cur > (-0.00999999978f)) {
         cur += dt * rate1;
         if (cur > target) cur = target;
-    } else if (cur > target && Core::StaticRef<float>(0xDAFA18) > cur) {
+    } else if (cur > target && 0.00999999978f > cur) {
         cur -= dt * rate1;
         if (target > cur) cur = target;
     } else if (target > cur) {
@@ -990,7 +990,7 @@ bool __thiscall CPedMoveBlend::Blend4WayStrafe(uint32* arg0, float* arg1, float 
 {
     uint8* self = reinterpret_cast<uint8*>(this);
     float blendRate = (*reinterpret_cast<uint8*>(self + 0x52) & 1u)
-        ? Core::StaticRef<float>(0xDCB2A0) : Core::StaticRef<float>(0xD885EC);
+        ? 4.0f : 0.5f;
 
     float ax = WrapPiDiff(arg1[0]);
     float ay = WrapPiDiff(arg1[1]);
@@ -1013,29 +1013,29 @@ bool __thiscall CPedMoveBlend::Blend4WayStrafe(uint32* arg0, float* arg1, float 
         uint32 flags = arg0[0x378 / 4];
         if (((flags >> 8) & 1u) && !bSkip) {
             float spd = *reinterpret_cast<float*>(self + 0x28);
-            if (spd > Core::StaticRef<float>(0xD88600)) {
+            if (spd > 0.00174532935f) {
                 float w = Core::StaticRef<float>(0xF3595C) * heading;
-                if (w < 0.0f) w = Core::StaticRef<float>(0xEBDED0) - w;
+                if (w < 0.0f) w = (-0.0f) - w;
                 float minW = Core::StaticRef<float>(0xF35960);
                 float maxW = Core::StaticRef<float>(0xF35964);
                 if (w < minW) w = minW;
                 else if (w > maxW) w = maxW;
-                uint8* anim = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x10, Core::StaticRef<float>(0xDCB2A0), arg0[1]);
+                uint8* anim = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x10, 4.0f, arg0[1]);
                 if (anim) *reinterpret_cast<float*>(anim + 0x54) = w;
                 *reinterpret_cast<float*>(self + 0x30) *= Core::StaticRef<float>(0xF35968);
                 return true;
-            } else if (Core::StaticRef<float>(0xD8875C) > spd) {
-                float w = Core::Hook::Call<float>(0x424C00, Core::StaticRef<float>(0xF3595C) * heading);
+            } else if ((-0.00174532935f) > spd) {
+                float w = std::fabs(Core::StaticRef<float>(0xF3595C) * heading);
                 float clamped = Core::Hook::Call<float>(0x404E50, w, Core::StaticRef<float>(0xF35960), Core::StaticRef<float>(0xF35964));
-                uint8* anim = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x11, Core::StaticRef<float>(0xDCB2A0), arg0[1]);
+                uint8* anim = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x11, 4.0f, arg0[1]);
                 if (anim) *reinterpret_cast<float*>(anim + 0x54) = clamped;
                 *reinterpret_cast<float*>(self + 0x30) *= Core::StaticRef<float>(0xF35968);
                 return true;
             } else {
                 if (void* a = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x10))
-                    Core::Hook::CallMethod<void>(0xA4DBC0, a, Core::StaticRef<float>(0xEBDED4));
+                    Core::Hook::CallMethod<void>(0xA4DBC0, a, (-1.0f));
                 if (void* a = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x11))
-                    Core::Hook::CallMethod<void>(0xA4DBC0, a, Core::StaticRef<float>(0xEBDED4));
+                    Core::Hook::CallMethod<void>(0xA4DBC0, a, (-1.0f));
             }
         }
 
@@ -1047,8 +1047,8 @@ bool __thiscall CPedMoveBlend::Blend4WayStrafe(uint32* arg0, float* arg1, float 
         void* a10 = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x10);
         void* a11 = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x11);
         if (!((arg0[0x378 / 4] >> 8) & 1u)) {
-            if (a10) Core::Hook::CallMethod<void>(0xA4DBC0, a10, Core::StaticRef<float>(0xEBDED4));
-            if (a11) Core::Hook::CallMethod<void>(0xA4DBC0, a11, Core::StaticRef<float>(0xEBDED4));
+            if (a10) Core::Hook::CallMethod<void>(0xA4DBC0, a10, (-1.0f));
+            if (a11) Core::Hook::CallMethod<void>(0xA4DBC0, a11, (-1.0f));
             a10 = nullptr;
             a11 = nullptr;
         }
@@ -1059,7 +1059,7 @@ bool __thiscall CPedMoveBlend::Blend4WayStrafe(uint32* arg0, float* arg1, float 
 
         if (!bSkip && !(self[0x52] & 1u) && (!bPrevZero || a10 || a11)) {
             if (g0 == 0xFFFFFFFFu && g1 == 0xFFFFFFFFu) {
-                Core::Hook::Call<void*>(0xA34CE0, animPlayer, arg0[0], 0xF, Core::StaticRef<float>(0xD885FC), arg0[1]);
+                Core::Hook::Call<void*>(0xA34CE0, animPlayer, arg0[0], 0xF, 0.200000003f, arg0[1]);
             } else {
                 Core::Hook::Call<void*>(0xA34CE0, animPlayer, g0, 0x4B, blendRate, g1);
             }
@@ -1067,7 +1067,7 @@ bool __thiscall CPedMoveBlend::Blend4WayStrafe(uint32* arg0, float* arg1, float 
             uint8* a4B = Core::Hook::CallMethod<uint8*>(0x9EBF50, animPlayer, 0x4B);
             if (a4B) {
                 if ((a4B[0x46] >> 2) & 1u) {
-                    Core::Hook::Call<void*>(0xA34CE0, animPlayer, arg0[0], 0xF, Core::StaticRef<float>(0xD885FC), arg0[1]);
+                    Core::Hook::Call<void*>(0xA34CE0, animPlayer, arg0[0], 0xF, 0.200000003f, arg0[1]);
                 } else if (g0 != 0xFFFFFFFFu || g1 != 0xFFFFFFFFu) {
                     Core::Hook::Call<void*>(0xA34CE0, animPlayer, g0, 0x4B, 1.0f, g1);
                 }
@@ -1083,8 +1083,8 @@ bool __thiscall CPedMoveBlend::Blend4WayStrafe(uint32* arg0, float* arg1, float 
     float maxSpd = *reinterpret_cast<float*>(self + 0x70);
     if (mag > maxSpd) mag = maxSpd;
 
-    float one = Core::StaticRef<float>(0xD50398);
-    float two = Core::StaticRef<float>(0xDCB2A4);
+    float one = 1.0f;
+    float two = 2.0f;
     float w0 = 0.0f, w1 = 0.0f, w2 = 0.0f, w3 = 0.0f;
     if (mag < one) {
         w0 = mag;
@@ -1094,14 +1094,14 @@ bool __thiscall CPedMoveBlend::Blend4WayStrafe(uint32* arg0, float* arg1, float 
         w0 = one - w1;
     }
     if (mag > two) {
-        w3 = (mag >= Core::StaticRef<float>(0xD885D4)) ? one : (mag - two);
+        w3 = (mag >= 3.0f) ? one : (mag - two);
     }
 
     float dirAngle = -Core::Hook::Call<float>(0xA4E780, arg1[0], arg1[1], 0.0f, 0.0f);
-    if (dirAngle < 0.0f) dirAngle += Core::StaticRef<float>(0xEBE6C4);
+    if (dirAngle < 0.0f) dirAngle += 360.0f;
 
     float lo = 0.0f;
-    float hi = Core::StaticRef<float>(0xD6B868);
+    float hi = 90.0f;
     float curW = 0.0f;
     float rate = Core::StaticRef<float>(0x165D16C);
     const auto* tbl4 = &Core::StaticRef<int32>(0xD8874C);
@@ -1113,9 +1113,9 @@ bool __thiscall CPedMoveBlend::Blend4WayStrafe(uint32* arg0, float* arg1, float 
         if (w3 != 0.0f && !bStop) {
             float t = 0.0f;
             if (i == 0) {
-                t = (hi - dirAngle) * w3 * Core::StaticRef<float>(0xD6B3D0) + Core::StaticRef<float>(0xDCC5FC);
+                t = (hi - dirAngle) * w3 * 0.0111111114f + 0.150000006f;
             } else if (i == 3) {
-                t = (dirAngle - Core::StaticRef<float>(0xEBE6C4) + hi) * w3 * Core::StaticRef<float>(0xD6B3D0) + Core::StaticRef<float>(0xDCC5FC);
+                t = (dirAngle - 360.0f + hi) * w3 * 0.0111111114f + 0.150000006f;
             }
             if (t > one) t = one;
             else if (t <= 0.0f) t = 0.0f;
@@ -1156,7 +1156,7 @@ bool __thiscall CPedMoveBlend::Blend4WayStrafe(uint32* arg0, float* arg1, float 
             break;
         }
         lo = hi;
-        hi += Core::StaticRef<float>(0xD6B868);
+        hi += 90.0f;
     }
 
     if (w2 != 0.0f) {
@@ -1170,7 +1170,7 @@ bool __thiscall CPedMoveBlend::Blend8WayStrafe(uint32* arg0, float* arg1, float 
 {
     uint8* self = reinterpret_cast<uint8*>(this);
     float blendRate = (*reinterpret_cast<uint8*>(self + 0x52) & 1u)
-        ? Core::StaticRef<float>(0xDCB2A0) : Core::StaticRef<float>(0xD885EC);
+        ? 4.0f : 0.5f;
 
     float ax = WrapPiDiff(arg1[0]);
     float ay = WrapPiDiff(arg1[1]);
@@ -1193,29 +1193,29 @@ bool __thiscall CPedMoveBlend::Blend8WayStrafe(uint32* arg0, float* arg1, float 
         uint32 flags = arg0[0x378 / 4];
         if (((flags >> 8) & 1u) && !bSkip) {
             float spd = *reinterpret_cast<float*>(self + 0x28);
-            if (spd > Core::StaticRef<float>(0xD88600)) {
+            if (spd > 0.00174532935f) {
                 float w = Core::StaticRef<float>(0xF3595C) * heading;
-                if (w < 0.0f) w = Core::StaticRef<float>(0xEBDED0) - w;
+                if (w < 0.0f) w = (-0.0f) - w;
                 float minW = Core::StaticRef<float>(0xF35960);
                 float maxW = Core::StaticRef<float>(0xF35964);
                 if (w < minW) w = minW;
                 else if (w > maxW) w = maxW;
-                uint8* anim = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x10, Core::StaticRef<float>(0xDCB2A0), arg0[1]);
+                uint8* anim = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x10, 4.0f, arg0[1]);
                 if (anim) *reinterpret_cast<float*>(anim + 0x54) = w;
                 *reinterpret_cast<float*>(self + 0x30) *= Core::StaticRef<float>(0xF35968);
                 return true;
-            } else if (Core::StaticRef<float>(0xD8875C) > spd) {
-                float w = Core::Hook::Call<float>(0x424C00, Core::StaticRef<float>(0xF3595C) * heading);
+            } else if ((-0.00174532935f) > spd) {
+                float w = std::fabs(Core::StaticRef<float>(0xF3595C) * heading);
                 float clamped = Core::Hook::Call<float>(0x404E50, w, Core::StaticRef<float>(0xF35960), Core::StaticRef<float>(0xF35964));
-                uint8* anim = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x11, Core::StaticRef<float>(0xDCB2A0), arg0[1]);
+                uint8* anim = Core::Hook::Call<uint8*>(0xA34CE0, animPlayer, arg0[0], 0x11, 4.0f, arg0[1]);
                 if (anim) *reinterpret_cast<float*>(anim + 0x54) = clamped;
                 *reinterpret_cast<float*>(self + 0x30) *= Core::StaticRef<float>(0xF35968);
                 return true;
             } else {
                 if (void* a = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x10))
-                    Core::Hook::CallMethod<void>(0xA4DBC0, a, Core::StaticRef<float>(0xEBDED4));
+                    Core::Hook::CallMethod<void>(0xA4DBC0, a, (-1.0f));
                 if (void* a = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x11))
-                    Core::Hook::CallMethod<void>(0xA4DBC0, a, Core::StaticRef<float>(0xEBDED4));
+                    Core::Hook::CallMethod<void>(0xA4DBC0, a, (-1.0f));
             }
         }
 
@@ -1227,8 +1227,8 @@ bool __thiscall CPedMoveBlend::Blend8WayStrafe(uint32* arg0, float* arg1, float 
         void* a10 = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x10);
         void* a11 = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x11);
         if (!((arg0[0x378 / 4] >> 8) & 1u)) {
-            if (a10) Core::Hook::CallMethod<void>(0xA4DBC0, a10, Core::StaticRef<float>(0xEBDED4));
-            if (a11) Core::Hook::CallMethod<void>(0xA4DBC0, a11, Core::StaticRef<float>(0xEBDED4));
+            if (a10) Core::Hook::CallMethod<void>(0xA4DBC0, a10, (-1.0f));
+            if (a11) Core::Hook::CallMethod<void>(0xA4DBC0, a11, (-1.0f));
             a10 = nullptr;
             a11 = nullptr;
         }
@@ -1245,9 +1245,9 @@ bool __thiscall CPedMoveBlend::Blend8WayStrafe(uint32* arg0, float* arg1, float 
             uint8* a4B = Core::Hook::CallMethod<uint8*>(0x9EBF50, animPlayer, 0x4B);
             if (a4B) {
                 if ((a4B[0x46] >> 2) & 1u) {
-                    Core::Hook::Call<void*>(0xA34CE0, animPlayer, arg0[0], 0xF, Core::StaticRef<float>(0xD885FC), arg0[1]);
+                    Core::Hook::Call<void*>(0xA34CE0, animPlayer, arg0[0], 0xF, 0.200000003f, arg0[1]);
                 } else if (g0 == 0xFFFFFFFFu && g1 == 0xFFFFFFFFu) {
-                    Core::Hook::Call<void*>(0xA34CE0, animPlayer, arg0[0], 0xF, Core::StaticRef<float>(0xD885FC), arg0[1]);
+                    Core::Hook::Call<void*>(0xA34CE0, animPlayer, arg0[0], 0xF, 0.200000003f, arg0[1]);
                 } else {
                     Core::Hook::Call<void*>(0xA34CE0, animPlayer, g0, 0x4B, 1.0f, g1);
                 }
@@ -1263,8 +1263,8 @@ bool __thiscall CPedMoveBlend::Blend8WayStrafe(uint32* arg0, float* arg1, float 
     float maxSpd = *reinterpret_cast<float*>(self + 0x70);
     if (mag > maxSpd) mag = maxSpd;
 
-    float one = Core::StaticRef<float>(0xD50398);
-    float two = Core::StaticRef<float>(0xDCB2A4);
+    float one = 1.0f;
+    float two = 2.0f;
     float w0 = 0.0f, w1 = 0.0f, w2 = 0.0f, w3 = 0.0f;
     if (mag < one) {
         w0 = mag;
@@ -1274,14 +1274,14 @@ bool __thiscall CPedMoveBlend::Blend8WayStrafe(uint32* arg0, float* arg1, float 
         w0 = one - w1;
     }
     if (mag > two) {
-        w3 = (mag >= Core::StaticRef<float>(0xD885D4)) ? one : (mag - two);
+        w3 = (mag >= 3.0f) ? one : (mag - two);
     }
 
     float dirAngle = -Core::Hook::Call<float>(0xA4E780, arg1[0], arg1[1], 0.0f, 0.0f);
-    if (dirAngle < 0.0f) dirAngle += Core::StaticRef<float>(0xEBE6C4);
+    if (dirAngle < 0.0f) dirAngle += 360.0f;
 
     float lo = 0.0f;
-    float hi = Core::StaticRef<float>(0xD582B0);
+    float hi = 45.0f;
     float curW = 0.0f;
     float rate = Core::StaticRef<float>(0x165D16C);
     const auto* tbl8 = &Core::StaticRef<int32>(0xD88780);
@@ -1293,9 +1293,9 @@ bool __thiscall CPedMoveBlend::Blend8WayStrafe(uint32* arg0, float* arg1, float 
         if (w3 != 0.0f && !bStop) {
             float t = 0.0f;
             if (i == 0 || i == 1) {
-                t = (Core::StaticRef<float>(0xD6B868) - dirAngle) * w3 * Core::StaticRef<float>(0xD6B3D0) + Core::StaticRef<float>(0xDCC5FC);
+                t = (90.0f - dirAngle) * w3 * 0.0111111114f + 0.150000006f;
             } else if (i == 6 || i == 7) {
-                t = (dirAngle - Core::StaticRef<float>(0xEBE6C4) + Core::StaticRef<float>(0xD6B868)) * w3 * Core::StaticRef<float>(0xD6B3D0) + Core::StaticRef<float>(0xDCC5FC);
+                t = (dirAngle - 360.0f + 90.0f) * w3 * 0.0111111114f + 0.150000006f;
             }
             if (t > one) t = one;
             else if (t <= 0.0f) t = 0.0f;
@@ -1336,7 +1336,7 @@ bool __thiscall CPedMoveBlend::Blend8WayStrafe(uint32* arg0, float* arg1, float 
             break;
         }
         lo = hi;
-        hi += Core::StaticRef<float>(0xD582B0);
+        hi += 45.0f;
     }
 
     if (w2 != 0.0f) {
@@ -1357,20 +1357,20 @@ bool __thiscall CPedMoveBlend::ProcessTurnAndMovement(uint32* arg0)
         uint8* node = Core::Hook::CallMethod<uint8*>(0x9EC060, animPlayer, 0, 2);
         while (node) {
             if (*reinterpret_cast<uint32*>(node + 0x10) != 0x3Bu) {
-                Core::Hook::CallMethod<void>(0xA4DBC0, node, Core::StaticRef<float>(0xD886BC));
+                Core::Hook::CallMethod<void>(0xA4DBC0, node, (-4.0f));
                 bAny = true;
             }
             node = Core::Hook::CallMethod<uint8*>(0x9EC0F0, animPlayer, 0, 2);
         }
         if (bAny) {
-            Core::Hook::CallMethod<void>(0x9EFEB0, animPlayer, 0x3B, 0xF, Core::StaticRef<float>(0xDCB2A0), -1);
+            Core::Hook::CallMethod<void>(0x9EFEB0, animPlayer, 0x3B, 0xF, 4.0f, -1);
             return true;
         }
     }
 
     if (!(ped[0x29C] & 4u)) {
         if (void* a = Core::Hook::CallMethod<void*>(0x9EBE90, animPlayer, 0, 8)) {
-            Core::Hook::CallMethod<void>(0xA4DBC0, a, Core::StaticRef<float>(0xD886BC));
+            Core::Hook::CallMethod<void>(0xA4DBC0, a, (-4.0f));
         }
     }
 
@@ -1388,7 +1388,7 @@ bool __thiscall CPedMoveBlend::ProcessTurnAndMovement(uint32* arg0)
     ped = *reinterpret_cast<uint8**>(self + 0x24);
     if (mag0 != 0.0f || mag1 != 0.0f || (*reinterpret_cast<uint32*>(ped + 0x2A0) & 0x400u)) {
         if (a52) {
-            Core::Hook::CallMethod<void>(0xA4DBC0, a52, Core::StaticRef<float>(0xEBE008));
+            Core::Hook::CallMethod<void>(0xA4DBC0, a52, (-8.0f));
         }
         return false;
     }
@@ -1400,9 +1400,9 @@ bool __thiscall CPedMoveBlend::ProcessTurnAndMovement(uint32* arg0)
     if (bFlag89 && !bBit10) {
         void* sub2B0 = Core::Hook::CallMethod<void*>(0x9A9CF0, *reinterpret_cast<uint8**>(self + 0x24) + 0x2B0);
         int32 id = (sub2B0 && Core::Hook::CallMethod<bool>(0x89BD60, sub2B0)) ? 0x3D : 0x3C;
-        Core::Hook::CallMethod<void>(0x9EFE40, animPlayer, id, 0x50, 0, 0, Core::StaticRef<float>(0xDCB2A0), -1);
+        Core::Hook::CallMethod<void>(0x9EFE40, animPlayer, id, 0x50, 0, 0, 4.0f, -1);
         if (void* aF = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0xF)) {
-            Core::Hook::CallMethod<void>(0xA4DBC0, aF, Core::StaticRef<float>(0xD886BC));
+            Core::Hook::CallMethod<void>(0xA4DBC0, aF, (-4.0f));
         }
         *reinterpret_cast<uint32*>(self + 0x40) = *reinterpret_cast<uint32*>(self + 0x3C);
         ResetBlendFlagsAndSaveTargetHeading();
@@ -1413,9 +1413,9 @@ bool __thiscall CPedMoveBlend::ProcessTurnAndMovement(uint32* arg0)
     if (!bFlag89 && bBit10) {
         void* sub2B0 = Core::Hook::CallMethod<void*>(0x9A9CF0, *reinterpret_cast<uint8**>(self + 0x24) + 0x2B0);
         int32 id = (sub2B0 && Core::Hook::CallMethod<bool>(0x89BD60, sub2B0)) ? 0x3D : 0x3C;
-        Core::Hook::CallMethod<void>(0x9EFE40, animPlayer, id, 0x51, 0, 0, Core::StaticRef<float>(0xDCB2A0), -1);
+        Core::Hook::CallMethod<void>(0x9EFE40, animPlayer, id, 0x51, 0, 0, 4.0f, -1);
         if (void* aF = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0xF)) {
-            Core::Hook::CallMethod<void>(0xA4DBC0, aF, Core::StaticRef<float>(0xD886BC));
+            Core::Hook::CallMethod<void>(0xA4DBC0, aF, (-4.0f));
         }
         *reinterpret_cast<uint32*>(self + 0x40) = *reinterpret_cast<uint32*>(self + 0x3C);
         ResetBlendFlagsAndSaveTargetHeading();
@@ -1448,7 +1448,7 @@ bool __thiscall CPedMoveBlend::ProcessJumpOrVaultBlend(uint32* arg0)
         return false;
 
     *reinterpret_cast<float*>(self + 0x78) = Core::StaticRef<float>(0xF359C8);
-    float three = Core::StaticRef<float>(0xD885D4);
+    float three = 3.0f;
     *reinterpret_cast<float*>(self + 0x54) = three;
     Core::StaticRef<float>(0x165D190) = three;
     *reinterpret_cast<float*>(self + 0x1C) = three;
@@ -1457,9 +1457,9 @@ bool __thiscall CPedMoveBlend::ProcessJumpOrVaultBlend(uint32* arg0)
     if (animId == 0x37 || animId == 0x38) {
         float x = *reinterpret_cast<float*>(self + 0xC);
         float y = *reinterpret_cast<float*>(self + 0x10);
-        if (Core::StaticRef<float>(0xDAFA18) >= (x * x + y * y)) {
+        if (0.00999999978f >= (x * x + y * y)) {
             *reinterpret_cast<uint32*>(self + 0x50) |= 0x20000u;
-            Core::Hook::CallMethod<void>(0xA4DBC0, anim, Core::StaticRef<float>(0xD886BC));
+            Core::Hook::CallMethod<void>(0xA4DBC0, anim, (-4.0f));
             return false;
         }
     }
@@ -1476,7 +1476,7 @@ bool __thiscall CPedMoveBlend::ProcessJumpOrVaultBlend(uint32* arg0)
     Core::Hook::CallMethod<void>(0x9EFEB0, animPlayer, arg0[0], animId, Core::StaticRef<float>(0xF35974), arg0[1]);
 
     if (animId == 0x37 || animId == 0x38) {
-        float one = Core::StaticRef<float>(0xD50398);
+        float one = 1.0f;
         *reinterpret_cast<float*>(self + 0x4) = 0.0f;
         *reinterpret_cast<float*>(self + 0x8) = one;
         uint8* sub6C = *reinterpret_cast<uint8**>((*reinterpret_cast<uint8**>(self + 0x24)) + 0x6C);
@@ -1485,7 +1485,7 @@ bool __thiscall CPedMoveBlend::ProcessJumpOrVaultBlend(uint32* arg0)
             *reinterpret_cast<float*>(self + 0x10) = one;
         }
     } else if (animId == 0x39 || animId == 0x3A) {
-        float two = Core::StaticRef<float>(0xDCB2A4);
+        float two = 2.0f;
         *reinterpret_cast<float*>(self + 0x4) = 0.0f;
         *reinterpret_cast<float*>(self + 0x8) = two;
         if (!Core::Hook::CallMethod<bool>(0x4443C0, *reinterpret_cast<void**>(self + 0x24))) {
@@ -1537,7 +1537,7 @@ CVector* __thiscall CPedMoveBlend::ComputeDesiredVelocity(CVector* outVel, float
     void* veh = *reinterpret_cast<void**>(ped + 0xAC0);
     if (veh && ((*reinterpret_cast<uint32*>(static_cast<uint8*>(veh) + 0x28) & 0x3C0u) != 0xC0u)) {
         using GetWeightFn = float(__thiscall*)(void*);
-        if (reinterpret_cast<GetWeightFn>((*reinterpret_cast<void***>(veh))[0x58 / 4])(veh) > Core::StaticRef<float>(0xD50964)) {
+        if (reinterpret_cast<GetWeightFn>((*reinterpret_cast<void***>(veh))[0x58 / 4])(veh) > 0.25f) {
             void* subTask = Core::Hook::CallMethod<void*>(0x9E7080, veh);
             if (subTask) {
                 CVector4 tmp1, tmp2;
@@ -1563,7 +1563,7 @@ CVector* __thiscall CPedMoveBlend::ComputeDesiredVelocity(CVector* outVel, float
     *reinterpret_cast<uint32*>(ped + 0x2A0) &= ~0x8u;
     ped = *reinterpret_cast<uint8**>(self + 0x24);
 
-    if (Core::StaticRef<float>(0xD8860C) > *reinterpret_cast<float*>(ped + 0xB18)
+    if (0.707099974f > *reinterpret_cast<float*>(ped + 0xB18)
         && ped[0x219] && !(ped[0x14F] & 1u))
     {
         uint8* curVeh = *reinterpret_cast<uint8**>(ped + 0xAC0);
@@ -1589,9 +1589,9 @@ CVector* __thiscall CPedMoveBlend::ComputeDesiredVelocity(CVector* outVel, float
             float dy = *reinterpret_cast<float*>(ped + 0xAD4) - *reinterpret_cast<float*>(ped + 0xB04);
             float dz = *reinterpret_cast<float*>(ped + 0xAD8) - *reinterpret_cast<float*>(ped + 0xB08);
             float d = dx * n.x + dy * n.y + dz * n.z;
-            if (Core::StaticRef<float>(0xEBE0E0) > d) {
-                float proj = Core::StaticRef<float>(0xEBDED0) - (vel.x * n.x + vel.y * n.y + vel.z * n.z);
-                if (proj > Core::StaticRef<float>(0xDECD60)) {
+            if ((-0.200000003f) > d) {
+                float proj = (-0.0f) - (vel.x * n.x + vel.y * n.y + vel.z * n.z);
+                if (proj > 0.0f) {
                     *reinterpret_cast<uint32*>(ped + 0x2A0) |= 0x8u;
                     vel.x += n.x * proj;
                     vel.y += n.y * proj;
@@ -1628,9 +1628,9 @@ CVector* __thiscall CPedMoveBlend::ComputeDesiredVelocity(CVector* outVel, float
             && *reinterpret_cast<int32*>(curVeh + 0x1354) != 2
             && *reinterpret_cast<int32*>(curVeh + 0x1354) != 3)
         {
-            maxAccel = Core::StaticRef<float>(0xD50398);
+            maxAccel = 1.0f;
         } else {
-            maxAccel = Core::StaticRef<float>(0xD88610);
+            maxAccel = 10.0f;
         }
     }
 
@@ -1639,10 +1639,10 @@ CVector* __thiscall CPedMoveBlend::ComputeDesiredVelocity(CVector* outVel, float
         if (curVeh && ((*reinterpret_cast<uint32*>(curVeh + 0x28) & 0x3C0u) == 0x80u)
             && *reinterpret_cast<int32*>(curVeh + 0x1354) != 2)
         {
-            maxAccel = Core::StaticRef<float>(0xD885EC);
+            maxAccel = 0.5f;
         }
     } else if (ped[0x299] > 0) {
-        maxAccel = Core::StaticRef<float>(0xD8861C);
+        maxAccel = 0.100000001f;
     }
 
     float lenSq = outVel->x * outVel->x + outVel->y * outVel->y + outVel->z * outVel->z;
@@ -1669,7 +1669,7 @@ CVector* __thiscall CPedMoveBlend::TransformMoveVector(CVector* outVec, const CM
         + *reinterpret_cast<float*>(ped + 0xB18) * mat->right.z
         + *reinterpret_cast<float*>(ped + 0xB10) * mat->right.x;
 
-    float one = Core::StaticRef<float>(0xD50398);
+    float one = 1.0f;
     float s1 = one - pitchX * pitchX;
     if (s1 < 0.0f) s1 = 0.0f;
     float c1 = std::sqrtf(s1);
@@ -1689,7 +1689,7 @@ CVector* __thiscall CPedMoveBlend::TransformMoveVector(CVector* outVec, const CM
     void* animPlayer = *reinterpret_cast<void**>(ped + 0x78);
     uint8* blendAnim = Core::Hook::CallMethod<uint8*>(0x9EB810, animPlayer);
     float effY = moveY;
-    if (blendAnim && *reinterpret_cast<float*>(blendAnim + 0x48) > Core::StaticRef<float>(0xDECD60)) {
+    if (blendAnim && *reinterpret_cast<float*>(blendAnim + 0x48) > 0.0f) {
         float w = *reinterpret_cast<float*>(blendAnim + 0x48);
         float invW = one - w;
         moveX = *reinterpret_cast<float*>(blendAnim + 0x50) * w + invW * moveX;
@@ -1736,7 +1736,7 @@ void __thiscall CPedMoveBlend::StopMovement(bool bForceStop)
     uint8* node = Core::Hook::CallMethod<uint8*>(0x9EC060, animPlayer, 0, 2);
     while (node) {
         if (*reinterpret_cast<uint32*>(node + 0xC) != 0xFu) {
-            Core::Hook::CallMethod<void>(0xA4DBC0, node, Core::StaticRef<float>(0xEBE00C));
+            Core::Hook::CallMethod<void>(0xA4DBC0, node, (-1000.0f));
             Core::Hook::CallMethod<void>(0x9EF450, animPlayer, node);
         }
         node = Core::Hook::CallMethod<uint8*>(0x9EC0F0, animPlayer, 0, 2);
@@ -1752,7 +1752,7 @@ void __thiscall CPedMoveBlend::StopMovement(bool bForceStop)
         animData = Core::Hook::Call<uint32*>(0xC54F10, *reinterpret_cast<int32*>(subA90 + 0x3C));
     }
     uint32 unk = Core::Hook::CallMethod<uint32>(0x89C8C0, *reinterpret_cast<void**>(self + 0x24));
-    Core::Hook::Call<void*>(0xA34CE0, animPlayer, animData[0], 0xF, Core::StaticRef<float>(0xDCB2A0), unk);
+    Core::Hook::Call<void*>(0xA34CE0, animPlayer, animData[0], 0xF, 4.0f, unk);
 }
 
 // 0xA38EB0
@@ -1764,8 +1764,8 @@ void __thiscall CPedMoveBlend::UpdateAimingBlend(float pitch, float yaw)
         int32 state = *reinterpret_cast<int32*>(ped + 0xA84);
         uint32 flags29C = *reinterpret_cast<uint32*>(ped + 0x29C);
         if (state == 1 || state == 2 || (flags29C & 1u) || (*reinterpret_cast<int32*>(ped + 0xB90) >= 2 && !(flags29C & 0x40u))) {
-            float minV = Core::StaticRef<float>(0xEBDED4);
-            float maxV = Core::StaticRef<float>(0xD50398);
+            float minV = (-1.0f);
+            float maxV = 1.0f;
             if (state == 1 || state == 2 || (flags29C & 1u)) {
                 float yClamped = yaw;
                 if (yClamped < minV) yClamped = minV;
@@ -1778,8 +1778,8 @@ void __thiscall CPedMoveBlend::UpdateAimingBlend(float pitch, float yaw)
             if (pClamped < minV) pClamped = minV;
             else if (pClamped > maxV) pClamped = maxV;
             *reinterpret_cast<float*>(ped + 0xC08) =
-                Core::StaticRef<float>(0xD50964) * static_cast<float>(std::asin(static_cast<double>(pClamped)))
-                + Core::StaticRef<float>(0xD88620) * *reinterpret_cast<float*>(ped + 0xC08);
+                0.25f * static_cast<float>(std::asin(static_cast<double>(pClamped)))
+                + 0.75f * *reinterpret_cast<float*>(ped + 0xC08);
             return;
         }
 
@@ -1787,18 +1787,18 @@ void __thiscall CPedMoveBlend::UpdateAimingBlend(float pitch, float yaw)
         float y = *reinterpret_cast<float*>(ped + 0xC10);
         float decay = 0.0f;
         if (p != 0.0f || y != 0.0f) {
-            double expVal = static_cast<double>(Core::StaticRef<float>(0x11DDE7C) * Core::StaticRef<float>(0xDCEA38));
+            double expVal = static_cast<double>(Core::StaticRef<float>(0x11DDE7C) * 50.0f);
             decay = static_cast<float>(std::pow(Core::StaticRef<double>(0xD887A0), expVal));
         }
-        *reinterpret_cast<float*>(ped + 0xC08) = (WrapPiDiff(p) > Core::StaticRef<float>(0xDAFA18)) ? (p * decay) : 0.0f;
-        *reinterpret_cast<float*>(ped + 0xC10) = (WrapPiDiff(y) > Core::StaticRef<float>(0xD529C4)) ? (y * decay) : 0.0f;
+        *reinterpret_cast<float*>(ped + 0xC08) = (WrapPiDiff(p) > 0.00999999978f) ? (p * decay) : 0.0f;
+        *reinterpret_cast<float*>(ped + 0xC10) = (WrapPiDiff(y) > 0.0199999996f) ? (y * decay) : 0.0f;
         return;
     }
 
     if (*reinterpret_cast<int32*>(ped + 0xB90) >= 2 && !ped[0x219]) {
         float y = *reinterpret_cast<float*>(ped + 0xC10);
-        if (WrapPiDiff(y) > Core::StaticRef<float>(0xD529C4)) {
-            double expVal = static_cast<double>(Core::StaticRef<float>(0x11DDE7C) * Core::StaticRef<float>(0xDCEA38));
+        if (WrapPiDiff(y) > 0.0199999996f) {
+            double expVal = static_cast<double>(Core::StaticRef<float>(0x11DDE7C) * 50.0f);
             *reinterpret_cast<float*>(ped + 0xC10) = y * static_cast<float>(std::pow(Core::StaticRef<double>(0xD887A0), expVal));
         }
         *reinterpret_cast<float*>(ped + 0xC10) = 0.0f;
@@ -1824,14 +1824,14 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
 
     if (!(ped[0x118] & 1u)) {
         float minSpd = bCrouched ? Core::StaticRef<float>(0xF3598C) : Core::StaticRef<float>(0xF35994);
-        if (*reinterpret_cast<float*>(self + 0x8) >= Core::StaticRef<float>(0xD50398)
+        if (*reinterpret_cast<float*>(self + 0x8) >= 1.0f
             && *reinterpret_cast<float*>(self + 0x10) >= minSpd)
         {
             float heading = Core::Hook::Call<float>(0xA4E400, *reinterpret_cast<float*>(ped + 0xAB4) - *reinterpret_cast<float*>(ped + 0xAB0));
             float absH = WrapPiDiff(heading);
             float turnThresh = bCrouched ? Core::StaticRef<float>(0xF35988) : Core::StaticRef<float>(0xF35990);
             if (absH > turnThresh && !Core::Hook::CallMethod<bool>(0x4443C0, ped)) {
-                float maxT = Core::StaticRef<float>(0xEBDFF0);
+                float maxT = 3.14159274f;
                 float ratio = (absH - turnThresh) / (maxT - turnThresh);
                 float val = *reinterpret_cast<float*>(self + 0x10) - (ratio * (*reinterpret_cast<float*>(self + 0x10) - minSpd));
                 *reinterpret_cast<float*>(self + 0x10) = Core::Hook::Call<float>(0x41EBC0, val, minSpd);
@@ -1839,7 +1839,7 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
         }
     }
 
-    float one = Core::StaticRef<float>(0xD50398);
+    float one = 1.0f;
     ped = *reinterpret_cast<uint8**>(self + 0x24);
     if (Core::Hook::Call<bool>(0xA348A0, ped) && !(*reinterpret_cast<uint32*>(ped + 0x268) & 0x800u)) {
         if (*reinterpret_cast<float*>(self + 0x8) > one)
@@ -1866,12 +1866,12 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
     if (Core::StaticRef<uint8>(0x165D179) && !Core::Hook::Call<bool>(0x462F90) && bCrouched) {
         if (*reinterpret_cast<float*>(self + 0x10) >= one) {
             float t = Core::StaticRef<float>(0x11DDE7C) * Core::StaticRef<float>(0xF3599C) + Core::StaticRef<float>(0x165D17C);
-            float twoPi = Core::StaticRef<float>(0xEBDEE4);
+            float twoPi = 6.28318548f;
             while (t > twoPi) t -= twoPi;
             Core::StaticRef<float>(0x165D17C) = t;
             float s = static_cast<float>(std::sin(static_cast<double>(t))) * Core::StaticRef<float>(0xF35998) + *reinterpret_cast<float*>(self + 0x8);
             if (s < one) s = one;
-            else if (s > Core::StaticRef<float>(0xD885D4)) s = Core::StaticRef<float>(0xD885D4);
+            else if (s > 3.0f) s = 3.0f;
             *reinterpret_cast<float*>(self + 0x8) = s;
         }
     }
@@ -1882,7 +1882,7 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
         Core::StaticRef<float>(0xF359D0) = *reinterpret_cast<float*>(self + 0x8);
     }
 
-    Core::StaticRef<float>(0x165D190) = Core::StaticRef<float>(0xD885D4);
+    Core::StaticRef<float>(0x165D190) = 3.0f;
     uint8* outAnim1 = nullptr;
     float outF2 = savedCurY;
     float res = Core::Hook::CallMethod<float>(0x928ED0, arg0, *reinterpret_cast<void**>(self + 0x24), &outAnim1, &outF2, &moveVec[1], desY);
@@ -1902,8 +1902,8 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
     }
 
     if (*reinterpret_cast<int16*>(self + 0xAA) != 0 || ((*reinterpret_cast<uint8**>(self + 0x24))[0x14F] & 1u)) {
-        if (f350 > Core::StaticRef<float>(0xDCB2A4))
-            f350 = Core::StaticRef<float>(0xDCB2A4);
+        if (f350 > 2.0f)
+            f350 = 2.0f;
     }
     f350 += one;
     if (Core::StaticRef<float>(0x165D194) > f350)
@@ -1942,7 +1942,7 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
     *reinterpret_cast<int32*>(self + 0x48) = outAnim1 ? *reinterpret_cast<int32*>(outAnim1 + 0xC) : -1;
 
     float g194 = Core::StaticRef<float>(0x165D194);
-    if (g194 == Core::StaticRef<float>(0xEBDED4)) {
+    if (g194 == (-1.0f)) {
         *reinterpret_cast<float*>(self + 0x1C) = Core::StaticRef<float>(0x165D190);
         *reinterpret_cast<float*>(self + 0x20) = g194;
         ped = *reinterpret_cast<uint8**>(self + 0x24);
@@ -1961,14 +1961,14 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
         }
         *reinterpret_cast<float*>(self + 0x30) = *reinterpret_cast<float*>(self + 0x28) * Core::StaticRef<float>(0x11DDE7C);
         float f89 = Core::Hook::CallMethod<float>(0x89D180, *reinterpret_cast<void**>(self + 0x24));
-        *reinterpret_cast<float*>(self + 0x30) *= (f89 / Core::StaticRef<float>(0xDB0870));
+        *reinterpret_cast<float*>(self + 0x30) *= (f89 / 11.0f);
         if (outAnim1) {
             using GetRateFn = float(__thiscall*)(void*);
             float t = reinterpret_cast<GetRateFn>((*reinterpret_cast<void***>(outAnim1))[0x8 / 4])(outAnim1)
                 + *reinterpret_cast<float*>(outAnim1 + 0x4C);
             if (t >= Core::StaticRef<float>(0xF27D88)) {
                 *reinterpret_cast<uint16*>(outAnim1 + 0x46) |= 2u;
-                Core::Hook::CallMethod<void>(0xA4DBC0, outAnim1, Core::StaticRef<float>(0xEBDED4));
+                Core::Hook::CallMethod<void>(0xA4DBC0, outAnim1, (-1.0f));
             }
         }
         *reinterpret_cast<uint32*>(self + 0x50) |= 0x40000u;
@@ -1976,11 +1976,11 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
     }
 
     uint8* foundAnim = nullptr;
-    if (g194 == Core::StaticRef<float>(0xEBE0FC)) {
+    if (g194 == (-2.0f)) {
         ped = *reinterpret_cast<uint8**>(self + 0x24);
         float blendRate = (*reinterpret_cast<uint32*>(ped + 0x29C) & 0x4u)
-            ? Core::StaticRef<float>(0xDCAFF0)
-            : Core::StaticRef<float>(0xDCB2A0);
+            ? 1.5f
+            : 4.0f;
         *reinterpret_cast<uint32*>(self + 0x1C) = Core::StaticRef<uint32>(0x165D190);
         *reinterpret_cast<uint32*>(self + 0x20) = Core::StaticRef<uint32>(0x165D194);
         void* animPlayer = *reinterpret_cast<void**>(ped + 0x78);
@@ -2021,22 +2021,22 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
 
     float spd28 = *reinterpret_cast<float*>(self + 0x28);
     float cur194 = Core::StaticRef<float>(0x165D194);
-    if (spd28 == 0.0f && cur194 != 0.0f && cur194 != one && cur194 != Core::StaticRef<float>(0xEBE0FC)) {
+    if (spd28 == 0.0f && cur194 != 0.0f && cur194 != one && cur194 != (-2.0f)) {
         *reinterpret_cast<float*>(self + 0x78) -= Core::StaticRef<float>(0x11DDE7C);
-        Core::StaticRef<float>(0x165D190) = Core::StaticRef<float>(0xD885D4);
+        Core::StaticRef<float>(0x165D190) = 3.0f;
     } else if (cur194 <= 0.0f) {
         *reinterpret_cast<float*>(self + 0x20) = cur194;
         if (*reinterpret_cast<uint32*>(self + 0x50) & 0x1000u) {
             *reinterpret_cast<float*>(self + 0x30) = 0.0f;
             ped = *reinterpret_cast<uint8**>(self + 0x24);
             uint32 unk = Core::Hook::CallMethod<uint32>(0x89C8C0, ped);
-            Core::Hook::Call<void*>(0xA34CE0, *reinterpret_cast<void**>(ped + 0x78), *reinterpret_cast<uint32*>(self + 0x3C), 0xF, Core::StaticRef<float>(0xDCB2A0), unk);
+            Core::Hook::Call<void*>(0xA34CE0, *reinterpret_cast<void**>(ped + 0x78), *reinterpret_cast<uint32*>(self + 0x3C), 0xF, 4.0f, unk);
             return true;
         }
-        return ProcessStopBlend(reinterpret_cast<uint32*>(arg0), foundAnim, Core::StaticRef<float>(0xDCB2A0), false);
+        return ProcessStopBlend(reinterpret_cast<uint32*>(arg0), foundAnim, 4.0f, false);
     } else if (cur194 == one) {
         Core::StaticRef<uint8>(0x165D16A) = 1;
-        float ns = *reinterpret_cast<float*>(self + 0x28) * Core::StaticRef<float>(0xDCB2A0);
+        float ns = *reinterpret_cast<float*>(self + 0x28) * 4.0f;
         *reinterpret_cast<float*>(self + 0x28) = ns;
         if (ns < 0.0f && *reinterpret_cast<float*>(self + 0x2C) > ns) {
             *reinterpret_cast<float*>(self + 0x28) = *reinterpret_cast<float*>(self + 0x2C);
@@ -2050,7 +2050,7 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
     } else {
         if (CanTriggerQuickTurn(arg0)) {
             *reinterpret_cast<uint32*>(self + 0x50) &= ~0x8u;
-            float diff = *reinterpret_cast<float*>(self + 0x8) - Core::StaticRef<float>(0xD885EC);
+            float diff = *reinterpret_cast<float*>(self + 0x8) - 0.5f;
             int32 idx = static_cast<int32>((diff > 0.0f) ? diff : 0.0f) * 2 + ((*reinterpret_cast<float*>(self + 0x2C) < 0.0f) ? 1 : 0);
             static const int32 kQuickTurnIds[6] = { 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C };
             uint8* pedPtr = *reinterpret_cast<uint8**>(self + 0x24);
@@ -2084,7 +2084,7 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
         ped = *reinterpret_cast<uint8**>(self + 0x24);
         if (*reinterpret_cast<uint32*>(ped + 0x26C) & 0x4000u) {
             *reinterpret_cast<float*>(self + 0x78) = Core::StaticRef<float>(0xF359C8);
-            float three = Core::StaticRef<float>(0xD885D4);
+            float three = 3.0f;
             *reinterpret_cast<float*>(self + 0x54) = three;
             Core::StaticRef<float>(0x165D190) = three;
             bHasBlend = true;
@@ -2094,8 +2094,8 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
         float blendParam = 0.0f;
         if (blendTime > 0.0f && Core::StaticRef<float>(0xF359C8) > 0.0f) {
             blendParam = one - (blendTime / Core::StaticRef<float>(0xF359C8));
-            if (blendParam < Core::StaticRef<float>(0xDAFA18))
-                blendParam = Core::StaticRef<float>(0xDAFA18);
+            if (blendParam < 0.00999999978f)
+                blendParam = 0.00999999978f;
             *reinterpret_cast<float*>(self + 0x78) = blendTime - Core::StaticRef<float>(0x11DDE7C);
             bHasBlend = true;
         } else {
@@ -2114,13 +2114,13 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
             Core::StaticRef<uint8>(0x165D16A) = 1;
         }
 
-        float three = Core::StaticRef<float>(0xD885D4);
+        float three = 3.0f;
         float target190 = res928 - three;
         float cur190 = *reinterpret_cast<float*>(self + 0x1C) - three;
         float diff190 = target190 - cur190;
         float step190 = 1.0f;
-        if (Core::Hook::Call<float>(0x424C00, target190) < Core::StaticRef<float>(0xF35A28)) {
-            step190 = Core::Hook::Call<float>(0x424C00, diff190) * Core::StaticRef<float>(0xF35A24);
+        if (std::fabs(target190) < Core::StaticRef<float>(0xF35A28)) {
+            step190 = std::fabs(diff190) * Core::StaticRef<float>(0xF35A24);
             if (step190 > 1.0f)
                 step190 = one;
         }
@@ -2142,7 +2142,7 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
             if (cur190 > 0.0f) {
                 interp190 = Core::Hook::Call<float>(0x41EBC0, target190, cur190 - fB * dtStep);
             } else {
-                if (target190 > Core::StaticRef<float>(0xEBDED0) - Core::StaticRef<float>(0xF35A20))
+                if (target190 > (-0.0f) - Core::StaticRef<float>(0xF35A20))
                     dtStep *= Core::StaticRef<float>(0xF35A1C);
                 interp190 = Core::Hook::Call<float>(0x41EBC0, target190, cur190 - fA * dtStep);
             }
@@ -2158,9 +2158,9 @@ bool __thiscall CPedMoveBlend::UpdateStrafeMovement(uint8* arg0, void* arg1)
     if (Core::StaticRef<uint8>(0x165D176)
         || (Core::StaticRef<uint8>(0xF3597F)
             && ped[0xA70] != 2
-            && (!(ped[0xF4] & 4u) || *reinterpret_cast<float*>(ped + 0xF8) > Core::StaticRef<float>(0xD50978))))
+            && (!(ped[0xF4] & 4u) || *reinterpret_cast<float*>(ped + 0xF8) > 30.0f)))
     {
-        Core::StaticRef<float>(0x165D190) = Core::StaticRef<float>(0xD885D4);
+        Core::StaticRef<float>(0x165D190) = 3.0f;
         Core::StaticRef<uint8>(0x165D16A) = 1;
     }
 
@@ -2182,13 +2182,13 @@ bool __thiscall CPedMoveBlend::UpdateNormalMovement(uint8* arg0)
 
     float step = Core::StaticRef<float>(0xF27D5C) * Core::StaticRef<float>(0x11DDE7C);
     if (flags & 0x10000u)
-        step *= Core::StaticRef<float>(0xD88610);
+        step *= 10.0f;
     if (flags & 0x20u)
         step = 0.0f;
 
     float magSq = *reinterpret_cast<float*>(self + 0x4) * *reinterpret_cast<float*>(self + 0x4)
         + *reinterpret_cast<float*>(self + 0x8) * *reinterpret_cast<float*>(self + 0x8);
-    if (Core::StaticRef<float>(0xDCB2AC) > magSq) {
+    if (0.00100000005f > magSq) {
         *reinterpret_cast<uint32*>(self + 0x74) = Core::StaticRef<uint32>(0x11DDE74);
     }
 
@@ -2214,8 +2214,8 @@ bool __thiscall CPedMoveBlend::UpdateNormalMovement(uint8* arg0)
     }
 
     if (bClamp) {
-        float minV = Core::StaticRef<float>(0xEBDED4);
-        float maxV = Core::StaticRef<float>(0xD50398);
+        float minV = (-1.0f);
+        float maxV = 1.0f;
         float& x = *reinterpret_cast<float*>(self + 0x4);
         if (x < minV) x = minV;
         else if (x > maxV) x = maxV;
@@ -2224,7 +2224,7 @@ bool __thiscall CPedMoveBlend::UpdateNormalMovement(uint8* arg0)
         else if (y > maxV) y = maxV;
     }
 
-    float two = Core::StaticRef<float>(0xDCB2A4);
+    float two = 2.0f;
     Core::StaticRef<float>(0x165D190) = *reinterpret_cast<float*>(self + 0x4) + two;
     Core::StaticRef<float>(0x165D194) = *reinterpret_cast<float*>(self + 0x8) + two;
 
@@ -2272,7 +2272,7 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
         *reinterpret_cast<float*>(self + 0x30) = 0.0f;
         *reinterpret_cast<float*>(self + 0x5C) = 0.0f;
         *reinterpret_cast<float*>(self + 0x4C) = 0.0f;
-        *reinterpret_cast<float*>(self + 0x1C) = Core::StaticRef<float>(0xD885D4);
+        *reinterpret_cast<float*>(self + 0x1C) = 3.0f;
         *reinterpret_cast<float*>(self + 0x20) = 0.0f;
         ResetBlendFlagsAndSaveTargetHeading();
         return 1;
@@ -2383,14 +2383,14 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
 
     *reinterpret_cast<float*>(self + 0x30) = 0.0f;
     Core::StaticRef<uint8>(0x165D16A) = 0;
-    Core::StaticRef<float>(0xF359D4) = Core::StaticRef<float>(0xD50398);
+    Core::StaticRef<float>(0xF359D4) = 1.0f;
     Core::StaticRef<uint8>(0x165D18C) = 0;
 
     if (((*reinterpret_cast<uint32*>(self + 0x50) >> 1) & 1u) != 0) {
         if (!(*reinterpret_cast<uint32*>(self + 0x50) & 0x4u)) {
             int32 g40 = *reinterpret_cast<int32*>(self + 0x40);
             if (animGroup != g40 && g40 != -1) {
-                Core::Hook::CallStdcall<void>(0xA34C80, animPlayer, g40, Core::StaticRef<float>(0xD886BC));
+                Core::Hook::CallStdcall<void>(0xA34C80, animPlayer, g40, (-4.0f));
             }
         }
         bool bHasBit5 = ((*reinterpret_cast<uint32*>(animData + 0x378) >> 5) & 1u) != 0;
@@ -2419,7 +2419,7 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
         return 1;
 
     *reinterpret_cast<float*>(self + 0x4C) = 0.0f;
-    Core::StaticRef<float>(0xF359D0) = Core::StaticRef<float>(0xD50398);
+    Core::StaticRef<float>(0xF359D0) = 1.0f;
 
     if (*reinterpret_cast<uint32*>(self + 0x50) & 1u) {
         int32 id48 = *reinterpret_cast<int32*>(self + 0x48);
@@ -2439,7 +2439,7 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
         Core::Hook::CallMethod<void>(0x9EF440, animPlayer);
         *reinterpret_cast<float*>(self + 0x4) = 0.0f;
         *reinterpret_cast<float*>(self + 0x10) = 0.0f;
-        *reinterpret_cast<float*>(self + 0x54) = Core::StaticRef<float>(0xD885D4);
+        *reinterpret_cast<float*>(self + 0x54) = 3.0f;
     }
 
     *reinterpret_cast<uint32*>(self + 0x50) &= ~1u;
@@ -2478,17 +2478,17 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
         }
         ped = *reinterpret_cast<uint8**>(self + 0x24);
         headingDiff = Core::Hook::Call<float>(0xA4E400, *reinterpret_cast<float*>(ped + 0xAB4) - *reinterpret_cast<float*>(ped + 0xAB0));
-        bFlag12 = (Core::StaticRef<float>(0x165D194) == Core::StaticRef<float>(0xD50398));
+        bFlag12 = (Core::StaticRef<float>(0x165D194) == 1.0f);
     }
 
     if (bFlag11) {
-        float neg8 = Core::StaticRef<float>(0xEBE008);
+        float neg8 = (-8.0f);
         Core::Hook::CallStdcall<void>(0xA34C80, animPlayer, 0x36, neg8);
         Core::Hook::CallStdcall<void>(0xA34C80, animPlayer, 0x37, neg8);
         Core::Hook::CallStdcall<void>(0xA34C80, animPlayer, 0x39, neg8);
         Core::Hook::CallStdcall<void>(0xA34C80, animPlayer, 0x35, neg8);
         if (Core::Hook::CallMethod<bool>(0x89C780, *reinterpret_cast<void**>(self + 0x24))) {
-            Core::Hook::CallMethod<void>(0x9EFEB0, animPlayer, 0x36, 0xF, Core::StaticRef<float>(0xD885D4), -1);
+            Core::Hook::CallMethod<void>(0x9EFEB0, animPlayer, 0x36, 0xF, 3.0f, -1);
         }
     }
 
@@ -2533,14 +2533,14 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
         || (g40 == pedBA4 && g3C == 0x36)
         || (g40 == 0x37 && g3C == 0x32)
         || (g40 == 0x32 && g3C == 0x37))
-        ? Core::StaticRef<float>(0xD50398)
-        : Core::StaticRef<float>(0xDCB2A4);
+        ? 1.0f
+        : 2.0f;
 
-    float fadeRate = Core::StaticRef<float>(0xEBDED4);
+    float fadeRate = (-1.0f);
     if (Core::StaticRef<void*>(0x165D184)) {
-        fadeRate = Core::StaticRef<float>(0xEBE374);
+        fadeRate = (-10.0f);
     } else if (*reinterpret_cast<uint32*>(ped + 0x26C) & 0x2000u) {
-        fadeRate = Core::StaticRef<float>(0xEBE008);
+        fadeRate = (-8.0f);
     }
 
     int32 slotCountSnapshot = Core::StaticRef<int32>(0x165D198);
@@ -2573,7 +2573,7 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
                     if (aGrp == cur40 && aGrp != *reinterpret_cast<int32*>(self + 0x3C)) {
                         float rem = *reinterpret_cast<float*>(activeSlot2 + 0x58)
                             - Core::StaticRef<float>(0x11DDE7C) * blendOutRate;
-                        if (rem <= Core::StaticRef<float>(0xDECD60)) {
+                        if (rem <= 0.0f) {
                             Core::Hook::CallMethod<void>(0x9EF450, animPlayer, activeSlot2);
                         } else {
                             Core::Hook::CallMethod<void>(0xA34680, &Core::StaticRef<uint8>(0x165D198),
@@ -2606,7 +2606,7 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
     if (slotCountSnapshot == 0 && iterCount == 0 && Core::StaticRef<int32>(0x165D198) < 9) {
         int32 nIdx = Core::StaticRef<int32>(0x165D198);
         uint8* entry = slotBase + nIdx * 0x20;
-        float one = Core::StaticRef<float>(0xD50398);
+        float one = 1.0f;
         *reinterpret_cast<int32*>(entry + 0x00) = 0xF;
         *reinterpret_cast<int32*>(entry + 0x04) = -1;
         *reinterpret_cast<float*>(entry + 0x08) = one;
@@ -2627,7 +2627,7 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
         || Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0x17))
     {
         if (void* aF = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0xF)) {
-            Core::Hook::CallMethod<void>(0xA4DBC0, aF, Core::StaticRef<float>(0xEBE2AC));
+            Core::Hook::CallMethod<void>(0xA4DBC0, aF, (-5.0f));
         }
     }
 
@@ -2638,7 +2638,7 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
         dstSlots[i] = *reinterpret_cast<int32*>(slotBase + i * 0x20);
     }
 
-    float one = Core::StaticRef<float>(0xD50398);
+    float one = 1.0f;
     int32 writeIdx = 0;
     for (int32 i = 0; i < 9; ++i) {
         uint8* entry = slotBase + i * 0x20;
@@ -2702,7 +2702,7 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
         float maxStep = *reinterpret_cast<float*>(self + 0x28) * Core::StaticRef<float>(0x11DDE7C);
         float diffVel = maxStep - sumVel;
         if (headingDiff != 0.0f) {
-            float negOne = Core::StaticRef<float>(0xEBDED4);
+            float negOne = (-1.0f);
             float sDiff = (diffVel < 0.0f) ? negOne : ((diffVel == 0.0f) ? 0.0f : one);
             float sMax = (maxStep < 0.0f) ? negOne : ((maxStep == 0.0f) ? 0.0f : one);
             if (sDiff == sMax) {
@@ -2738,8 +2738,8 @@ uint8 __thiscall CPedMoveBlend::ProcessMovement()
 
     if (*reinterpret_cast<uint32*>(self + 0x50) & 0x800u) {
         if (void* aF = Core::Hook::CallMethod<void*>(0x9EBF50, animPlayer, 0xF)) {
-            int32 rnd = Core::Hook::Call<int32>(0xD0D21A);
-            float phase = static_cast<float>(rnd) * Core::StaticRef<float>(0xEBE17C) * Core::StaticRef<float>(0xEBE034);
+            int32 rnd = Core::GameCRT::Rand();
+            float phase = static_cast<float>(rnd) * 3.05185094e-05f * 0.99000001f;
             Core::Hook::CallMethod<void>(0xA4D6E0, aF, phase);
         }
         *reinterpret_cast<uint32*>(self + 0x50) &= ~0x800u;

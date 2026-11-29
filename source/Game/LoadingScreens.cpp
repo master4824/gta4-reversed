@@ -140,7 +140,7 @@ int32* __cdecl CLoadingScreens::AdvanceScreen(bool forceReset, bool randomScreen
             Core::Hook::Call<void>(0xD0D208, seed); // srand
             const int32 minIdx = (m_nCurrentScreen <= 0) ? 0 : (m_nCurrentScreen - 1);
             const int32 maxIdx = m_nNumScreens - 1;
-            const uint16 rnd = static_cast<uint16>(Core::Hook::Call<int32>(0xD0D21A)); // rand
+            const uint16 rnd = static_cast<uint16>(Core::GameCRT::Rand()); // rand
             m_nCurrentScreen = minIdx + static_cast<int32>(static_cast<float>(rnd) * 0.000030517578f * static_cast<float>(maxIdx - minIdx));
             if (m_nCurrentScreen >= m_nNumScreens)
                 AdvanceScreen(true, false);

@@ -198,7 +198,7 @@ float __thiscall CPedIntelligence::ComputeUnk9C2330(CEntity* target, float /*unu
         return fallback;
     }
 
-    float baseScore = Core::StaticRef<float>(0xD50398);
+    float baseScore = 1.0f;
     if (baseScore > fallback) {
         return fallback;
     }
@@ -211,7 +211,7 @@ float __thiscall CPedIntelligence::ComputeUnk9C2330(CEntity* target, float /*unu
     const float dx = targetPos->x - pedPos->x;
     const float dy = targetPos->y - pedPos->y;
     const float dz = targetPos->z - pedPos->z;
-    const float dist = std::sqrt(dx * dx + dy * dy + dz * dz) - Core::StaticRef<float>(0xDCE03C);
+    const float dist = std::sqrt(dx * dx + dy * dy + dz * dz) - 0.5f;
 
     const float score1 = baseScore - (dist / Core::StaticRef<float>(0xF317F0)) * fallback * fallback;
     if (score1 > 0.0f) {
@@ -220,7 +220,7 @@ float __thiscall CPedIntelligence::ComputeUnk9C2330(CEntity* target, float /*unu
 
     const float score2 = score1 * score1 - (dist / Core::StaticRef<float>(0xF317F4)) * fallback * fallback;
     if (score2 > 0.0f) {
-        return score2 * Core::StaticRef<float>(0xEBDED4);
+        return score2 * (-1.0f);
     }
     return 0.0f;
 }
@@ -595,16 +595,16 @@ void __thiscall CPedIntelligence::UpdateUnk2D0Nearby()
         return;
     }
 
-    const uint32 r = Core::Hook::Call<uint32>(0xD0D21A) & 0xFFFFu;
+    const uint32 r = static_cast<uint32>(Core::GameCRT::Rand()) & 0xFFFFu;
     const int32 chance = static_cast<int32>(
-        static_cast<float>(r) * Core::StaticRef<float>(0xEBE1D8) * Core::StaticRef<float>(0xD8F340)
+        static_cast<float>(r) * 3.05175781e-05f * 100.0f
     );
     if (chance != 0x32) {
         return;
     }
 
     int32 count = -1;
-    const float radius = Core::StaticRef<float>(0xD50960);
+    const float radius = 15.0f;
     const void* pos = *reinterpret_cast<uint8**>(ped + 0x20) + 0x30;
     auto** results = reinterpret_cast<void**>(Core::Rebase(0x1618120));
     Core::Hook::Call<void>(0x81CA00, pos, radius, 0, &count, 0x400, results, 0, 1, 1, 1, 0);
@@ -616,8 +616,8 @@ void __thiscall CPedIntelligence::UpdateUnk2D0Nearby()
         }
     }
     if (hits != 0) {
-        Core::Hook::Call<int32>(0xD0D21A);
-        Core::Hook::Call<int32>(0xD0D21A);
+        Core::GameCRT::Rand();
+        Core::GameCRT::Rand();
     }
 }
 
@@ -658,7 +658,7 @@ void __thiscall CPedIntelligence::SetUnk2C4_2CC(bool flag, float val)
     auto* flags = reinterpret_cast<uint32*>(self + 0x2CC);
     *flags ^= (static_cast<uint32>(flag ? 1 : 0) ^ *flags) & 1u;
     *reinterpret_cast<float*>(self + 0x2C4) = val;
-    SetUnk2C8(Core::StaticRef<float>(0xD8F340));
+    SetUnk2C8(100.0f);
 }
 
 void* __thiscall CPedIntelligenceSub10::InitSub0()
@@ -722,7 +722,7 @@ bool __thiscall CPedIntelligence::IsTargetInViewCone(const CVector* targetPos, f
         return false;
     }
 
-    const float minClamp = Core::StaticRef<float>(0xD58488);
+    const float minClamp = 9.99999975e-05f;
     float clamped = minDist;
     if (minClamp > clamped) {
         clamped = minClamp;
@@ -731,7 +731,7 @@ bool __thiscall CPedIntelligence::IsTargetInViewCone(const CVector* targetPos, f
     }
 
     if (clamped > dist) {
-        const float one = Core::StaticRef<float>(0xD50398);
+        const float one = 1.0f;
         minScore = (one - (dist / clamped)) * (maxScore - minScore) + minScore;
     }
 
@@ -1645,7 +1645,7 @@ void __thiscall CPedIntelligence::Reset(bool bResetEvents, bool bUpdateTasks)
             void* pool = Core::StaticRef<void*>(0x164B01C);
             void* slot = Core::Hook::CallMethod<void*>(0x439CB0, pool);
             void* ev = slot
-                ? Core::Hook::CallMethod<void*>(0xA1D730, slot, 0, 0, 0, Core::StaticRef<float>(0xD5829C))
+                ? Core::Hook::CallMethod<void*>(0xA1D730, slot, 0, 0, 0, 8.0f)
                 : nullptr;
 
             uint8 evWrapper[0x18]{};
@@ -1770,7 +1770,7 @@ void __thiscall CPedIntelligence::Process()
                 *reinterpret_cast<float*>(ped + 0x188) * *reinterpret_cast<float*>(mat + 0x18) +
                 *reinterpret_cast<float*>(ped + 0x184) * *reinterpret_cast<float*>(mat + 0x14) +
                 *reinterpret_cast<float*>(ped + 0x180) * *reinterpret_cast<float*>(mat + 0x10);
-            if (Core::StaticRef<float>(0xDCC5DC) > dot)
+            if ((-0.5f) > dot)
                 *reinterpret_cast<uint32*>(ped + 0x29C) |= 0x40;
         }
     }
@@ -1793,7 +1793,7 @@ void __thiscall CPedIntelligence::Process()
 
             const float* gRight = Core::Hook::CallMethod<const float*>(0x447980, ground);
             const float dot1 = gRight[6] * dz + gRight[5] * dy + gRight[4] * dx;
-            if (dot1 > Core::StaticRef<float>(0xDECD60) && *reinterpret_cast<int8*>(ground + 0x249) < 0)
+            if (dot1 > 0.0f && *reinterpret_cast<int8*>(ground + 0x249) < 0)
             {
                 *reinterpret_cast<uint8*>(*reinterpret_cast<uint8**>(self + 0x40) + 0x299) = 0xA;
             }
@@ -1810,7 +1810,7 @@ void __thiscall CPedIntelligence::Process()
 
     ped = *reinterpret_cast<uint8**>(self + 0x40);
     if ((*reinterpret_cast<uint32*>(ped + 0x26C) & 0x2000) == 0)
-        *reinterpret_cast<float*>(self + 0x288) = Core::StaticRef<float>(0xD81CE0);
+        *reinterpret_cast<float*>(self + 0x288) = 9999.0f;
 }
 
 // 0x9C4910
@@ -1871,11 +1871,11 @@ void __thiscall CPedIntelligence::ProcessTasks()
         const float dx = pos[0] - matPos[0];
         const float dy = pos[1] - matPos[1];
         const float dz = pos[2] - matPos[2];
-        if (dx * dx + dy * dy + dz * dz > Core::StaticRef<float>(0xD8523C))
+        if (dx * dx + dy * dy + dz * dz > 9.0f)
             Core::Hook::CallMethod<void>(0x89DC70, ped);
     }
 
-    const float dtScaled = Core::StaticRef<float>(0x11DDE7C) * Core::StaticRef<float>(0xD50978);
+    const float dtScaled = Core::StaticRef<float>(0x11DDE7C) * 30.0f;
     Core::Hook::CallMethod<void>(0x9C2D10, self, dtScaled);
 
     float f2C4 = *reinterpret_cast<float*>(self + 0x2C4);
@@ -1887,7 +1887,7 @@ void __thiscall CPedIntelligence::ProcessTasks()
         *reinterpret_cast<float*>(self + 0x2C4) = f2C4;
 
         const float val = (*reinterpret_cast<uint8*>(self + 0x2CC) & 1)
-            ? Core::StaticRef<float>(0xD8F340)
+            ? 100.0f
             : 0.0f;
         Core::Hook::CallMethod<void>(0x9C2D50, self, val);
     }
@@ -1932,20 +1932,20 @@ void __thiscall CPedIntelligence::AdjustSub2C8(float scale)
     float mult = 0.0f;
     if ((*reinterpret_cast<uint32*>(info + 0x8F4) & 0x18000) == 0)
     {
-        mult = Core::StaticRef<float>(0xD50398);
+        mult = 1.0f;
     }
     else
     {
         uint8* pedInfo = Core::Hook::CallMethod<uint8*>(0x8A6530, self);
         if ((*reinterpret_cast<uint32*>(pedInfo + 0x8F4) & 0x18000) == 0x18000)
         {
-            mult = Core::StaticRef<float>(0xD50398);
+            mult = 1.0f;
         }
         else
         {
             pedInfo = Core::Hook::CallMethod<uint8*>(0x8A6530, self);
             if ((*reinterpret_cast<uint32*>(pedInfo + 0x8F4) & 0x18000) == 0x8000)
-                mult = Core::StaticRef<float>(0xDCC5F4);
+                mult = 0.75f;
         }
     }
 

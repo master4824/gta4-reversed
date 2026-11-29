@@ -191,7 +191,7 @@ CEntity* __thiscall CEntity::Ctor()
     m_nUnk44 = -1;
     m_nUnk41 = 0;
 
-    const uint16 seed = static_cast<uint16>(Core::Hook::Call<int32>(0xD0D21A));
+    const uint16 seed = static_cast<uint16>(Core::GameCRT::Rand());
     m_nFlags2 &= ~0x80000u;
     m_nUnk5E &= ~2u;
     m_nRandomSeed = seed;
@@ -1208,7 +1208,7 @@ void __thiscall CEntity::SetModelIndex(int32 modelIndex)
         m_nFlags |= 0x800000u;
     }
 
-    if (Core::StaticRef<float>(0xDCE03C) > mi->m_fBoundRadius || (m_nFlags2 & 0x3C0u) == 0x40u)
+    if (0.5f > mi->m_fBoundRadius || (m_nFlags2 & 0x3C0u) == 0x40u)
         m_nFlags |= 0x40000000u;
 
     if (mi->GetModelType() == 2 || modelIndex == Core::StaticRef<int32>(0x1690BA8))
@@ -1296,7 +1296,7 @@ bool __thiscall CEntity::CreateDrawHandler()
             0x888B00, pos, m_nInteriorHash, static_cast<int32>(m_nInteriorIndex));
         uint8 alphaByte = 0xFEu;
         if (alphaF < 1.0f)
-            alphaByte = static_cast<uint8>(static_cast<int32>(alphaF * Core::StaticRef<float>(0xEBE020)));
+            alphaByte = static_cast<uint8>(static_cast<int32>(alphaF * 255.0f));
         m_nUnk58 = (m_nUnk58 & 0x00FFFFFFu) | (static_cast<uint32>(alphaByte) << 24);
     }
 
@@ -1319,8 +1319,8 @@ float* __thiscall CEntity::GetBoundRect(float* outRect) const
     const CVector& minB = mi->m_vBoundCentre;
     const CVector& maxB = mi->m_vMaxBounds;
 
-    const float initMax = Core::StaticRef<float>(0xEBE030);
-    const float initMin = Core::StaticRef<float>(0xEBE02C);
+    const float initMax = 1000000.0f;
+    const float initMin = (-1000000.0f);
     outRect[0] = initMax;
     outRect[3] = initMax;
     outRect[2] = initMin;
@@ -1663,7 +1663,7 @@ void __thiscall CEntity::TriggerModelEffectsType2(int32 arg0, int32 arg1, int32 
                 Core::Hook::Call<void>(
                     0x9609F0,
                     0, 0, fxId, 1.0f, arg0, 0, 0, 1,
-                    Core::StaticRef<float>(0xEBDED4), 0, 0, arg1,
+                    (-1.0f), 0, 0, arg1,
                     this, boneTag, 0, owner == nullptr ? 1 : 0, owner, 0, -1);
                 markFxFlag();
             }
@@ -1693,7 +1693,7 @@ void __thiscall CEntity::TriggerModelEffectsType2(int32 arg0, int32 arg1, int32 
                 Core::Hook::Call<void>(
                     0x9609F0,
                     0, 0, fxId, 1.0f, &localMat.pos, 0, 0, 1,
-                    Core::StaticRef<float>(0xEBDED4), 0, 0,
+                    (-1.0f), 0, 0,
                     reinterpret_cast<uint8*>(&localMat) + 0x18,
                     this, boneTag, 0, owner == nullptr ? 1 : 0, owner, 0, -1);
                 markFxFlag();
@@ -1787,7 +1787,7 @@ void __thiscall CEntity::TriggerModelEffectsAtMatrix(int32 boneTag, const CMatri
             Core::Hook::Call<void>(
                 0x9609F0,
                 0, extraArg, fxId, 1.0f, &worldPos, 0, 0, 1,
-                Core::StaticRef<float>(0xEBDED4), 0, 0, &mat->at,
+                (-1.0f), 0, 0, &mat->at,
                 this, boneTag, 0, owner == nullptr ? 1 : 0, owner, 0, -1);
 
             if (!Core::Hook::Call<bool>(0x462F90) || Core::Hook::Call<bool>(0x463000))
@@ -1898,7 +1898,7 @@ int32 __thiscall CEntity::UpdateRenderAlpha()
 
     if (Core::Hook::CallMethod<int32>(0x98EA60, mi) != 0)
     {
-        const float oneOver255 = Core::StaticRef<float>(0xEBE134);
+        const float oneOver255 = 0.00392156886f;
         float alpha = static_cast<float>(static_cast<uint8>(m_nUnk63)) * oneOver255;
         const bool bInInterior = ((m_nFlags >> 27) & 1u) != 0;
 
@@ -1922,7 +1922,7 @@ int32 __thiscall CEntity::UpdateRenderAlpha()
                         if (this == secondaryEnt)
                             alpha = static_cast<float>(static_cast<uint8>(secondaryEnt->m_nUnk63)) * oneOver255;
                         else
-                            alpha = Core::StaticRef<float>(0xD50398) - blend * alpha;
+                            alpha = 1.0f - blend * alpha;
                     }
                 }
             }
@@ -1943,7 +1943,7 @@ int32 __thiscall CEntity::UpdateRenderAlpha()
         if ((m_nFlags & 0x800000u) != 0 && (bInInterior || !Core::Hook::Call<bool>(0xB37BA0)))
         {
             const uint32 modelUnk5C = *reinterpret_cast<uint32*>(reinterpret_cast<uint8*>(mi) + 0x5C);
-            const float limit = static_cast<float>(modelUnk5C) * Core::StaticRef<float>(0xD83C78);
+            const float limit = static_cast<float>(modelUnk5C) * 999.999939f;
             const float minAlpha = (limit <= alpha) ? limit : alpha;
             Core::Hook::CallMethod<void>(0x7E2600, this, minAlpha);
         }
@@ -1973,9 +1973,9 @@ void __thiscall CEntity::SetInteriorByName(void* interiorNameOrPtr, int32 interi
 
 void __thiscall CEntity::AddToGrid(const float* boundRect)
 {
-    const float worldMin = Core::StaticRef<float>(0xEBE168);
-    const float worldMax1 = Core::StaticRef<float>(0xEBE164);
-    const float worldMax2 = Core::StaticRef<float>(0xD83C7C);
+    const float worldMin = (-3000.0f);
+    const float worldMax1 = 3000.0f;
+    const float worldMax2 = 2999.0f;
 
     float minX = (worldMin > boundRect[0]) ? worldMin : boundRect[0];
     float minY = (worldMin > boundRect[3]) ? worldMin : boundRect[3];
@@ -1984,8 +1984,8 @@ void __thiscall CEntity::AddToGrid(const float* boundRect)
 
     if ((m_nFlags & 0x40u) != 0)
     {
-        const float scale = Core::StaticRef<float>(0xEBE284);
-        const float offset = Core::StaticRef<float>(0xD50960);
+        const float scale = 0.00499999989f;
+        const float offset = 15.0f;
 
         const int32 x0 = static_cast<int32>(minX * scale + offset);
         const int32 x1 = static_cast<int32>(maxX * scale + offset);
@@ -2014,8 +2014,8 @@ void __thiscall CEntity::AddToGrid(const float* boundRect)
         return;
     }
 
-    const float scale = Core::StaticRef<float>(0xD529C4);
-    const float offset = Core::StaticRef<float>(0xDCE040);
+    const float scale = 0.0199999996f;
+    const float offset = 60.0f;
 
     const int32 x0 = static_cast<int32>(std::floor(minX * scale + offset));
     const int32 x1 = static_cast<int32>(std::floor(maxX * scale + offset));
@@ -2237,9 +2237,9 @@ void __thiscall CEntity::RemoveFromGrid()
     using GetBoxFn = void(__thiscall*)(CEntity*, float*);
     reinterpret_cast<GetBoxFn>(m_vftable[26])(this, rect);
 
-    const float worldMin = Core::StaticRef<float>(0xEBE168);
-    const float worldMax1 = Core::StaticRef<float>(0xEBE164);
-    const float worldMax2 = Core::StaticRef<float>(0xD83C7C);
+    const float worldMin = (-3000.0f);
+    const float worldMax1 = 3000.0f;
+    const float worldMax2 = 2999.0f;
 
     const float minX = (worldMin > rect[0]) ? worldMin : rect[0];
     const float minY = (worldMin > rect[3]) ? worldMin : rect[3];
@@ -2248,8 +2248,8 @@ void __thiscall CEntity::RemoveFromGrid()
 
     if ((m_nFlags & 0x40u) != 0)
     {
-        const float scale = Core::StaticRef<float>(0xEBE284);
-        const float offset = Core::StaticRef<float>(0xD50960);
+        const float scale = 0.00499999989f;
+        const float offset = 15.0f;
 
         const int32 x0 = static_cast<int32>(minX * scale + offset);
         const int32 x1 = static_cast<int32>(maxX * scale + offset);
@@ -2286,8 +2286,8 @@ void __thiscall CEntity::RemoveFromGrid()
         return;
     }
 
-    const float scale = Core::StaticRef<float>(0xD529C4);
-    const float offset = Core::StaticRef<float>(0xDCE040);
+    const float scale = 0.0199999996f;
+    const float offset = 60.0f;
 
     const int32 x0 = static_cast<int32>(std::floor(minX * scale + offset));
     const int32 x1 = static_cast<int32>(std::floor(maxX * scale + offset));
@@ -2473,7 +2473,7 @@ void __thiscall CEntity::Process2dEffects(int32 arg0, int32 arg1, int32 arg2)
                     0,
                     0,
                     1,
-                    Core::StaticRef<float>(0xEBDED4),
+                    (-1.0f),
                     0,
                     0,
                     mat + 0x20,
@@ -2504,7 +2504,7 @@ void __thiscall CEntity::SetMatrix(const CMatrix* mat, int32 arg1, int32 arg2)
 {
     if (!m_pMatrix)
     {
-        if (mat->at.z == Core::StaticRef<float>(0xD50398))
+        if (mat->at.z == 1.0f)
         {
             m_vecPos = mat->pos;
             m_fPad1C = static_cast<float>(std::atan2(-mat->up.x, mat->up.y));

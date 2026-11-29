@@ -615,9 +615,9 @@ void __thiscall CCam::ProcessBlend()
         return;
     }
     const float t = static_cast<float>(elapsed) / static_cast<float>(m_nUnk138);
-    const float kA = Core::StaticRef<float>(0xD5A160);
-    const float kB = Core::StaticRef<float>(0xD644BC);
-    const float kDeg2Rad = Core::StaticRef<float>(0xEBE128);
+    const float kA = 180.0f;
+    const float kB = 270.0f;
+    const float kDeg2Rad = 0.0174532924f;
     float w = (static_cast<float>(std::sin(static_cast<double>((kB - t * kA) * kDeg2Rad))) + 1.0f) * 0.5f;
     if (w >= 1.0f)
         w = 1.0f;

@@ -49,7 +49,7 @@ CPedData* __thiscall CPedData::Ctor()
     Core::Hook::CallMethod<void>(0x9E31C0, self + 0x80);
     Core::Hook::CallMethod<void>(0x9720C0, self + 0x110);
 
-    *reinterpret_cast<float*>(self + 0x144) = Core::StaticRef<float>(0xD50398);
+    *reinterpret_cast<float*>(self + 0x144) = 1.0f;
 
     *reinterpret_cast<uint32*>(self + 0x12C) = 0;
     *reinterpret_cast<uint32*>(self + 0x130) = 0;
@@ -74,8 +74,8 @@ CPedData* __thiscall CPedData::Ctor()
 
     Core::Hook::CallMethod<void>(0xA66630, self);
 
-    const uint16 randVal = static_cast<uint16>(Core::Hook::Call<int32>(0xD0D21A));
-    const float scaled = static_cast<float>(randVal) * Core::StaticRef<float>(0xEBE1D8) * Core::StaticRef<float>(0xD61C08);
+    const uint16 randVal = static_cast<uint16>(Core::GameCRT::Rand());
+    const float scaled = static_cast<float>(randVal) * 3.05175781e-05f * (-500.0f);
     const int32 delay = 500 - static_cast<int32>(scaled);
 
     *reinterpret_cast<uint32*>(self + 0x14C) = Core::StaticRef<uint32>(0x11DDE74);

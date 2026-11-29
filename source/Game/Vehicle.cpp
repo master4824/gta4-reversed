@@ -277,7 +277,7 @@ CVehicle* __thiscall CVehicle::Ctor(uint8 createdBy)
     m_nVehFlagsF66 = 4;
     m_nVehFlagsF67 = 0;
 
-    const float randNorm = static_cast<float>(Core::Hook::Call<int32>(0xD0D21A)) * Core::StaticRef<float>(0xEBE17C);
+    const float randNorm = static_cast<float>(Core::GameCRT::Rand()) * 3.05185094e-05f;
     const uint8 flagBit = (0.0f > randNorm) ? 1u : 0u;
     m_nVehFlagsF69 |= 1u;
     m_nVehFlagsF68 = (flagBit & 1u) | 0x80u;
@@ -306,7 +306,7 @@ CVehicle* __thiscall CVehicle::Ctor(uint8 createdBy)
     m_nVehUnk12F8 = 0;
     m_nVehUnk12FC = 0;
 
-    Core::Hook::CallMethod<void>(0xA47930, this, Core::StaticRef<float>(0xDAF864));
+    Core::Hook::CallMethod<void>(0xA47930, this, 1000.0f);
 
     m_nMaxPassengers = 8;
     m_pDriver = nullptr;
@@ -327,8 +327,8 @@ CVehicle* __thiscall CVehicle::Ctor(uint8 createdBy)
     m_nPhysFlags118 |= 0x10u;
     m_nVehFlagsF68 &= 0xF7u;
 
-    const float defaultF = Core::StaticRef<float>(0xDCAFF0);
-    const float oneF = Core::StaticRef<float>(0xD50398);
+    const float defaultF = 1.5f;
+    const float oneF = 1.0f;
     m_fVehUnk1304 = defaultF;
     m_fVehUnk131C = defaultF;
     m_fVehUnk1324 = defaultF;
@@ -370,7 +370,7 @@ CVehicle* __thiscall CVehicle::Ctor(uint8 createdBy)
     m_nVehUnk134C = 0;
     m_nVehUnk1112 &= 0xF3u;
 
-    m_fVehUnk1118 = static_cast<float>(Core::Hook::Call<int32>(0xD0D21A) % 15);
+    m_fVehUnk1118 = static_cast<float>(Core::GameCRT::Rand() % 15);
     m_nVehUnkF74 = CTimer::ms_nTimeMs;
     m_nVehUnkFCC = 0;
     m_nVehUnkFE0 = 0;
@@ -463,7 +463,7 @@ bool __thiscall CVehicle::TrySetFlagF6D10(bool updateTimer)
 
 bool __thiscall CVehicle::GetTimer12F4Progress(float* outProgress)
 {
-    *outProgress = Core::StaticRef<float>(0xD50398);
+    *outProgress = 1.0f;
     if (Core::StaticRef<uint8>(0x11DC82A) == 0)
         return false;
 
@@ -563,7 +563,7 @@ void __thiscall CVehicle::UpdateVehUnkF84(float t)
 {
     int32 idx = Core::StaticRef<int32>(0x10F9AC0);
     float baseVal = *reinterpret_cast<float*>(Core::Rebase(0x11F5D34) + idx * 0x210);
-    m_fVehUnkF84 = (Core::StaticRef<float>(0xEBE004) - baseVal) * t + baseVal;
+    m_fVehUnkF84 = (120.0f - baseVal) * t + baseVal;
 }
 
 bool __thiscall CVehicle::IsPlayerInVehicle()
@@ -702,7 +702,7 @@ void __thiscall CVehicle::UpdateTimer130E()
     if (val != 0)
     {
         float dt = CTimer::ms_fFrameTimeStep;
-        uint32 dec = static_cast<uint32>(static_cast<int64>(dt * Core::StaticRef<float>(0xD82154)));
+        uint32 dec = static_cast<uint32>(static_cast<int64>(dt * 833.333313f));
         if (static_cast<uint32>(val) > dec)
             m_nVehUnk130E = static_cast<int16>(val - dec);
         else
@@ -913,7 +913,7 @@ void __thiscall CVehicle::ProcessMovingAudio1348()
     using GetVelFn = void(__thiscall*)(CVehicle*, float*);
     reinterpret_cast<GetVelFn>(m_vftable[0xEC / 4])(this, vec);
 
-    if (m_nVehUnk134C != 0 && (vec[1] * vec[1] + vec[0] * vec[0]) > Core::StaticRef<float>(0xDCB2A0))
+    if (m_nVehUnk134C != 0 && (vec[1] * vec[1] + vec[0] * vec[0]) > 4.0f)
     {
         m_nVehUnk134C = 0;
         m_fVehUnk1348 += CTimer::ms_fFrameTimeStep;
@@ -960,7 +960,7 @@ void __thiscall CVehicle::ProcessOccupantDamageF67()
         Core::Hook::CallMethod<void>(0xAB9A00, eventBuf, this, CTimer::ms_nTimeMs, 0x3A);
 
         uint8 dmgInfo[0x14] = {};
-        float dmg = CTimer::ms_fFrameTimeStep * Core::StaticRef<float>(0xD81E7C);
+        float dmg = CTimer::ms_fFrameTimeStep * 60.0f;
         Core::Hook::CallMethod<void>(0xAB9470, dmgInfo, this, dmg, 0x3A, 0, 0);
 
         uint8 resp[0x18] = {};
@@ -1056,7 +1056,7 @@ void* __thiscall CVehicle::GetBoneLocalMatrix(int32 boneIdx)
         return *reinterpret_cast<uint8**>(pObj + 0xC) + 0x50 * boneIdx;
     }
 
-    float one = Core::StaticRef<float>(0xD50398);
+    float one = 1.0f;
     Core::StaticRef<float>(0x1639460) = one;
     Core::StaticRef<float>(0x1639474) = one;
     Core::StaticRef<float>(0x1639488) = one;
@@ -1158,7 +1158,7 @@ void __thiscall CVehicleLink::Process()
 
     if (m_nTimer > 0)
     {
-        m_nTimer -= static_cast<int16>(static_cast<int32>(CTimer::ms_fFrameTimeStep * Core::StaticRef<float>(0xDAF864)));
+        m_nTimer -= static_cast<int16>(static_cast<int32>(CTimer::ms_fFrameTimeStep * 1000.0f));
         if (m_nTimer <= 0)
         {
             m_nTimer = 0;
@@ -1230,7 +1230,7 @@ CVehicleSubObjE24* __thiscall CVehicleSubObjE24::Ctor()
     *reinterpret_cast<uint32*>(base + 0x64) = CTimer::ms_nTimeMs;
     *reinterpret_cast<uint32*>(base + 0x68) = 0;
     base[0x11A] = 0;
-    *reinterpret_cast<float*>(base + 0x11C) = Core::StaticRef<float>(0xD50398);
+    *reinterpret_cast<float*>(base + 0x11C) = 1.0f;
     base[0x13C] = 0xFF;
     base[0x119] = 0;
     *reinterpret_cast<uint32*>(base + 0x104) = 0;
@@ -1239,7 +1239,7 @@ CVehicleSubObjE24* __thiscall CVehicleSubObjE24::Ctor()
     base[0x122] = 0;
     base[0x126] = 0x14;
     base[0x13D] = 0;
-    base[0x127] = static_cast<uint8>((Core::Hook::Call<int32>(0xD0D21A) & 7) + 4);
+    base[0x127] = static_cast<uint8>((Core::GameCRT::Rand() & 7) + 4);
     *reinterpret_cast<uint32*>(base + 0x138) = 0;
     *reinterpret_cast<float*>(base + 0x12C) = 0.0f;
     *reinterpret_cast<uint32*>(base + 0x108) = 0;
@@ -1326,7 +1326,7 @@ int32 __thiscall CVehicle::PreRender()
         if (scale >= 0.0f)
         {
             self[0x5B] = static_cast<uint8>(static_cast<int32>(static_cast<float>(self[0x5B]) * scale));
-            m_fVehFadeScale111C = Core::StaticRef<float>(0xEBDED4);
+            m_fVehFadeScale111C = (-1.0f);
         }
     }
 
@@ -1440,7 +1440,7 @@ void* __thiscall CVehicle::CreateModelInstance(int32 a2, int32 a3, int32 a4, int
             {
                 uint8* item = reinterpret_cast<uint8*>(m_nVehUnkFD0) + i * 0x170;
                 float val = *reinterpret_cast<const float*>(item + 0x160);
-                if (val < Core::StaticRef<float>(0xDAF864))
+                if (val < 1000.0f)
                 {
                     float w = 1.0f;
                     if (val > 0.0f)
@@ -1448,7 +1448,7 @@ void* __thiscall CVehicle::CreateModelInstance(int32 a2, int32 a3, int32 a4, int
                         float ratio = *reinterpret_cast<const float*>(item + 0x70) / *reinterpret_cast<const float*>(item + 0x20);
                         if (ratio > 1.0f)
                             ratio = 1.0f;
-                        w = (1.0f - val * Core::StaticRef<float>(0xDCB2AC)) * ratio;
+                        w = (1.0f - val * 0.00100000005f) * ratio;
                         if (w < 0.0f)
                             w = 0.0f;
                     }
@@ -1469,7 +1469,7 @@ void* __thiscall CVehicle::CreateModelInstance(int32 a2, int32 a3, int32 a4, int
             {
                 uint8* pCC = reinterpret_cast<uint8*>(modelInfo->m_pVehicleStruct);
                 if (*reinterpret_cast<const int16*>(pCC + 0x206) > -1 || *reinterpret_cast<const int16*>(pCC + 0x208) > -1)
-                    pRet[0x59] |= (GetHeliRotorSpeed() > Core::StaticRef<float>(0xD85DB0)) ? 0x30u : 0x10u;
+                    pRet[0x59] |= (GetHeliRotorSpeed() > 0.899999976f) ? 0x30u : 0x10u;
             }
             else if (Core::Hook::Call<bool>(0x462E60))
             {
@@ -1988,7 +1988,7 @@ bool __thiscall CVehicle::CheckVehicleUprightAndState()
         }
         else if (s == 2)
         {
-            if (m_pMatrix->pos.z > Core::StaticRef<float>(0xD81E78))
+            if (m_pMatrix->pos.z > (-8.0f))
                 ok = false;
         }
         else if (reinterpret_cast<bool(__thiscall*)(CVehicle*)>(m_vftable[85])(this) ||
@@ -2009,7 +2009,7 @@ bool __thiscall CVehicle::CheckVehicleUprightAndState()
     for (int32 i = 0; i < cntFD4; ++i)
     {
         float v = *reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(m_nVehUnkFD0) + i * 0x170 + 0x160);
-        if (v > Core::StaticRef<float>(0xD82150) && v < Core::StaticRef<float>(0xDAF864))
+        if (v > 200.000107f && v < 1000.0f)
             ok = false;
     }
 
@@ -2079,9 +2079,9 @@ void __thiscall CVehicle::UpdateWheelSteerOrLean(uint8* pArg, bool bFlag)
         return;
     }
 
-    float absDot = (dot >= 0.0f) ? dot : (Core::StaticRef<float>(0xEBDED0) - dot);
-    float thr = Core::StaticRef<float>(0xDCC5F8);
-    if (absDot < Core::StaticRef<float>(0xDCE03C))
+    float absDot = (dot >= 0.0f) ? dot : ((-0.0f) - dot);
+    float thr = 0.600000024f;
+    if (absDot < 0.5f)
     {
         if (f1 > thr && f2 > thr)
         {
@@ -2106,7 +2106,7 @@ void __thiscall CVehicle::UpdateWheelSteerOrLean(uint8* pArg, bool bFlag)
         if (diff < 0.0f)
         {
             m_fVehUnk10C8 = 0.0f;
-            m_fVehUnk10CC = Core::StaticRef<float>(0xEBDED0) - diff;
+            m_fVehUnk10CC = (-0.0f) - diff;
             return;
         }
         m_fVehUnk10CC = 0.0f;
@@ -2114,7 +2114,7 @@ void __thiscall CVehicle::UpdateWheelSteerOrLean(uint8* pArg, bool bFlag)
         return;
     }
 
-    if (diff < 0.0f || (m_fVehUnk10C8 > Core::StaticRef<float>(0xDCE03C) && dot > Core::StaticRef<float>(0xEBE374)))
+    if (diff < 0.0f || (m_fVehUnk10C8 > 0.5f && dot > (-10.0f)))
     {
         m_fVehUnk10CC = 0.0f;
         m_fVehUnk10C8 = diff;
@@ -2139,13 +2139,13 @@ void CVehicle::ApplyPassengerImpulse(CPed* pPed)
     float vec2[3];
     if (GetVehicleSubType() == 1)
     {
-        float s1 = Core::StaticRef<float>(0xEBE0D8);
+        float s1 = (-0.100000001f);
         vec1[0] = m_pMatrix->up.x * s1;
         vec1[1] = m_pMatrix->up.y * s1;
         vec1[2] = m_pMatrix->up.z * s1;
 
         void* pInfo = Core::Hook::CallMethod<void*>(0x9E86F0, pPed);
-        float s2 = static_cast<float>(reinterpret_cast<double(__thiscall*)(void*)>((*reinterpret_cast<void***>(pInfo))[9])(pInfo)) * Core::StaticRef<float>(0xEBDF88);
+        float s2 = static_cast<float>(reinterpret_cast<double(__thiscall*)(void*)>((*reinterpret_cast<void***>(pInfo))[9])(pInfo)) * (-0.0199999996f);
         vec2[0] = s2 * m_pMatrix->at.x;
         vec2[1] = s2 * m_pMatrix->at.y;
         vec2[2] = s2 * m_pMatrix->at.z;
@@ -2164,7 +2164,7 @@ void CVehicle::ApplyPassengerImpulse(CPed* pPed)
         void* pInfo = Core::Hook::CallMethod<void*>(0x9E86F0, pPed);
         vec1[0] = 0.0f;
         vec1[1] = 0.0f;
-        vec1[2] = static_cast<float>(reinterpret_cast<double(__thiscall*)(void*)>((*reinterpret_cast<void***>(pInfo))[9])(pInfo)) * Core::StaticRef<float>(0xEBE0E0);
+        vec1[2] = static_cast<float>(reinterpret_cast<double(__thiscall*)(void*)>((*reinterpret_cast<void***>(pInfo))[9])(pInfo)) * (-0.200000003f);
     }
 
     Core::Hook::CallMethod<void>(0xA47B80, this, vec1, vec2, 0);
@@ -2236,14 +2236,14 @@ void __thiscall CVehicle::ProcessBurningOccupants(void* a2, int32 a3)
         if (GetVehicleType() == 4 ||
             reinterpret_cast<bool(__thiscall*)(CPed*)>(pPed->m_vftable[74])(pPed) ||
             pPed->m_nDummyConvertState == 2 ||
-            static_cast<float>(reinterpret_cast<double(__thiscall*)(CPed*)>(pPed->m_vftable[63])(pPed)) > Core::StaticRef<float>(0xD8D70C) ||
+            static_cast<float>(reinterpret_cast<double(__thiscall*)(CPed*)>(pPed->m_vftable[63])(pPed)) > 200.0f ||
             Core::Hook::CallMethod<bool>(0x426910, static_cast<uint8*>(pPed->m_pPedIntelligence) + 0x2E0, 0x2E2, 0) ||
-            Core::Hook::Call<double>(0x438960, 0.0f, 1.0f) >= Core::StaticRef<float>(0xD50964))
+            Core::Hook::Call<double>(0x438960, 0.0f, 1.0f) >= 0.25f)
         {
             uint8 dmgInfo[0x1C] = {};
             uint8 eventBuf[0x24] = {};
             uint8 resp[0x18] = {};
-            Core::Hook::CallMethod<void>(0xAB9470, dmgInfo, a2, Core::StaticRef<float>(0xD81CE0), a3, 0, 0);
+            Core::Hook::CallMethod<void>(0xAB9470, dmgInfo, a2, 9999.0f, a3, 0, 0);
             Core::Hook::CallMethod<void>(0xAB9A00, eventBuf, a2, CTimer::ms_nTimeMs, a3);
             Core::Hook::CallMethod<void>(0xABB170, dmgInfo, pPed, resp);
             if (Core::Hook::CallMethod<bool>(0x9164C0, eventBuf, pPed))
@@ -2264,13 +2264,13 @@ void __thiscall CVehicle::ProcessBurningOccupants(void* a2, int32 a3)
 
 bool __thiscall CVehicle::IsUpsideDown()
 {
-    return m_pMatrix->at.z <= Core::StaticRef<float>(0xEBE708);
+    return m_pMatrix->at.z <= (-0.899999976f);
 }
 
 bool __thiscall CVehicle::IsOnSide()
 {
     float v = m_pMatrix->right.z;
-    return v >= Core::StaticRef<float>(0xDCA2A8) || v <= Core::StaticRef<float>(0xEBE21C);
+    return v >= 0.800000012f || v <= (-0.800000012f);
 }
 
 bool __thiscall CVehicle::CanPedEnterWithLockState(CPed* pPed)
@@ -2316,10 +2316,10 @@ bool __thiscall CVehicle::IsVehicleStationaryAndLevel(bool bSkipVelCheck)
     float vec[4] = {};
     using GetVelFn = float*(__thiscall*)(CVehicle*, float*);
 
-    if (upZ <= Core::StaticRef<float>(0xDC9290) && upZ >= Core::StaticRef<float>(0xEBE0D8))
+    if (upZ <= 0.100000001f && upZ >= (-0.100000001f))
     {
         float* v = reinterpret_cast<GetVelFn>(m_vftable[59])(this, vec);
-        float absZ = (v[2] >= 0.0f) ? v[2] : (Core::StaticRef<float>(0xEBDED0) - v[2]);
+        float absZ = (v[2] >= 0.0f) ? v[2] : ((-0.0f) - v[2]);
         if (absZ > Core::StaticRef<float>(0xF33A50))
             return false;
 
@@ -2328,7 +2328,7 @@ bool __thiscall CVehicle::IsVehicleStationaryAndLevel(bool bSkipVelCheck)
             return false;
 
         float* a = Core::Hook::CallMethod<float*>(0xA478E0, this, vec);
-        return (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) <= Core::StaticRef<float>(0xD82320);
+        return (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) <= 0.99999994f;
     }
 
     if (!bSkipVelCheck)
@@ -2338,12 +2338,12 @@ bool __thiscall CVehicle::IsVehicleStationaryAndLevel(bool bSkipVelCheck)
             return false;
 
         v = reinterpret_cast<GetVelFn>(m_vftable[59])(this, vec);
-        if (Core::Hook::Call<float>(0x424C00, v[2]) > Core::StaticRef<float>(0xF33A50))
+        if (std::fabs(v[2]) > Core::StaticRef<float>(0xF33A50))
             return false;
     }
 
     float* a = Core::Hook::CallMethod<float*>(0xA478E0, this, vec);
-    return (a[1] * a[1] + a[2] * a[2] + a[0] * a[0]) <= Core::StaticRef<float>(0xD82320);
+    return (a[1] * a[1] + a[2] * a[2] + a[0] * a[0]) <= 0.99999994f;
 }
 
 bool __thiscall CVehicle::ShouldPedBailFromSpeed(CPed* pPed)
@@ -2358,7 +2358,7 @@ bool __thiscall CVehicle::ShouldPedBailFromSpeed(CPed* pPed)
 
     float thr = (GetVehicleType() == 1)
         ? Core::StaticRef<float>(0xF33AA0)
-        : Core::StaticRef<float>(0xD8F340);
+        : 100.0f;
     if (spdSq < thr)
         return false;
 
@@ -2414,7 +2414,7 @@ void __thiscall CVehicle::ResetHealthAndSubObjFD0()
         if (!p6C || p6C[0xE] == 0)
         {
             float cur = static_cast<float>(reinterpret_cast<double(__thiscall*)(CVehicle*)>(m_vftable[63])(this));
-            float limit = Core::StaticRef<float>(0xD582A0);
+            float limit = 300.0f;
             float target = (cur > limit) ? cur : limit;
             reinterpret_cast<void(__thiscall*)(CVehicle*, float, int32)>(m_vftable[61])(this, target, 0);
         }
@@ -2424,11 +2424,11 @@ void __thiscall CVehicle::ResetHealthAndSubObjFD0()
 
     float f10FC = *reinterpret_cast<const float*>(self + 0x10FC);
     float f1128 = m_fVehUnk1128;
-    if ((f10FC < 0.0f && f10FC > Core::StaticRef<float>(0xD6A9A4)) ||
-        (f1128 > Core::StaticRef<float>(0xEBE00C) && f1128 < 0.0f))
+    if ((f10FC < 0.0f && f10FC > (-4000.0f)) ||
+        (f1128 > (-1000.0f) && f1128 < 0.0f))
     {
         m_fVehUnk1128 = 1.0f;
-        *reinterpret_cast<float*>(self + 0x10FC) = Core::StaticRef<float>(0xD6A9A4);
+        *reinterpret_cast<float*>(self + 0x10FC) = (-4000.0f);
     }
 
     int32 cnt = static_cast<int32>(m_nVehUnkFD4);
@@ -2454,7 +2454,7 @@ void __thiscall CVehicle::PlayPedEnterAnim(CPed* pPed, int32)
         int32 v7 = Core::Hook::Call<int32>(0x8A6E40, *reinterpret_cast<const uint32*>(reinterpret_cast<const uint8*>(modelInfo) + 0xC4), &id, pPed, this, 0, 0, 0, 1);
         void* p78 = *reinterpret_cast<void**>(reinterpret_cast<uint8*>(pPed) + 0x78);
         if (Core::Hook::CallMethod<int32>(0x9EBE90, p78, v7, id) == 0)
-            Core::Hook::CallMethod<void>(0x9EFEB0, p78, v7, id, Core::StaticRef<float>(0xDCB2A0), -1);
+            Core::Hook::CallMethod<void>(0x9EFEB0, p78, v7, id, 4.0f, -1);
     }
 }
 
@@ -2498,7 +2498,7 @@ void __thiscall CVehicle::InitFragAndPhysics()
         reinterpret_cast<void(__thiscall*)(uint8*)>((*reinterpret_cast<void***>(pEnt))[28])(pEnt);
     }
 
-    uint32 flag = (Core::StaticRef<float>(0x16394E4) >= Core::StaticRef<float>(0xDCB2A8)) ? 0x100u : 0u;
+    uint32 flag = (Core::StaticRef<float>(0x16394E4) >= 0.200000003f) ? 0x100u : 0u;
     InitBrokenBoneMask(static_cast<int16>(flag));
     ApplyHiddenBoneMask();
 }
@@ -2514,7 +2514,7 @@ void __thiscall CVehicle::CleanupPhysicsAndAudio()
     }
     else
     {
-        reinterpret_cast<void(__thiscall*)(CVehicle*, float)>(m_vftable[60])(this, Core::StaticRef<float>(0xDAF864));
+        reinterpret_cast<void(__thiscall*)(CVehicle*, float)>(m_vftable[60])(this, 1000.0f);
     }
 
     Core::Hook::CallMethod<void>(0x8B3580, m_vehSubObj1120);
@@ -2544,7 +2544,7 @@ void __thiscall CVehicle::CleanupPhysicsAndAudio()
 
 void __thiscall CVehicle::SetHeading(void* a2, float angle, int32)
 {
-    if (angle >= Core::StaticRef<float>(0xEBDFFC) && angle <= Core::StaticRef<float>(0xEBDEE4))
+    if (angle >= (-3.14159274f) && angle <= 6.28318548f)
     {
         if (m_pMatrix)
         {
@@ -2590,7 +2590,7 @@ bool __cdecl CVehicle::ArePedsAwareOrHostile(CPed* pPedA, CPed* pPedB)
 bool __thiscall CVehicleSubObj5160::IsInNegativeRange()
 {
     float val = *reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(this) + 8);
-    return val > Core::StaticRef<float>(0xEBE00C) && val < 0.0f;
+    return val > (-1000.0f) && val < 0.0f;
 }
 
 CVehicleSubObj5180* __thiscall CVehicleSubObj5180::Ctor()
@@ -2796,7 +2796,7 @@ void __thiscall CVehicle::ProcessAlarm()
     uint16 timer = static_cast<uint16>(m_nVehUnkF98);
     if (timer != 0 && timer != 0xFFFF)
     {
-        uint32 dec = static_cast<uint32>(static_cast<int64>(CTimer::ms_fFrameTimeStep * Core::StaticRef<float>(0xDAF864)));
+        uint32 dec = static_cast<uint32>(static_cast<int64>(CTimer::ms_fFrameTimeStep * 1000.0f));
         if (static_cast<uint32>(timer) >= dec)
         {
             m_nVehUnkF98 = static_cast<int16>(timer - Core::Hook::Call<int32>(0x448330));
@@ -2933,7 +2933,7 @@ bool __thiscall CVehicle::SetDriver(CPed* pPed, uint32 arg4)
                 }
                 if (m_nModelIndex == Core::StaticRef<int32>(0x1230904))
                 {
-                    float h = static_cast<float>(Core::Hook::CallMethod<double>(0x447640, pedBytes + 0xB94)) + Core::StaticRef<float>(0xD5A154);
+                    float h = static_cast<float>(Core::Hook::CallMethod<double>(0x447640, pedBytes + 0xB94)) + 25.0f;
                     float maxH = static_cast<float>(*reinterpret_cast<const uint16*>(reinterpret_cast<const uint8*>(pPed->m_pPlayerInfo) + 0x54C));
                     Core::Hook::CallMethod<void>(0x89E640, pPed, (maxH > h) ? h : maxH);
                 }
@@ -2943,10 +2943,10 @@ bool __thiscall CVehicle::SetDriver(CPed* pPed, uint32 arg4)
                 uint16 pid = static_cast<uint16>(Core::Hook::Call<int32>(0x817DC0, pPed));
                 float argF;
                 std::memcpy(&argF, &arg4, sizeof(argF));
-                float curA = static_cast<float>(reinterpret_cast<double(__thiscall*)(CPed*)>(pPed->m_vftable[63])(pPed)) + Core::StaticRef<float>(0xDCEA38);
+                float curA = static_cast<float>(reinterpret_cast<double(__thiscall*)(CPed*)>(pPed->m_vftable[63])(pPed)) + 50.0f;
                 float newA = (curA > argF)
                     ? static_cast<float>(*reinterpret_cast<const uint16*>(Core::Hook::Call<uint8*>(0x817F20, static_cast<uint32>(pid)) + 0x54A))
-                    : (static_cast<float>(reinterpret_cast<double(__thiscall*)(CPed*)>(pPed->m_vftable[63])(pPed)) + Core::StaticRef<float>(0xDCEA38));
+                    : (static_cast<float>(reinterpret_cast<double(__thiscall*)(CPed*)>(pPed->m_vftable[63])(pPed)) + 50.0f);
                 reinterpret_cast<void(__thiscall*)(CPed*, float, int32)>(pPed->m_vftable[61])(pPed, newA, 1);
             }
             m_nVehFlagsF65 &= ~2u;
@@ -2974,7 +2974,7 @@ void __thiscall CVehicle::UpdateUpsideDownAlarmOrFireFlag()
     if (GetVehicleType() != 0 || m_nCreatedBy == 2)
         return;
 
-    if (m_pMatrix->at.z < Core::StaticRef<float>(0xD503BC))
+    if (m_pMatrix->at.z < 0.699999988f)
         return;
 
     if ((*reinterpret_cast<const uint8*>(reinterpret_cast<const uint8*>(this) + 0x11A) & 1u) != 0)
@@ -2993,24 +2993,24 @@ bool __thiscall CVehicle::IsOnFireFlagActive()
 {
     return (m_nVehFlagsF6D & 2u) != 0 &&
            Core::Hook::CallMethod<double>(0x8AE610, m_vehSubObj1120) > 0.0 &&
-           m_fVehUnk1128 > Core::StaticRef<float>(0xDECD60);
+           m_fVehUnk1128 > 0.0f;
 }
 
 double __stdcall CVehicle::GetExcessSpeedOrInvalid(float speed, int32)
 {
     float thr = (Core::StaticRef<int32>(0x10F8044) < 2)
-        ? Core::StaticRef<float>(0xD60ABC)
-        : Core::StaticRef<float>(0xD82158);
+        ? 350.0f
+        : 770.0f;
     return (speed >= thr)
         ? static_cast<double>(speed - thr)
-        : static_cast<double>(Core::StaticRef<float>(0xEBDED4));
+        : static_cast<double>((-1.0f));
 }
 
 CPed* __thiscall CVehicle::GetRandomPassenger()
 {
-    int32 start = static_cast<int32>(static_cast<float>(Core::Hook::Call<int32>(0xD0D21A) & 0xFFFF) *
-                                     Core::StaticRef<float>(0xEBE1D8) *
-                                     Core::StaticRef<float>(0xD5829C));
+    int32 start = static_cast<int32>(static_cast<float>(Core::GameCRT::Rand() & 0xFFFF) *
+                                     3.05175781e-05f *
+                                     8.0f);
     for (int32 i = 0; i < 8; ++i)
     {
         int32 idx = (i + start) % 8;
@@ -3120,7 +3120,7 @@ bool __thiscall CVehicle::ShouldSkipLodOrUpdate()
     if (v1 < 7 && v5 < rand6)
         return true;
 
-    float fVal = static_cast<float>(m_nRandomSeed) * Core::StaticRef<float>(0xD8215C);
+    float fVal = static_cast<float>(m_nRandomSeed) * 1.99999995e-05f;
     if (Core::StaticRef<float>(0x1639534) > fVal || Core::StaticRef<float>(0x16394E4) > fVal)
         return true;
 
@@ -3276,13 +3276,13 @@ double __thiscall CVehicle::GetBurnoutOrEngineHealthFactor()
     }
 
     double d = reinterpret_cast<double(__thiscall*)(CVehicle*)>(m_vftable[63])(this);
-    return 1.0 - d * Core::StaticRef<float>(0xDCB2AC) * mult;
+    return 1.0 - d * 0.00100000005f * mult;
 }
 
 bool __thiscall CVehicle::HasAnyWheelUnk160Not1000()
 {
     int32 count = static_cast<int32>(m_nVehUnkFD4);
-    float limit = Core::StaticRef<float>(0xDAF864);
+    float limit = 1000.0f;
     for (int32 i = 0; i < count; ++i)
     {
         if (*reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(m_nVehUnkFD0) + i * 0x170 + 0x160) != limit)
@@ -3294,7 +3294,7 @@ bool __thiscall CVehicle::HasAnyWheelUnk160Not1000()
 bool __thiscall CVehicle::HasAnyWheelUnk15CNot1000()
 {
     int32 count = static_cast<int32>(m_nVehUnkFD4);
-    float limit = Core::StaticRef<float>(0xDAF864);
+    float limit = 1000.0f;
     for (int32 i = 0; i < count; ++i)
     {
         if (*reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(m_nVehUnkFD0) + i * 0x170 + 0x15C) != limit)
@@ -3354,7 +3354,7 @@ void __thiscall CVehicle::ResolveContactPenetration(void* pContacts)
     float avgY = static_cast<float>(sumY * invN);
     float avgZ = static_cast<float>(sumZ * invN);
 
-    float maxProj = Core::StaticRef<float>(0xEBE02C);
+    float maxProj = (-1000000.0f);
     for (int32 i = 0; i < count; ++i)
     {
         if (contacts[i].active != 0)
@@ -3388,7 +3388,7 @@ void __thiscall CVehicle::ResolveContactPenetration(void* pContacts)
         }
     }
 
-    float minDist = Core::StaticRef<float>(0xEBE030);
+    float minDist = 1000000.0f;
     for (int32 i = 0; i < 8; ++i)
     {
         float d = (world[i].x - avgX * maxProj) * avgX +
@@ -3400,7 +3400,7 @@ void __thiscall CVehicle::ResolveContactPenetration(void* pContacts)
 
     if (minDist < 0.0f)
     {
-        float push = Core::StaticRef<float>(0xDCB2AC) - minDist;
+        float push = 0.00100000005f - minDist;
         CMatrix mat = *m_pMatrix;
         mat.pos.x += avgX * push;
         mat.pos.y += avgY * push;
@@ -3468,9 +3468,9 @@ void __thiscall CVehicle::ProcessFlyingPhysics(int32 nMode, float fTimeStep, flo
     const CVector& pMatRight = m_pMatrix->right;
     const CVector& pMatFwd = m_pMatrix->up;
     const CVector& pMatUp = m_pMatrix->at;
-    const float sentinel = Core::StaticRef<float>(0xD82330);
-    const float inputScale = Core::StaticRef<float>(0xD503CC);
-    const float g = Core::StaticRef<float>(0xD8232C);
+    const float sentinel = (-9999.99023f);
+    const float inputScale = 0.0078125f;
+    const float g = 9.80000019f;
 
     if (nMode == 5)
     {
@@ -3528,7 +3528,7 @@ void __thiscall CVehicle::ProcessFlyingPhysics(int32 nMode, float fTimeStep, flo
             float h = std::sqrtf(px * px + py * py);
             if (h > 10.0f)
             {
-                float s = clampVal(h - Core::StaticRef<float>(0xEBE088), 0.0f, 1.0f);
+                float s = clampVal(h - 0.333333343f, 0.0f, 1.0f);
                 float k = -(pFly[2] * s * a5) * g * fLift * a8 * fMass;
                 CVector dragVec(pMatFwd.x * k, pMatFwd.y * k, 0.0f);
                 AddVehUnk10A0(&dragVec.x);
@@ -3588,8 +3588,8 @@ void __thiscall CVehicle::ProcessFlyingPhysics(int32 nMode, float fTimeStep, flo
         float tailSpeedSq = tailVel.MagnitudeSquared();
 
         float slip = clampVal(-static_cast<float>(std::atan2(dot(pMatRight, tailVel), tailFwd)),
-                              Core::StaticRef<float>(0xD82328),
-                              Core::StaticRef<float>(0xD81F44));
+                              (-0.52359879f),
+                              0.52359879f);
         CVector sideForce = pMatRight * (clampVal(pFly[5] * slip * tailSpeedSq, -100.0f, 100.0f) * fMass);
         AddVehUnk10A0(&sideForce.x);
 
@@ -3598,8 +3598,8 @@ void __thiscall CVehicle::ProcessFlyingPhysics(int32 nMode, float fTimeStep, flo
         AddCrossVehUnk10B0(&yawForce.x, &negFwd.x);
 
         float ang2 = clampVal(-static_cast<float>(std::atan2(dot(pMatUp, tailVel), tailFwd)),
-                              Core::StaticRef<float>(0xD82328),
-                              Core::StaticRef<float>(0xD81F44));
+                              (-0.52359879f),
+                              0.52359879f);
         CVector pitchForce = pMatUp * (pFly[9] * ang2 * tailSpeedSq * iy);
         AddCrossVehUnk10B0(&pitchForce.x, &negFwd.x);
         return;
@@ -3665,10 +3665,10 @@ void __thiscall CVehicle::ProcessFlyingPhysics(int32 nMode, float fTimeStep, flo
         if (!reinterpret_cast<bool(__thiscall*)(CVehicle*)>(m_vftable[89])(this) && a7 <= 0.0f)
         {
             float tmpV[4] = {};
-            if (a7 >= 0.0f || Core::Hook::Call<float>(0x458850, &m_pMatrix->up, reinterpret_cast<float*(__thiscall*)(CVehicle*, float*)>(m_vftable[59])(this, tmpV)) >= Core::StaticRef<float>(0xD529C4))
+            if (a7 >= 0.0f || Core::Hook::Call<float>(0x458850, &m_pMatrix->up, reinterpret_cast<float*(__thiscall*)(CVehicle*, float*)>(m_vftable[59])(this, tmpV)) >= 0.0199999996f)
                 fThrust = 0.0f;
             else
-                fThrust = ((a7 - fwdSpeed * Core::StaticRef<float>(0xD82324)) < 0.0f ? (a7 - fwdSpeed * Core::StaticRef<float>(0xD82324)) : 0.0f) * pFly[0];
+                fThrust = ((a7 - fwdSpeed * 7.76000023f) < 0.0f ? (a7 - fwdSpeed * 7.76000023f) : 0.0f) * pFly[0];
         }
         else
         {
@@ -3713,7 +3713,7 @@ void __thiscall CVehicle::ProcessFlyingPhysics(int32 nMode, float fTimeStep, flo
         CVector crossVec(-pMatFwd.y, pMatFwd.x, 0.0f);
         float sign = (pMatRight.z >= 0.0f) ? 1.0f : -1.0f;
         float v161 = (1.0f - dot(pMatRight, crossVec)) * sign;
-        float v163 = (1.0f - std::fabsf(pMatFwd.z)) * v161 * pFly[7] * iy * Core::StaticRef<float>(0xEBE4DC);
+        float v163 = (1.0f - std::fabsf(pMatFwd.z)) * v161 * pFly[7] * iy * 4.9000001f;
         CVector levelVec = pMatRight * v163;
         AddCrossVehUnk10B0(&levelVec.x, &pMatUp.x);
 
@@ -3726,7 +3726,7 @@ void __thiscall CVehicle::ProcessFlyingPhysics(int32 nMode, float fTimeStep, flo
         float lenVel = std::sqrtf(vel.MagnitudeSquared());
         float denom = (lenVel > 0.01f) ? lenVel : 0.01f;
         float diveAng = -static_cast<float>(std::asin(static_cast<double>(clampVal(dot(pMatUp, vel) / denom, -1.0f, 1.0f))));
-        if (GetVehicleType() == 5 && diveAng > Core::StaticRef<float>(0xD81F40))
+        if (GetVehicleType() == 5 && diveAng > 0.34906587f)
             *reinterpret_cast<int32*>(self + 0x1F18) += Core::Hook::Call<int32>(0x448330);
 
         float liftK = pFly[10];
@@ -3859,7 +3859,7 @@ bool __thiscall CVehicle::IsBoneNonZero(int32 boneSlot)
     void* pMatSrc = Core::Hook::CallMethod<void*>(0x447A60, this, boneId);
     float mat[16];
     Core::Hook::CallMethod<void>(0x441ED0, mat, pMatSrc);
-    return (mat[12] * mat[12] + mat[13] * mat[13] + mat[14] * mat[14]) > Core::StaticRef<float>(0xDECD60);
+    return (mat[12] * mat[12] + mat[13] * mat[13] + mat[14] * mat[14]) > 0.0f;
 }
 
 bool __thiscall CVehicle::ResetBoneChildIfNonZero(int32 boneSlot)
@@ -4019,14 +4019,14 @@ void __thiscall CVehicle::ProcessCollisions(void** pContacts, void* pEntity, int
         if (v19 && (*reinterpret_cast<const uint32*>(v19 + 0x28) & 0x3C0u) == 0x80u)
         {
             float fwdDot = m_pMatrix->up.x * normal.x + m_pMatrix->up.y * normal.y + m_pMatrix->up.z * normal.z;
-            if (std::fabsf(fwdDot) > Core::StaticRef<float>(0xDCE03C))
+            if (std::fabsf(fwdDot) > 0.5f)
             {
                 float upDot = m_pMatrix->at.x * normal.x + m_pMatrix->at.y * normal.y + m_pMatrix->at.z * normal.z;
                 normal.x -= m_pMatrix->at.x * upDot;
                 normal.y -= m_pMatrix->at.y * upDot;
                 normal.z -= m_pMatrix->at.z * upDot;
                 float lenSq = normal.MagnitudeSquared();
-                if (lenSq < Core::StaticRef<float>(0xEBE568) || lenSq > Core::StaticRef<float>(0xEBE710))
+                if (lenSq < 0.998001039f || lenSq > 1.00200105f)
                 {
                     float invLen = (lenSq == 0.0f) ? 0.0f : (1.0f / std::sqrtf(lenSq));
                     normal.x *= invLen;
@@ -4047,21 +4047,21 @@ void __thiscall CVehicle::ProcessCollisions(void** pContacts, void* pEntity, int
                 }
             }
 
-            if (std::fabsf(m_pMatrix->up.x * normal.x + m_pMatrix->up.y * normal.y + m_pMatrix->up.z * normal.z) > Core::StaticRef<float>(0xD503BC))
+            if (std::fabsf(m_pMatrix->up.x * normal.x + m_pMatrix->up.y * normal.y + m_pMatrix->up.z * normal.z) > 0.699999988f)
             {
                 float v37[3];
                 Core::Hook::CallMethod<void>(0x6952C0, pContacts[i], v37);
-                if (m_pMatrix->up.x * v37[0] + m_pMatrix->up.y * v37[1] + m_pMatrix->up.z * v37[2] < Core::StaticRef<float>(0xEBE0FC))
-                    *reinterpret_cast<float*>(colBytes + 0x1C) *= Core::StaticRef<float>(0xDCD0EC);
+                if (m_pMatrix->up.x * v37[0] + m_pMatrix->up.y * v37[1] + m_pMatrix->up.z * v37[2] < (-2.0f))
+                    *reinterpret_cast<float*>(colBytes + 0x1C) *= 3.0f;
             }
         }
         else
         {
             float upDot = m_pMatrix->at.x * normal.x + m_pMatrix->at.y * normal.y + m_pMatrix->at.z * normal.z;
-            if (normal.z > Core::StaticRef<float>(0xD503BC) && upDot > Core::StaticRef<float>(0xD503BC))
-                *reinterpret_cast<float*>(colBytes + 0x1C) *= Core::StaticRef<float>(0xD50964);
+            if (normal.z > 0.699999988f && upDot > 0.699999988f)
+                *reinterpret_cast<float*>(colBytes + 0x1C) *= 0.25f;
             else if (m_pMatrix->at.z < 0.0f)
-                *reinterpret_cast<float*>(colBytes + 0x1C) *= Core::StaticRef<float>(0xD8200C);
+                *reinterpret_cast<float*>(colBytes + 0x1C) *= 2.5f;
         }
     }
 }
@@ -4176,15 +4176,15 @@ void __thiscall CVehicle::InitBrokenBoneMask(int16 flags)
     if (total <= 0)
         return;
 
-    const float randScale = Core::StaticRef<float>(0xEBE1D8);
-    int32 r38 = (c38 > 0) ? static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::Hook::Call<int32>(0xD0D21A))) * randScale * static_cast<float>(c38)) + 1 : -1;
-    int32 r43 = (c43 > 0) ? static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::Hook::Call<int32>(0xD0D21A))) * randScale * static_cast<float>(c43)) + 1 : -1;
-    int32 r45 = (c45 > 0) ? static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::Hook::Call<int32>(0xD0D21A))) * randScale * static_cast<float>(c45)) + 1 : -1;
+    const float randScale = 3.05175781e-05f;
+    int32 r38 = (c38 > 0) ? static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::GameCRT::Rand())) * randScale * static_cast<float>(c38)) + 1 : -1;
+    int32 r43 = (c43 > 0) ? static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::GameCRT::Rand())) * randScale * static_cast<float>(c43)) + 1 : -1;
+    int32 r45 = (c45 > 0) ? static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::GameCRT::Rand())) * randScale * static_cast<float>(c45)) + 1 : -1;
     int32 r37 = -1;
     if (c37 > 0)
     {
         float mult = (m94 & 0x80000u) ? static_cast<float>(4 * c37 + 1) : static_cast<float>(c37 + 1);
-        r37 = static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::Hook::Call<int32>(0xD0D21A))) * randScale * mult);
+        r37 = static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::GameCRT::Rand())) * randScale * mult);
         if (r37 > c37)
             r37 = 0;
     }
@@ -4513,7 +4513,7 @@ void __thiscall CVehicle::UpdateDirtLevel()
     const float* pVel = reinterpret_cast<float*(__thiscall*)(CVehicle*, float*)>(m_vftable[59])(this, vel);
     float spd = std::sqrtf(pVel[0] * pVel[0] + pVel[1] * pVel[1]);
     float dirt = m_fVehUnk1118 + spd * scale * CTimer::ms_fFrameTimeStep;
-    float maxDirt = Core::StaticRef<float>(0xD50960);
+    float maxDirt = 15.0f;
     m_fVehUnk1118 = (dirt > maxDirt) ? maxDirt : dirt;
 }
 
@@ -4627,11 +4627,11 @@ void __thiscall CVehicle::SetModelIndex(int32 modelIndex)
     {
         m_nVehUnkFE0 |= 0x10000u;
     }
-    else if ((hFlags & 0x20u) && static_cast<float>(Core::Hook::Call<int32>(0xD0D21A)) * 3.0518509447574615e-05f > 0.5f)
+    else if ((hFlags & 0x20u) && static_cast<float>(Core::GameCRT::Rand()) * 3.0518509447574615e-05f > 0.5f)
     {
         m_nVehUnkFE0 |= 0x10000u;
     }
-    else if ((hFlags & 0x40u) || ((hFlags & 0x80u) && static_cast<float>(Core::Hook::Call<int32>(0xD0D21A)) * 3.0518509447574615e-05f > 0.5f))
+    else if ((hFlags & 0x40u) || ((hFlags & 0x80u) && static_cast<float>(Core::GameCRT::Rand()) * 3.0518509447574615e-05f > 0.5f))
     {
         m_nVehUnkFE0 |= 0x20000u;
     }
@@ -4645,7 +4645,7 @@ void __thiscall CVehicle::SetModelIndex(int32 modelIndex)
     self[0xFE8] = 0xFF;
 
     uint32 mBC = *reinterpret_cast<const uint32*>(mi + 0xBC);
-    uint32 r = static_cast<uint32>(Core::Hook::Call<int32>(0xD0D21A)) % (16u - mBC) + mBC;
+    uint32 r = static_cast<uint32>(Core::GameCRT::Rand()) % (16u - mBC) + mBC;
     m_fVehUnk1118 = *reinterpret_cast<const uint32*>(mi + 0x84) ? static_cast<float>(r) : 0.0f;
 
     reinterpret_cast<void(__thiscall*)(CVehicle*)>(m_vftable[42])(this);
@@ -4740,7 +4740,7 @@ void __thiscall CVehicle::ProcessLightsAndEffects(float* pMat, uint32 flags)
     float v166 = clampVal((150.0f - fCamDist) * fS, 0.0f, 1.0f) * fZScale;
     float v13 = clampVal((290.0f - fCamDist) * 0.1f, 0.0f, 1.0f);
     float v14 = clampVal((fCamDist - 50.0f) * 0.003000000026077032f, 0.0f, 0.75f);
-    float v158 = (v14 + Core::StaticRef<float>(0xD82360)) * v13;
+    float v158 = (v14 + 0.1875f) * v13;
 
     // Headlight auto-update matches 0x9D0F40..0x9D0FE1
     bool bWantAutoHead = ShouldSkipLodOrUpdate();
@@ -4756,7 +4756,7 @@ void __thiscall CVehicle::ProcessLightsAndEffects(float* pMat, uint32 flags)
                 {
                     float dx = std::fabsf(Core::StaticRef<float>(0x11DC4E0) - m_pMatrix->pos.x);
                     float dy = std::fabsf(Core::StaticRef<float>(0x11DC4E4) - m_pMatrix->pos.y);
-                    if (dx + dy > Core::StaticRef<float>(0xD8F340))
+                    if (dx + dy > 100.0f)
                         m_nVehFlagsF65 &= ~1u;
                 }
             }
@@ -4863,7 +4863,7 @@ void __thiscall CVehicle::ProcessLightsAndEffects(float* pMat, uint32 flags)
             }
             else if (count == 3)
             {
-                float minX = Core::StaticRef<float>(0xD69830), maxX = Core::StaticRef<float>(0xD6982C);
+                float minX = 999999.0f, maxX = (-999999.0f);
                 float minY = minX, maxY = maxX;
                 float sumZ = 0.0f;
                 for (int32 i = 0; i < 3; ++i)
@@ -4877,7 +4877,7 @@ void __thiscall CVehicle::ProcessLightsAndEffects(float* pMat, uint32 flags)
                 CVector localC(
                     (maxX - minX) * 0.5f + minX,
                     (maxY - minY) * 0.5f + minY,
-                    sumZ * Core::StaticRef<float>(0xEBE2A0));
+                    sumZ * 0.333332986f);
                 alignas(16) float center[4] = {
                     pMat[0] * localC.x + pMat[4] * localC.y + pMat[8]  * localC.z + pMat[12],
                     pMat[1] * localC.x + pMat[5] * localC.y + pMat[9]  * localC.z + pMat[13],
@@ -5111,7 +5111,7 @@ bool __thiscall CVehicle::IsClearAbove(const float* pPos)
     *reinterpret_cast<CVector*>(&v5[8]) = defV;
     *reinterpret_cast<CVector*>(&v5[12]) = defV;
     v5[19] = 0xFFFFFFFFu;
-    float fZOff = (GetVehicleType() == 4) ? Core::StaticRef<float>(0xD7817C) : Core::StaticRef<float>(0xD8200C);
+    float fZOff = (GetVehicleType() == 4) ? 10.0f : 2.5f;
     return !Core::Hook::Call<bool>(0x991E90, pPos, pPos[2] - fZOff, 0, v5, 6, 4);
 }
 
@@ -5128,7 +5128,7 @@ void __thiscall CVehicle::UpdateInteriorModelStream()
     float dist = std::sqrtf(distSq);
 
     void* pPlayerVeh = Core::Hook::Call<void*>(0x817F80, 0);
-    bool cond = (m_nUnk63 > 0 && dist < Core::StaticRef<float>(0xEBE000)) ||
+    bool cond = (m_nUnk63 > 0 && dist < 35.0f) ||
                 (this == pPlayerVeh) ||
                 (Core::Hook::Call<bool>(0x405180) && Core::Hook::Call<double>(0x799240) > distSq);
 
@@ -5247,7 +5247,7 @@ double __thiscall CVehicle::ComputeSeatEntryTransform(CMatrix* outMat, CEntity* 
             }
             else
             {
-                latPush = (1.0f - fOffsetScale) * absRightZ * Core::StaticRef<float>(0xEBE218);
+                latPush = (1.0f - fOffsetScale) * absRightZ * 0.569999993f;
             }
 
             if (off.x < 0.0f)
@@ -5405,7 +5405,7 @@ double __thiscall CVehicle::ComputeSeatEntryTransform(CMatrix* outMat, CEntity* 
         if (pPed)
         {
             bool isBoat = (GetVehicleType() == 3);
-            float thresh = hitFlag ? Core::StaticRef<float>(0xDCE03C) : Core::StaticRef<float>(0xDCAFF0);
+            float thresh = hitFlag ? 0.5f : 1.5f;
             uint32& ped2A0 = *reinterpret_cast<uint32*>(reinterpret_cast<uint8*>(pPed) + 0x2A0);
             if (zTarget - 1.0f > zSel)
             {
@@ -5415,10 +5415,10 @@ double __thiscall CVehicle::ComputeSeatEntryTransform(CMatrix* outMat, CEntity* 
             else if (isBoat)
             {
                 float zBoat = m_pMatrix->pos.z;
-                if (zBoat + Core::StaticRef<float>(0xD82374) > zSel)
+                if (zBoat + 0.910538018f > zSel)
                 {
                     ped2A0 |= 1u;
-                    zFinal = zBoat + Core::StaticRef<float>(0xD82120);
+                    zFinal = zBoat + 1.11053801f;
                 }
                 else
                 {
@@ -5553,7 +5553,7 @@ void __thiscall CVehicle::ProcessControl()
     {
         if (m_nCreatedBy != 2 && Core::Hook::Call<bool>(0xC0A190, &m_pMatrix->pos) && !Core::Hook::CallMethod<bool>(0x4443C0, this))
             m_nFlags &= ~8u;
-        m_nVehUnk12FC = CTimer::ms_nTimeMs - static_cast<uint32>(static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::Hook::Call<int32>(0xD0D21A))) * 0.000030517578f * -1000.0f)) + 1000u;
+        m_nVehUnk12FC = CTimer::ms_nTimeMs - static_cast<uint32>(static_cast<int32>(static_cast<float>(static_cast<uint16>(Core::GameCRT::Rand())) * 0.000030517578f * -1000.0f)) + 1000u;
     }
     else
     {

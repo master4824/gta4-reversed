@@ -683,7 +683,7 @@ namespace rage
     // 0x69CBA0 (vt[3], retn)
     void __thiscall phCollider::Reset()
     {
-        const float one = Core::StaticRef<float>(0xE93650);
+        const float one = 1.0f;
         float* m = &m_matCollider.right.x;
         m[0]  = one;  m[1]  = 0.0f; m[2]  = 0.0f;
         m[4]  = 0.0f; m[5]  = one;  m[6]  = 0.0f;
@@ -703,7 +703,7 @@ namespace rage
         }
         else
         {
-            const float one2 = Core::StaticRef<float>(0xE93650);
+            const float one2 = 1.0f;
             float* lm = &m_matLast.right.x;
             lm[0]  = one2; lm[1]  = 0.0f; lm[2]  = 0.0f;
             lm[4]  = 0.0f; lm[5]  = one2; lm[6]  = 0.0f;
@@ -788,7 +788,7 @@ namespace rage
         const auto* arch = *reinterpret_cast<const uint8* const*>(inst + 0x04);
         const auto* bound = *reinterpret_cast<const uint8* const*>(arch + 0x0C);
 
-        const float zero = Core::StaticRef<float>(0xEBDED0);
+        const float zero = (-0.0f);
         const float boxMaxX = *reinterpret_cast<const float*>(bound + 0x10);
         const float boxMaxY = *reinterpret_cast<const float*>(bound + 0x14);
         const float boxMaxZ = *reinterpret_cast<const float*>(bound + 0x18);
@@ -956,7 +956,7 @@ namespace rage
         lin[4]  += dForceDv[4];  lin[5]  += dForceDv[5];  lin[6]  += dForceDv[6];
         lin[8]  += dForceDv[8];  lin[9]  += dForceDv[9];  lin[10] += dForceDv[10];
 
-        const float zero = Core::StaticRef<float>(0xEBDED0);
+        const float zero = (-0.0f);
         alignas(16) float crossMat[16]{};
         crossMat[0]  = 0.0f;       crossMat[1]  = zero - rz;  crossMat[2]  = ry;
         crossMat[4]  = rz;         crossMat[5]  = 0.0f;       crossMat[6]  = zero - rx;
@@ -1039,8 +1039,8 @@ namespace rage
 
         const float dt = timeStepVec[0];
         const float dtInvM = m_fInvMass * dt;
-        const float one = Core::StaticRef<float>(0xE93650);
-        const float zero = Core::StaticRef<float>(0xEBDED0);
+        const float one = 1.0f;
+        const float zero = (-0.0f);
 
         const float* lin = &m_matForceJacLinear.right.x;
         alignas(16) float matM[16]{};
@@ -1579,7 +1579,7 @@ namespace rage
         Call_5E4600(clamped, Core::StaticRef<float>(0x108434C));
 
         const float dot = m_vUnk190.x * clamped[0] + m_vUnk190.y * clamped[1] + m_vUnk190.z * clamped[2];
-        if (dot > Core::StaticRef<float>(0xE93B54))
+        if (dot > 0.0f)
         {
             const float magSq = m_vUnk190.x * m_vUnk190.x + m_vUnk190.y * m_vUnk190.y + m_vUnk190.z * m_vUnk190.z;
             const float scale = dot / magSq;
@@ -1600,7 +1600,7 @@ namespace rage
         Call_5E4600(clamped, Core::StaticRef<float>(0x108434C));
 
         const float dot = m_vTurn.x * clamped[0] + m_vTurn.y * clamped[1] + m_vTurn.z * clamped[2];
-        if (dot > Core::StaticRef<float>(0xE93B54))
+        if (dot > 0.0f)
         {
             const float magSq = m_vTurn.x * m_vTurn.x + m_vTurn.y * m_vTurn.y + m_vTurn.z * m_vTurn.z;
             const float scale = dot / magSq;
@@ -1930,7 +1930,7 @@ namespace rage
         }
         else
         {
-            const float one = Core::StaticRef<float>(0xE93650);
+            const float one = 1.0f;
             row0[0] = one;  row0[1] = 0.0f; row0[2] = 0.0f;
             row1[0] = 0.0f; row1[1] = one;  row1[2] = 0.0f;
             row2[0] = 0.0f; row2[1] = 0.0f; row2[2] = one;

@@ -1635,7 +1635,7 @@ void __thiscall CPed::PlayAngryAnim89CE30(uint32 a2)
     if (m_pPedIntelligence)
     {
         if (a2 >= 2)
-            Core::Hook::Call<int32>(0xD0D21A);
+            Core::GameCRT::Rand();
 
         const int32 dict = static_cast<int32>(
             Core::Hook::Call<uint32>(0x908A00, *reinterpret_cast<const uint32*>(selfBytes + 2988)));
@@ -1673,7 +1673,7 @@ void __thiscall CPed::PlayAnim445_89CF00(uint32 a2)
     if (m_pPedIntelligence)
     {
         if (a2 > 2)
-            Core::Hook::Call<int32>(0xD0D21A);
+            Core::GameCRT::Rand();
 
         const uint32 voice = *reinterpret_cast<const uint32*>(selfBytes + 2988);
         if (Core::Hook::Call<uint32>(0x909430, voice, int32(445)))
@@ -2251,7 +2251,7 @@ int8 __thiscall CPed::CheckVehicleUnk9C5D60()
 // UNHOOK_SAFE_SKIP: declared static __stdcall in Ped.h, but 0x89E010 is __thiscall taking CPed* in ecx (passes &m_pedSpeechAudio in ecx to 0xA5AA70)
 bool __stdcall CPed::TryTriggerPedAction(int32 arg1, float chance, int8 arg3, int8 arg4)
 {
-    return chance > (static_cast<float>(Core::Hook::Call<int32>(0xD0D21A)) * 0.000030518509f)
+    return chance > (static_cast<float>(Core::GameCRT::Rand()) * 0.000030518509f)
         && Core::Hook::CallStdcall<uint8>(0xA5AA70, arg1, arg3, arg4, 0, -1, 0, 0, 1.0f, 0, 0) != 0;
 }
 
@@ -4722,7 +4722,7 @@ int32 __thiscall CPed::GetWeaponVariation(int32 slot)
         return Core::Hook::Call<int32>(0x9E3020, this, 0);
 
     const int32 count = Core::Hook::Call<uint8>(0x9E2810, this, 0, slot);
-    return static_cast<int32>((static_cast<float>(Core::Hook::Call<uint16>(0xD0D21A)) * 0.000030517578f) * static_cast<float>(count));
+    return static_cast<int32>((static_cast<float>(static_cast<uint16>(Core::GameCRT::Rand())) * 0.000030517578f) * static_cast<float>(count));
 }
 
 // 0x8A57E0

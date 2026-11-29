@@ -1427,7 +1427,7 @@ uint8_t CGarage::Update(int32_t garageIndex) {
                             modelIdx == *reinterpret_cast<int32_t*>(Core::Rebase(0x0123025C)) ||
                             modelIdx == *reinterpret_cast<int32_t*>(Core::Rebase(0x012307A8))) {
                             ShowGarageMessage("GA_WRECK");
-                        } else if ((Core::Hook::Call<int32_t>(0x00D0D21A) & 1) != 0) {
+                        } else if ((Core::GameCRT::Rand() & 1) != 0) {
                             ShowGarageMessage("GA_15");
                         } else {
                             ShowGarageMessage("GA_16");

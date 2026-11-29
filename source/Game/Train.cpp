@@ -545,7 +545,7 @@ bool CTrain::HasSeatedPedNotExiting()
 // 0x009499A0 (Disassembly fix: sub_8F2210 is __thiscall on unk_1354040 with 0 stack args)
 void CTrain::PopulateCarriagePeds(int32_t* pMaxPedsToCreate)
 {
-    const uint16_t rawRand = static_cast<uint16_t>(Core::Hook::Call<int32_t>(0x00D0D21Au) & 0xFFFF);
+    const uint16_t rawRand = static_cast<uint16_t>(Core::GameCRT::Rand() & 0xFFFF);
     int32_t remainingInCarriage = static_cast<int32_t>(
         (static_cast<float>(rawRand) * (1.0f / 32768.0f)) * 3.0f);
 
@@ -561,7 +561,7 @@ void CTrain::PopulateCarriagePeds(int32_t* pMaxPedsToCreate)
     auto*& driverSlot = *reinterpret_cast<void**>(BaseBytes() + 0xFA0);
     if (driverSlot == nullptr)
     {
-        const int32_t r = Core::Hook::Call<int32_t>(0x00D0D21Au);
+        const int32_t r = Core::GameCRT::Rand();
         if (static_cast<float>(r) * (1.0f / 32767.0f) < 0.7f)
         {
             driverSlot = Core::Hook::Call<void*>(0x009FBC30u, this, 1, 0, 0, 1, 0);
@@ -583,7 +583,7 @@ void CTrain::PopulateCarriagePeds(int32_t* pMaxPedsToCreate)
         }
         if (passengers[seat] == nullptr)
         {
-            const int32_t r = Core::Hook::Call<int32_t>(0x00D0D21Au);
+            const int32_t r = Core::GameCRT::Rand();
             if (static_cast<float>(r) * (1.0f / 32767.0f) < 0.7f)
             {
                 passengers[seat] = Core::Hook::Call<void*>(0x009FBC30u, this, 0, seat, 0, 1, 0);

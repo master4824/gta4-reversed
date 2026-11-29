@@ -165,9 +165,9 @@ CHeli* CHeli::Ctor(int createdBy)
     m_nUnk1F54       = 0u;
     m_bSearchlightOn = 0u;
 
-    const int rnd = Core::Hook::Call<int>(0x00D0D21A);
+    const int rnd = Core::GameCRT::Rand();
     BaseField<uint8_t>(0x0F6D) &= static_cast<uint8_t>(~0x20u);
-    m_fUnk1FC0 = static_cast<float>(rnd) * Core::StaticRef<float>(0x00EBE17C) * 6.0f + 2.0f;
+    m_fUnk1FC0 = static_cast<float>(rnd) * 3.05185094e-05f * 6.0f + 2.0f;
 
     m_fCurrentHeading = 0.0f;
     m_fCurrentPitch   = 0.0f;
@@ -230,8 +230,8 @@ void CHeli::SetupDoors()
         ++BaseField<int32_t>(0x0FDC);
     };
 
-    if (getBoneTable()[5] > -1) addDoor(5, Core::StaticRef<float>(0x00D6B3A4), 0.0f, 0x10002u);
-    if (getBoneTable()[7] > -1) addDoor(7, Core::StaticRef<float>(0x00D6B3A0), 0.0f, 0x10002u);
+    if (getBoneTable()[5] > -1) addDoor(5, (-1.2566371f), 0.0f, 0x10002u);
+    if (getBoneTable()[7] > -1) addDoor(7, 1.2566371f, 0.0f, 0x10002u);
     if (getBoneTable()[6] > -1) addDoor(6, -1.0f, 0.0f, 4u);
     if (getBoneTable()[8] > -1) addDoor(8, -1.0f, 0.0f, 4u);
 }
@@ -656,7 +656,7 @@ bool CHeli::ProcessControl()
     {
         float chance = Core::StaticRef<float>(0x011DDE7C) * 0.1f;
         if (bTrackingPlayer) chance *= 2.0f;
-        if (chance > static_cast<float>(Core::Hook::Call<int>(0x00D0D21A)) * Core::StaticRef<float>(0x00EBE17C))
+        if (chance > static_cast<float>(Core::GameCRT::Rand()) * 3.05185094e-05f)
             Core::Hook::CallMethod<void>(0x00A53E40, reinterpret_cast<void*>(Core::Rebase(0x01661CE0)), 21, static_cast<CEntity*>(this));
     }
 
@@ -764,23 +764,23 @@ void CHeli::UpdateSearchlight()
     }
 
     auto* noiseF = reinterpret_cast<float*>(m_searchlightNoise);
-    noiseF[0x50 / 4] = Core::StaticRef<float>(0x00D529C4);
-    noiseF[0x54 / 4] = Core::StaticRef<float>(0x00D529C4);
-    noiseF[0x58 / 4] = Core::StaticRef<float>(0x00DAFA18);
-    noiseF[0x60 / 4] = Core::StaticRef<float>(0x00D7D630);
-    noiseF[0x64 / 4] = Core::StaticRef<float>(0x00D7D630);
-    noiseF[0x68 / 4] = Core::StaticRef<float>(0x00D58488);
+    noiseF[0x50 / 4] = 0.0199999996f;
+    noiseF[0x54 / 4] = 0.0199999996f;
+    noiseF[0x58 / 4] = 0.00999999978f;
+    noiseF[0x60 / 4] = 0.000199999995f;
+    noiseF[0x64 / 4] = 0.000199999995f;
+    noiseF[0x68 / 4] = 9.99999975e-05f;
     noiseF[0x80 / 4] = 1.0f; noiseF[0x84 / 4] = 1.0f; noiseF[0x88 / 4] = 1.0f;
-    noiseF[0x90 / 4] = Core::StaticRef<float>(0x00D796E4);
+    noiseF[0x90 / 4] = 0.300000012f;
     noiseF[0x94 / 4] = 1.0f;
-    noiseF[0x98 / 4] = Core::StaticRef<float>(0x00D50410);
-    noiseF[0x9C / 4] = Core::StaticRef<float>(0x00DCB2AC);
+    noiseF[0x98 / 4] = 80.0f;
+    noiseF[0x9C / 4] = 0.00100000005f;
     Core::Hook::CallMethod<void>(0x0098D4F0, m_searchlightNoise, 75.0f);
 
-    const float rInv = Core::StaticRef<float>(0x00EBE17C);
-    const float j1 = static_cast<float>(Core::Hook::Call<int>(0x00D0D21A)) * rInv * 0.19999999f + 0.80000001f;
-    const float j2 = static_cast<float>(Core::Hook::Call<int>(0x00D0D21A)) * rInv * 0.19999999f + 0.80000001f;
-    const float j3 = static_cast<float>(Core::Hook::Call<int>(0x00D0D21A)) * rInv * 0.19999999f + 0.80000001f;
+    const float rInv = 3.05185094e-05f;
+    const float j1 = static_cast<float>(Core::GameCRT::Rand()) * rInv * 0.19999999f + 0.80000001f;
+    const float j2 = static_cast<float>(Core::GameCRT::Rand()) * rInv * 0.19999999f + 0.80000001f;
+    const float j3 = static_cast<float>(Core::GameCRT::Rand()) * rInv * 0.19999999f + 0.80000001f;
 
     const float finalX = m_fSearchlightTargetX + (noiseF[8] * j1 + noiseF[4] * j2 + noiseF[0] * j3);
     const float finalY = m_fSearchlightTargetY + (noiseF[9] * j1 + noiseF[5] * j2 + noiseF[1] * j3);
@@ -808,12 +808,12 @@ void CHeli::ProcessVehicleControl()
         }
         else
         {
-            const float dt = Core::StaticRef<float>(0x011DDE7C), rInv = Core::StaticRef<float>(0x00EBE17C);
+            const float dt = Core::StaticRef<float>(0x011DDE7C), rInv = 3.05185094e-05f;
             m_fThrottleControl = 0.75f;
             const float signYaw = (m_fYawControl > 0.0f) ? 1.0f : -1.0f;
-            m_fYawControl   = std::clamp(m_fYawControl   + ((static_cast<float>(Core::Hook::Call<int>(0x00D0D21A)) * rInv * 1.5f - 0.5f) * signYaw) * dt * 2.0f, -10.0f, 10.0f);
-            m_fPitchControl = std::clamp(m_fPitchControl + (static_cast<float>(Core::Hook::Call<int>(0x00D0D21A)) * rInv * 2.0f - 1.0f) * dt * 5.0f, -10.0f, 10.0f);
-            m_fRollControl  = std::clamp(m_fRollControl  + (static_cast<float>(Core::Hook::Call<int>(0x00D0D21A)) * rInv * 2.0f - 1.0f) * dt * 5.0f, -10.0f, 10.0f);
+            m_fYawControl   = std::clamp(m_fYawControl   + ((static_cast<float>(Core::GameCRT::Rand()) * rInv * 1.5f - 0.5f) * signYaw) * dt * 2.0f, -10.0f, 10.0f);
+            m_fPitchControl = std::clamp(m_fPitchControl + (static_cast<float>(Core::GameCRT::Rand()) * rInv * 2.0f - 1.0f) * dt * 5.0f, -10.0f, 10.0f);
+            m_fRollControl  = std::clamp(m_fRollControl  + (static_cast<float>(Core::GameCRT::Rand()) * rInv * 2.0f - 1.0f) * dt * 5.0f, -10.0f, 10.0f);
         }
     }
 }
@@ -838,7 +838,7 @@ void CHeli::ProcessHeliPhysics(float fTimeStep)
                 {
                     const float depth = waterZ - bottomZ;
                     const auto* boundMin3 = CallVTable<const float*>(this, 0x60);
-                    const float ratio = std::min(depth / Core::Hook::Call<float>(0x00424C00, boundMin3[2]), 1.5f);
+                    const float ratio = std::min(depth / std::fabs(boundMin3[2]), 1.5f);
                     const float drag = CallVTable<float>(CEntity::GetPhArchetype(), 0x24) * ratio * -10.0f;
                     const auto* up = reinterpret_cast<const float*>(Core::Rebase(0x0108A330));
                     const float force[3] = { up[0] * drag, up[1] * drag, up[2] * drag };
@@ -936,8 +936,8 @@ void CHeli::ProcessHeliPhysics(float fTimeStep)
     {
         float velBuf[4] = {};
         if (std::fabs(CallVTable<const float*>(this, 0xEC, velBuf)[0]) > 1.0f
-            || Core::Hook::Call<float>(0x00424C00, CallVTable<const float*>(this, 0xEC, velBuf)[1]) > 1.0f
-            || Core::Hook::Call<float>(0x00424C00, CallVTable<const float*>(this, 0xEC, velBuf)[2]) > 1.0f)
+            || std::fabs(CallVTable<const float*>(this, 0xEC, velBuf)[1]) > 1.0f
+            || std::fabs(CallVTable<const float*>(this, 0xEC, velBuf)[2]) > 1.0f)
         {
             bRunFlight = true;
         }
@@ -991,7 +991,7 @@ int CHeli::RenderWhiteNavLight(int boneSlot, bool bOn, bool bTopLight, float fDi
     const float upOffset = bTopLight ? 0.75f : 0.0f;
     const auto* m = BaseField<const float*>(0x0020);
     const float dirDown[4] = { -m[8], -m[9], -m[10], 0.0f }, dirFwd[4] = { m[4], m[5], m[6], 0.0f };
-    const float color[4]   = { 1.0f, 1.0f, Core::StaticRef<float>(0x00D6B3B4), 0.0f };
+    const float color[4]   = { 1.0f, 1.0f, 0.784313738f, 0.0f };
     const float lightPos[3] = { bonePos[0] + m[8] * upOffset, bonePos[1] + m[9] * upOffset, bonePos[2] + m[10] * upOffset };
 
     return Core::Hook::Call<int>(
@@ -1187,15 +1187,15 @@ CHeli* __cdecl CHeli::SpawnPoliceHeli(CEntity* pTarget, int modelIndex)
     const float baseX = tgtMat[12], baseY = tgtMat[13];
     float baseZ = tgtMat[14];
 
-    const uint32_t rByte = static_cast<uint32_t>(Core::Hook::Call<int>(0x00D0D21A)) & 0xFFu;
-    float angle = static_cast<float>(rByte) * Core::StaticRef<float>(0x00D6B3C4);
+    const uint32_t rByte = static_cast<uint32_t>(Core::GameCRT::Rand()) & 0xFFu;
+    float angle = static_cast<float>(rByte) * 0.0245312508f;
     float spawnX = static_cast<float>(std::cos(static_cast<double>(angle))) * 250.0f + baseX;
     float spawnY = static_cast<float>(std::sin(static_cast<double>(angle))) * 250.0f + baseY;
 
     if (spawnX < -3000.0f || spawnX > 3000.0f || spawnY < -3000.0f || spawnY > 3000.0f)
     {
         const auto* tgtMat2 = *reinterpret_cast<const float* const*>(reinterpret_cast<const uint8_t*>(pTarget) + 0x20);
-        angle += Core::StaticRef<float>(0x00EBDFF0);
+        angle += 3.14159274f;
         baseZ = tgtMat2[14];
         spawnX = static_cast<float>(std::cos(static_cast<double>(angle))) * 250.0f + tgtMat2[12];
         spawnY = static_cast<float>(std::sin(static_cast<double>(angle))) * 250.0f + tgtMat2[13];
@@ -1253,7 +1253,7 @@ CHeli* __cdecl CHeli::SpawnPoliceHeli(CEntity* pTarget, int modelIndex)
 
         Core::Hook::CallMethod<void>(0x00AEA890, heliBytes + 0x260, 1);
         pHeli->SetEngineOrBurnoutState(true);
-        pHeli->m_fMainRotorSpeed = Core::StaticRef<float>(0x00EBE140);
+        pHeli->m_fMainRotorSpeed = 0.660000026f;
         *reinterpret_cast<uint16_t*>(heliBytes + 0x1110) = 10000u;
         *reinterpret_cast<int32_t*>(heliBytes + 0x12EC)  = -1;
     }
@@ -1870,7 +1870,7 @@ void CHeli::ProcessDriverInputs(CPed* pDriver)
     {
         float velBuf[4] = {};
         const float vz = CallVTable<const float*>(this, 0xEC, velBuf)[2];
-        hoverThrottle = std::clamp(1.0f - vz * 0.2f, 0.0f, 1.0f) * Core::StaticRef<float>(0x00EBE688);
+        hoverThrottle = std::clamp(1.0f - vz * 0.2f, 0.0f, 1.0f) * 0.980000019f;
     }
 
     float targetThrottle = hoverThrottle;
@@ -1913,7 +1913,7 @@ void CHeli::ProcessDriverInputs(CPed* pDriver)
             m_nLastKbPitchTimeMs = nowMs;
             float rate = 180.0f;
             if (std::fabs(m_fKbPitchAccum) > 0.5f && bFromMouse)
-                rate = 540.0f - (2.0f * (1.0f - Core::Hook::Call<float>(0x00424C00, m_fKbPitchAccum))) * 360.0f + 180.0f;
+                rate = 540.0f - (2.0f * (1.0f - std::fabs(m_fKbPitchAccum))) * 360.0f + 180.0f;
             m_fKbPitchAccum = std::clamp(m_fKbPitchAccum + (rate * 0.011111111f) * pitchDelta * dt, -0.77777779f, 0.77777779f);
         }
         const bool recenterBtn = static_cast<uint8_t>(pPad[0x293E] ^ pPad[0x293C]) > 0x7Fu;
@@ -2032,7 +2032,7 @@ int CHeli::PreRender()
         && Core::StaticRef<intptr_t>(0x010E1984) == -1
         && Core::StaticRef<int32_t>(0x00F0E4A0) != 18)
     {
-        const float twoPi = Core::StaticRef<float>(0x00EBDEE4), negTwoPi = Core::StaticRef<float>(0x00EBE3A8);
+        const float twoPi = 6.28318548f, negTwoPi = (-6.28318548f);
         m_fMainRotorAngle -= m_fMainRotorSpeed * Core::StaticRef<float>(0x00F22270) * 0.029999999f;
         while (m_fMainRotorAngle < negTwoPi) m_fMainRotorAngle += twoPi;
         m_fTailRotorAngle -= m_fMainRotorSpeed * Core::StaticRef<float>(0x00F2226C) * 0.029999999f;

@@ -298,7 +298,7 @@ void __thiscall CAutomobile::TriggerHorn(bool bForce)
         return;
     }
 
-    const uint8 r = Core::Hook::Call<uint8>(0xD0D21A);
+    const uint8 r = static_cast<uint8>(Core::GameCRT::Rand());
     const uint8 newCd = static_cast<uint8>((r & 0x7Fu) - 0x6Au);
     m_nVehUnk1341 = newCd;
     if ((newCd & 7u) < 4u)
@@ -327,7 +327,7 @@ CAutomobile* __thiscall CAutomobile::Ctor(int32 createdBy)
     for (int32 i = 0; i < 6; ++i)
         Core::Hook::CallMethod<void>(0xA5DC70, &m_aDoors[i * 0x34]);
 
-    const float fOne = Core::StaticRef<float>(0xD50398);
+    const float fOne = 1.0f;
     m_nVehicleType = 0;
     m_nAutoUnk1350 = 0;
     m_fHydraulicPhase = 0.0f;
@@ -349,11 +349,11 @@ CAutomobile* __thiscall CAutomobile::Ctor(int32 createdBy)
     m_pDummyConstraint = nullptr;
     m_nAutoUnk14F8 = 0;
     m_nVehUnkFDC = 0;
-    m_fAutoUnk14C0 = Core::StaticRef<float>(0xDB3B40);
+    m_fAutoUnk14C0 = 20.0f;
     m_fAutoUnk14DC = 0.0f;
     m_fGroundZOffset = 0.0f;
     m_fAutoUnk14E8 = 0.0f;
-    m_fAutoUnk14EC = Core::StaticRef<float>(0xDCE034);
+    m_fAutoUnk14EC = 0.0500000007f;
     m_fAutoUnk14F0 = 0.0f;
     m_fWaterSubmergeDepth = 0.0f;
     return this;
@@ -374,7 +374,7 @@ void __thiscall CAutomobile::SetModelIndex(int32 modelIndex)
     Core::Hook::CallMethod<void>(0x9D45E0, this, modelIndex);
 
     const bool isTaxi = Core::Hook::Call<bool>(0x905A80, static_cast<int32>(m_nModelIndex), 0x18);
-    if (isTaxi && (static_cast<float>(Core::Hook::Call<int32>(0xD0D21A)) * Core::StaticRef<float>(0xEBE17C)) < Core::StaticRef<float>(0xEBDFB8))
+    if (isTaxi && (static_cast<float>(Core::GameCRT::Rand()) * 3.05185094e-05f) < 0.649999976f)
         m_nAutoFlags14C4 |= 1u;
     else
         m_nAutoFlags14C4 &= ~1u;
@@ -471,7 +471,7 @@ void __thiscall CAutomobile::ProcessPlayerProximityAlarm()
     const float dx = pVehPos[0] - pSelfPos[0];
     const float dy = pVehPos[1] - pSelfPos[1];
     const float dz = pVehPos[2] - pSelfPos[2];
-    if (dx * dx + dy * dy + dz * dz >= Core::StaticRef<float>(0xD5D694))
+    if (dx * dx + dy * dy + dz * dz >= 400.0f)
         return;
 
     uint8* pPlayerPed = Core::Hook::Call<uint8*>(0x817F40);
@@ -639,8 +639,8 @@ void __thiscall CAutomobile::FinalizeConvertFromDummy()
 
     const float speedSq = vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2];
     m_pPhysicsInst = m_pFragInstE14;
-    if (speedSq < Core::StaticRef<float>(0xEBE080))
-        vel[2] -= Core::StaticRef<float>(0xDCB2A8);
+    if (speedSq < 100000000.0f)
+        vel[2] -= 0.200000003f;
 
     Core::Hook::CallMethod<void>(0xA47750, this, vel);
     Core::Hook::CallMethod<void>(0xA47840, this, angVel);
@@ -690,13 +690,13 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
         pAuto = Core::StaticRef<CAutomobile*>(0x16D6968);
 
         const float velXYsq = pVel[0] * pVel[0] + pVel[1] * pVel[1];
-        if (velXYsq >= Core::StaticRef<float>(0xDCB7C0))
+        if (velXYsq >= 2.25f)
         {
             FieldAt<uint32>(pAuto, 0xF34) = 0;
         }
         else
         {
-            const float deltaMs = Core::StaticRef<float>(0x11DDE7C) * Core::StaticRef<float>(0xDAF864);
+            const float deltaMs = Core::StaticRef<float>(0x11DDE7C) * 1000.0f;
             FieldAt<uint32>(pAuto, 0xF34) += static_cast<uint32>(static_cast<int64>(deltaMs));
         }
     }
@@ -720,7 +720,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
         FieldAt<uint8>(pAuto, 0xF64) &= 0x7Fu;
         FieldAt<float>(pAuto, 0x10D8) = 0.0f;
         FieldAt<float>(pAuto, 0x10C8) = 0.0f;
-        FieldAt<float>(pAuto, 0x10CC) = Core::StaticRef<float>(0xD5AFD8);
+        FieldAt<float>(pAuto, 0x10CC) = 0.0949999988f;
         FieldAt<uint32>(pAuto, 0xE8C) = 0;
         FieldAt<uint32>(pAuto, 0xE88) = Core::StaticRef<uint32>(0x11DDE74);
         FieldAt<uint32>(pAuto, 0xF30) = 0;
@@ -760,10 +760,10 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
     {
         fGas = 0.0f;
         fSteer = 0.0f;
-        fBrake = Core::StaticRef<float>(0xDCB2A8);
+        fBrake = 0.200000003f;
         bHandBrake = 0;
 
-        const float radius = Core::StaticRef<float>(0xD644BC);
+        const float radius = 270.0f;
         const float* pMat = reinterpret_cast<const float*>(pAuto->m_pMatrix);
         const float posX = pMat[0x30 / 4];
         const float posY = pMat[0x34 / 4];
@@ -821,7 +821,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             fGas = 0.0f;
             fSteer = 0.0f;
             bHandBrake = 0;
-            fBrake = Core::StaticRef<float>(0xDCB2A8);
+            fBrake = 0.200000003f;
             if (Core::StaticRef<uint32>(0x11DDE74) > FieldAt<uint32>(pAI, 0x10))
             {
                 pAI[0x2A] = 0;
@@ -833,7 +833,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             fGas = 0.0f;
             fSteer = 0.0f;
             bHandBrake = 0;
-            fBrake = Core::StaticRef<float>(0xD50398);
+            fBrake = 1.0f;
             if (Core::StaticRef<uint32>(0x11DDE74) > FieldAt<uint32>(pAI, 0x10))
             {
                 pAI[0x2A] = 0;
@@ -844,7 +844,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
         case 3:
         {
             Core::Hook::Call<void>(0xBFB6A0, pAuto, &fSteer, &fGas, &fBrake, &bHandBrake, pAI);
-            fSteer = Core::StaticRef<float>(0xEBDED0) - fSteer;
+            fSteer = (-0.0f) - fSteer;
             pAuto = Core::StaticRef<CAutomobile*>(0x16D6968);
             bHandBrake = 0;
 
@@ -853,7 +853,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             float dir[3];
             if ((FieldAt<uint8>(pAuto, 0xEC3) & 1u) != 0)
             {
-                const float z0 = Core::StaticRef<float>(0xEBDED0);
+                const float z0 = (-0.0f);
                 dir[0] = z0 - pFwd[0];
                 dir[1] = z0 - pFwd[1];
                 dir[2] = z0 - pFwd[2];
@@ -870,17 +870,17 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             pAuto = Core::StaticRef<CAutomobile*>(0x16D6968);
 
             const float dot = pVel[1] * dir[1] + pVel[2] * dir[2] + dir[0] * pVel[0];
-            if (dot > Core::StaticRef<float>(0xDCB2A4))
+            if (dot > 2.0f)
             {
                 fGas = 0.0f;
-                fBrake = Core::StaticRef<float>(0xDCC5F4);
+                fBrake = 0.75f;
             }
             else
             {
-                fGas = Core::StaticRef<float>(0xD6D8DC);
+                fGas = (-0.75f);
                 fBrake = 0.0f;
                 if ((FieldAt<uint8>(pAuto, 0xEC3) & 1u) != 0)
-                    fGas = Core::StaticRef<float>(0xDCC5F4);
+                    fGas = 0.75f;
             }
 
             if (Core::StaticRef<uint32>(0x11DDE74) > FieldAt<uint32>(pAI, 0x10))
@@ -892,7 +892,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
         }
 
         case 13:
-            fGas = Core::StaticRef<float>(0xD6D8DC);
+            fGas = (-0.75f);
             fBrake = 0.0f;
             bHandBrake = 0;
             fSteer = Core::Hook::Call<float>(0xBEC0E0, pAuto);
@@ -909,7 +909,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             break;
 
         case 14:
-            fGas = Core::StaticRef<float>(0xD6D8DC);
+            fGas = (-0.75f);
             fBrake = 0.0f;
             bHandBrake = 0;
             fSteer = -Core::Hook::Call<float>(0xBEC0E0, pAuto);
@@ -959,11 +959,11 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             alignas(16) float velBuf[4]{};
             const float* pVel = CallGetVelocity(pAuto, velBuf);
             const float spdXY = std::sqrt(pVel[0] * pVel[0] + pVel[1] * pVel[1]);
-            if (spdXY > Core::StaticRef<float>(0xD50960))
+            if (spdXY > 15.0f)
             {
                 fSteer = 0.0f;
                 fGas = 0.0f;
-                fBrake = Core::StaticRef<float>(0xD50398);
+                fBrake = 1.0f;
                 bHandBrake = 0;
             }
             else
@@ -973,7 +973,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
                 fSteer = Core::Hook::Call<float>(0xBEC0E0, pAuto);
                 fGas = 0.0f;
                 fBrake = 0.0f;
-                if (Core::StaticRef<float>(0xDCE03C) > spdXY)
+                if (0.5f > spdXY)
                     pAI[0x2A] = 0;
             }
             if (Core::StaticRef<uint32>(0x11DDE74) > FieldAt<uint32>(pAI, 0x10))
@@ -987,11 +987,11 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             alignas(16) float velBuf[4]{};
             const float* pVel = CallGetVelocity(pAuto, velBuf);
             const float spdXY = std::sqrt(pVel[0] * pVel[0] + pVel[1] * pVel[1]);
-            if (spdXY > Core::StaticRef<float>(0xD50960))
+            if (spdXY > 15.0f)
             {
                 fSteer = 0.0f;
                 fGas = 0.0f;
-                fBrake = Core::StaticRef<float>(0xD50398);
+                fBrake = 1.0f;
                 bHandBrake = 0;
             }
             else
@@ -1001,7 +1001,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
                 fSteer = -Core::Hook::Call<float>(0xBEC0E0, pAuto);
                 fGas = 0.0f;
                 fBrake = 0.0f;
-                if (Core::StaticRef<float>(0xDCE03C) > spdXY)
+                if (0.5f > spdXY)
                     pAI[0x2A] = 0;
             }
             if (Core::StaticRef<uint32>(0x11DDE74) > FieldAt<uint32>(pAI, 0x10))
@@ -1015,11 +1015,11 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             alignas(16) float velBuf[4]{};
             const float* pVel = CallGetVelocity(pAuto, velBuf);
             const float spdXY = std::sqrt(pVel[0] * pVel[0] + pVel[1] * pVel[1]);
-            if (spdXY > Core::StaticRef<float>(0xD50960))
+            if (spdXY > 15.0f)
             {
                 fSteer = 0.0f;
                 fGas = 0.0f;
-                fBrake = Core::StaticRef<float>(0xD50398);
+                fBrake = 1.0f;
                 bHandBrake = 0;
             }
             else
@@ -1028,7 +1028,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
                 fGas = 0.0f;
                 fBrake = 0.0f;
                 bHandBrake = 1;
-                if (Core::StaticRef<float>(0xDCE03C) > spdXY)
+                if (0.5f > spdXY)
                     pAI[0x2A] = 0;
             }
             if (Core::StaticRef<uint32>(0x11DDE74) > FieldAt<uint32>(pAI, 0x10))
@@ -1040,7 +1040,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
         case 7:
             bHandBrake = 0;
             fSteer = Core::Hook::Call<float>(0xBEC0E0, pAuto);
-            fGas = Core::StaticRef<float>(0xD50398);
+            fGas = 1.0f;
             fBrake = 0.0f;
             if (Core::StaticRef<uint32>(0x11DDE74) > FieldAt<uint32>(pAI, 0x10))
                 pAI[0x2A] = 0;
@@ -1050,7 +1050,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
         case 8:
             bHandBrake = 0;
             fSteer = -Core::Hook::Call<float>(0xBEC0E0, pAuto);
-            fGas = Core::StaticRef<float>(0xD50398);
+            fGas = 1.0f;
             fBrake = 0.0f;
             if (Core::StaticRef<uint32>(0x11DDE74) > FieldAt<uint32>(pAI, 0x10))
                 pAI[0x2A] = 0;
@@ -1060,7 +1060,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
         case 9:
             bHandBrake = 0;
             fSteer = 0.0f;
-            fGas = Core::StaticRef<float>(0xDCE03C);
+            fGas = 0.5f;
             fBrake = 0.0f;
             if (Core::StaticRef<uint32>(0x11DDE74) > FieldAt<uint32>(pAI, 0x10))
                 pAI[0x2A] = 0;
@@ -1072,19 +1072,19 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
         case 21:
         {
             bHandBrake = 0;
-            float steerVal = Core::StaticRef<float>(0xEBDFC4);
+            float steerVal = (-0.25f);
             if (pAI[0x2A] == 0x0B || pAI[0x2A] == 0x15)
-                steerVal = Core::StaticRef<float>(0xD50964);
+                steerVal = 0.25f;
             fSteer = steerVal;
             fGas = 0.0f;
-            fBrake = Core::StaticRef<float>(0xDCB2AC);
+            fBrake = 0.00100000005f;
 
             const uint32 now = Core::StaticRef<uint32>(0x11DDE74);
             if (now > FieldAt<uint32>(pAI, 0x10) - 0x4E2u)
-                fSteer = Core::StaticRef<float>(0xEBDED0) - steerVal;
+                fSteer = (-0.0f) - steerVal;
 
             if (pAI[0x2A] == 0x15 || pAI[0x2A] == 0x14)
-                fBrake = Core::StaticRef<float>(0xD796E4);
+                fBrake = 0.300000012f;
 
             if (now > FieldAt<uint32>(pAI, 0x10))
             {
@@ -1106,20 +1106,20 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             bHandBrake = 0;
             fGas = 0.0f;
             const uint32 now = Core::StaticRef<uint32>(0x11DDE74);
-            fBrake = (now > FieldAt<uint32>(pAI, 0x10)) ? Core::StaticRef<float>(0xD50398) : 0.0f;
+            fBrake = (now > FieldAt<uint32>(pAI, 0x10)) ? 1.0f : 0.0f;
 
             const float curSteer = FieldAt<float>(pAuto, 0x10D8);
-            const float step = Core::StaticRef<float>(0x11DDE7C) * Core::StaticRef<float>(0xEBDFB4);
+            const float step = Core::StaticRef<float>(0x11DDE7C) * 2.5f;
             if (curSteer > 0.0f)
             {
                 const float next = curSteer + step;
-                const float maxS = Core::StaticRef<float>(0xDCE03C);
+                const float maxS = 0.5f;
                 fSteer = (next > maxS) ? maxS : next;
             }
             else
             {
                 const float next = curSteer - step;
-                const float minS = Core::StaticRef<float>(0xDCC5DC);
+                const float minS = (-0.5f);
                 fSteer = (minS > next) ? minS : next;
             }
 
@@ -1138,14 +1138,14 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             alignas(16) float velBuf[4]{};
             const float* pVel = CallGetVelocity(pAuto, velBuf);
             const float dot = Core::Hook::Call<float>(0x458850, pVel, pFwd);
-            if (dot > Core::StaticRef<float>(0xDC9290))
+            if (dot > 0.100000001f)
             {
                 fGas = 0.0f;
-                fBrake = Core::StaticRef<float>(0xDCE03C);
+                fBrake = 0.5f;
             }
             else
             {
-                fGas = (pAI[0x2A] == 0x1C) ? Core::StaticRef<float>(0xEBDED4) : Core::StaticRef<float>(0xDCC5DC);
+                fGas = (pAI[0x2A] == 0x1C) ? (-1.0f) : (-0.5f);
                 fBrake = 0.0f;
             }
 
@@ -1159,10 +1159,10 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
         {
             bHandBrake = 0;
             fSteer = FieldAt<float>(pAuto, 0x10D8);
-            fGas = Core::StaticRef<float>(0xD50398);
+            fGas = 1.0f;
             fBrake = 0.0f;
 
-            const float scale = Core::StaticRef<float>(0x11DDE7C) * Core::StaticRef<float>(0xDCC5F8);
+            const float scale = Core::StaticRef<float>(0x11DDE7C) * 0.600000024f;
             alignas(16) float fwdBuf[4]{};
             const float* pFwd = Core::Hook::CallMethod<const float*>(0x873A10, pAuto, fwdBuf);
             const float dv0 = pFwd[0] * scale;
@@ -1209,7 +1209,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
             if ((FieldAt<uint8>(pWheel1, 0x164) & 1u) == 0)
             {
                 fGas = 0.0f;
-                const float minBrake = Core::StaticRef<float>(0xDCE034);
+                const float minBrake = 0.0500000007f;
                 if (minBrake > fBrake)
                     fBrake = minBrake;
             }
@@ -1219,7 +1219,7 @@ void __cdecl CAutomobile::UpdateCarAI(CAutomobile* pAuto)
     alignas(16) float velBuf[4]{};
     const float* pVel = CallGetVelocity(pAuto, velBuf);
     const float speedSq = pVel[1] * pVel[1] + pVel[2] * pVel[2] + pVel[0] * pVel[0];
-    const bool bSlow = Core::StaticRef<float>(0xD5A154) > speedSq;
+    const bool bSlow = 25.0f > speedSq;
 
     pAuto = Core::StaticRef<CAutomobile*>(0x16D6968);
     const uint8 valEBE = FieldAt<uint8>(pAuto, 0xEBE);
@@ -1360,7 +1360,7 @@ void __thiscall CAutomobile::InitWheels()
             flags |= 0x10000u;
 
         const float radius = FieldAt<float>(pModelInfo, 0x7C);
-        const float massMult = FieldAt<float>(pH, 0xCC) * Core::StaticRef<float>(0xD50964);
+        const float massMult = FieldAt<float>(pH, 0xCC) * 0.25f;
         uint8* pWheel = reinterpret_cast<uint8*>(m_nVehUnkFD0) + static_cast<int32>(m_nVehUnkFD4) * 0x170;
         Core::Hook::CallMethod<void>(0xB43260, pWheel, this, wheelId, radius, massMult, flags);
         ++m_nVehUnkFD4;
@@ -1388,7 +1388,7 @@ void __thiscall CAutomobile::InitWheels()
             flags |= 0x10000u;
 
         const float radius = FieldAt<float>(pModelInfo, 0x80);
-        const float massMult = FieldAt<float>(pH, 0xD0) * Core::StaticRef<float>(0xD50964);
+        const float massMult = FieldAt<float>(pH, 0xD0) * 0.25f;
         uint8* pWheel = reinterpret_cast<uint8*>(m_nVehUnkFD0) + static_cast<int32>(m_nVehUnkFD4) * 0x170;
         Core::Hook::CallMethod<void>(0xB43260, pWheel, this, wheelId, radius, massMult, flags);
         ++m_nVehUnkFD4;
@@ -1427,7 +1427,7 @@ void __thiscall CAutomobile::ProcessAirControlAndRollover(float /*fTimeStep*/)
         alignas(16) float vel[4]{};
         const float* pVel = CallGetVelocity(this, vel);
         const float speedSq = pVel[0] * pVel[0] + pVel[1] * pVel[1] + pVel[2] * pVel[2];
-        if (Core::StaticRef<float>(0xDB3B6C) > speedSq)
+        if (0.5f > speedSq)
             bLowSpeedAirOrRoll = true;
     }
 
@@ -1442,11 +1442,11 @@ void __thiscall CAutomobile::ProcessAirControlAndRollover(float /*fTimeStep*/)
         alignas(16) float angVel[4]{};
         const float* pAngVel = Core::Hook::CallMethod<const float*>(0xA478E0, this, angVel);
         const float dotRight = pRight[2] * pAngVel[2] + pRight[1] * pAngVel[1] + pRight[0] * pAngVel[0];
-        const float fOne = Core::StaticRef<float>(0xD50398);
-        const float fScale = bLowSpeedAirOrRoll ? Core::StaticRef<float>(0xDB3B5C) : fOne;
+        const float fOne = 1.0f;
+        const float fScale = bLowSpeedAirOrRoll ? 1.5f : fOne;
 
         if ((fOne > dotRight && 0.0f > fPitchInput)
-            || (dotRight > Core::StaticRef<float>(0xEBDED4) && fPitchInput > 0.0f))
+            || (dotRight > (-1.0f) && fPitchInput > 0.0f))
         {
             const float* pRight2 = reinterpret_cast<const float*>(m_pMatrix);
             alignas(16) float inertia[4]{};
@@ -1463,11 +1463,11 @@ void __thiscall CAutomobile::ProcessAirControlAndRollover(float /*fTimeStep*/)
         alignas(16) float angVel[4]{};
         const float* pAngVel = Core::Hook::CallMethod<const float*>(0xA478E0, this, angVel);
         const float dotFwd = pFwd[2] * pAngVel[2] + pFwd[1] * pAngVel[1] + pFwd[0] * pAngVel[0];
-        const float fOne = Core::StaticRef<float>(0xD50398);
-        const float fScale = bLowSpeedAirOrRoll ? Core::StaticRef<float>(0xDB3B60) : fOne;
+        const float fOne = 1.0f;
+        const float fScale = bLowSpeedAirOrRoll ? 3.0f : fOne;
 
         if ((fOne > dotFwd && 0.0f > fSteerInput)
-            || (dotFwd > Core::StaticRef<float>(0xEBDED4) && fSteerInput > 0.0f))
+            || (dotFwd > (-1.0f) && fSteerInput > 0.0f))
         {
             const float* pFwd2 = reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(m_pMatrix) + 0x10);
             alignas(16) float inertia[4]{};
@@ -1488,19 +1488,19 @@ void __thiscall CAutomobile::ProcessAirControlAndRollover(float /*fTimeStep*/)
         const float dotUp = Core::Hook::Call<float>(0x458850, pAngVel, pUp);
 
         if ((1.0f > dotUp && 0.0f > fSteerInput)
-            || (dotUp > Core::StaticRef<float>(0xEBDED4) && fSteerInput > 0.0f))
+            || (dotUp > (-1.0f) && fSteerInput > 0.0f))
         {
             const float* pUp2 = reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(m_pMatrix) + 0x20);
             alignas(16) float inertia[4]{};
             const float* pInertia = Core::Hook::CallMethod<const float*>(0x8B83C0, this, inertia);
-            const float mag = pInertia[2] * fSteerInput * Core::StaticRef<float>(0xDB3B58);
+            const float mag = pInertia[2] * fSteerInput * (-1.29999995f);
             alignas(16) float torque[4] = { pUp2[0] * mag, pUp2[1] * mag, pUp2[2] * mag, 0.0f };
             Core::Hook::CallMethod<void>(0x9C71C0, this, torque);
         }
         return;
     }
 
-    const float fThresh = Core::StaticRef<float>(0xD85DB0);
+    const float fThresh = 0.899999976f;
     const uint8 flagsF64 = FieldAt<uint8>(this, 0xF64);
     if (FieldAt<float>(this, 0x10C8) > fThresh
         && FieldAt<float>(this, 0x10CC) > fThresh
@@ -1513,14 +1513,14 @@ void __thiscall CAutomobile::ProcessAirControlAndRollover(float /*fTimeStep*/)
         const float* pAngVel = Core::Hook::CallMethod<const float*>(0xA478E0, this, angVel);
         const float dotUp = Core::Hook::Call<float>(0x458850, pAngVel, pUp);
 
-        if ((Core::StaticRef<float>(0xDB3B6C) > dotUp && 0.0f > fSteerInput)
-            || (dotUp > Core::StaticRef<float>(0xDCC5DC) && fSteerInput > 0.0f))
+        if ((0.5f > dotUp && 0.0f > fSteerInput)
+            || (dotUp > (-0.5f) && fSteerInput > 0.0f))
         {
             const float* pUp2 = reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(m_pMatrix) + 0x20);
             alignas(16) float inertia[4]{};
             const float* pInertia = Core::Hook::CallMethod<const float*>(0x8B83C0, this, inertia);
             const uint8* pHandling = FieldAt<const uint8*>(this, 0xE18);
-            const float mag = pInertia[2] * FieldAt<float>(pHandling, 0x8C) * fSteerInput * Core::StaticRef<float>(0xDB3B68);
+            const float mag = pInertia[2] * FieldAt<float>(pHandling, 0x8C) * fSteerInput * (-2.5f);
             alignas(16) float torque[4] = { pUp2[0] * mag, pUp2[1] * mag, pUp2[2] * mag, 0.0f };
             Core::Hook::CallMethod<void>(0x9C71C0, this, torque);
         }
@@ -1535,7 +1535,7 @@ void __thiscall CAutomobile::BlowUpCarCutSceneNoExtras(int32 bNoCamShake, int32 
 
     if (!bNoExtras)
     {
-        alignas(16) float impulse[4] = { 0.0f, 0.0f, Core::StaticRef<float>(0xDB3E0C), 0.0f };
+        alignas(16) float impulse[4] = { 0.0f, 0.0f, 6.5f, 0.0f };
         Core::Hook::CallMethod<void>(0xA47E40, this, impulse);
     }
 
@@ -1554,7 +1554,7 @@ void __thiscall CAutomobile::BlowUpCarCutSceneNoExtras(int32 bNoCamShake, int32 
         Core::Hook::CallMethod<void>(
             0x833EE0,
             GlobalAddr(0x11DC4B0),
-            Core::StaticRef<float>(0xD79274),
+            0.400000006f,
             pPos[0], pPos[1], pPos[2]);
     }
 
@@ -1598,7 +1598,7 @@ void __thiscall CAutomobile::BlowUpCarCutSceneNoExtras(int32 bNoCamShake, int32 
         static_cast<uint32>(bFlag),
         0,
         static_cast<uint32>(bAddExplosionFlag),
-        Core::StaticRef<float>(0xEBDED4),
+        (-1.0f),
         1,
         0,
         0,
@@ -1612,7 +1612,7 @@ void __thiscall CAutomobile::BlowUpCarCutSceneNoExtras(int32 bNoCamShake, int32 
 
     Core::Hook::CallMethod<void>(0x910470, GlobalAddr(0x13DD760), this, 0);
 
-    alignas(16) float upVec[4] = { 0.0f, 0.0f, Core::StaticRef<float>(0xD50398), 0.0f };
+    alignas(16) float upVec[4] = { 0.0f, 0.0f, 1.0f, 0.0f };
     Core::Hook::CallMethod<void>(
         0xA2A640,
         GlobalAddr(0x164B030),
@@ -1624,7 +1624,7 @@ void __thiscall CAutomobile::BlowUpCarCutSceneNoExtras(int32 bNoCamShake, int32 
         3,
         0,
         0,
-        Core::StaticRef<float>(0xEBE294),
+        999.0f,
         1.0f,
         0);
 }
@@ -1644,8 +1644,8 @@ void __thiscall CAutomobile::ProcessBlockedCarDialogue()
         if (FieldAt<uint8>(pPedModel, 0xEE) > 2u && (FieldAt<uint8>(pDriver, 0x2C) & 4u) == 0)
         {
             const float fChance = (Core::StaticRef<uint8>(0x168EA22) != 0)
-                ? Core::StaticRef<float>(0xDCA2A8)
-                : Core::StaticRef<float>(0xDCB2A8);
+                ? 0.800000012f
+                : 0.200000003f;
             const float fRand = Core::Hook::Call<float>(0x438960, 0.0f, 1.0f);
             if (fChance > fRand)
             {
@@ -1662,21 +1662,21 @@ void __thiscall CAutomobile::ProcessBlockedCarDialogue()
     const uint8 flagsF48 = FieldAt<uint8>(this, 0xF48);
     if ((flagsF48 & 4u) != 0)
     {
-        const float fRand = static_cast<float>(Core::Hook::Call<int32>(0xD0D21A)) * Core::StaticRef<float>(0xEBE17C);
+        const float fRand = static_cast<float>(Core::GameCRT::Rand()) * 3.05185094e-05f;
         uint8* pBlocker = FieldAt<uint8*>(this, 0xF5C);
         bool bSpoke = false;
 
         if (pBlocker != nullptr
             && (FieldAt<uint32>(pBlocker, 0x28) & 0x3C0u) == 0xC0u
             && m_nVehUnk133C > 0u
-            && Core::StaticRef<float>(0xDB3B6C) >= fRand)
+            && 0.5f >= fRand)
         {
             if (CallIsDummy(pBlocker))
             {
                 const float* myFwd = reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(m_pMatrix) + 0x10);
                 const float* blFwd = reinterpret_cast<const float*>(FieldAt<const uint8*>(pBlocker, 0x20) + 0x10);
                 const float dot = myFwd[2] * blFwd[2] + myFwd[1] * blFwd[1] + myFwd[0] * blFwd[0];
-                if (Core::StaticRef<float>(0xD5095C) > dot)
+                if ((-0.707000017f) > dot)
                     bSpoke = Core::Hook::CallMethod<bool>(0x4483E0, pBlocker, "GENERIC_INSULT", 0, 0, 0, 0x1F4, 0, 0, 1.0f, 0);
             }
             else
@@ -1685,18 +1685,18 @@ void __thiscall CAutomobile::ProcessBlockedCarDialogue()
             }
         }
 
-        if (fRand > Core::StaticRef<float>(0xDB3B6C) || !bSpoke)
+        if (fRand > 0.5f || !bSpoke)
         {
             uint8* pDrv = FieldAt<uint8*>(this, 0xFA0);
             const uint8* pSub21C = FieldAt<const uint8*>(pDrv, 0x21C);
             if (FieldAt<int32>(pSub21C, 0x12C) == 2
                 && Core::Hook::CallMethod<bool>(0x4D91E0, reinterpret_cast<uint8*>(this) + 0xF64))
             {
-                Core::Hook::CallMethod<void>(0x89E010, pDrv, "BLOCKED_IN_PURSUIT", Core::StaticRef<float>(0xDC9290), 0, 0);
+                Core::Hook::CallMethod<void>(0x89E010, pDrv, "BLOCKED_IN_PURSUIT", 0.100000001f, 0, 0);
             }
             else
             {
-                Core::Hook::CallMethod<void>(0x89E010, pDrv, "BLOCKED_PED", Core::StaticRef<float>(0xDC9290), 0, 0);
+                Core::Hook::CallMethod<void>(0x89E010, pDrv, "BLOCKED_PED", 0.100000001f, 0, 0);
             }
         }
         return;
@@ -1708,11 +1708,11 @@ void __thiscall CAutomobile::ProcessBlockedCarDialogue()
         if (FieldAt<int32>(pSub21C, 0x12C) == 2
             && Core::Hook::CallMethod<bool>(0x4D91E0, reinterpret_cast<uint8*>(this) + 0xF64))
         {
-            Core::Hook::CallMethod<void>(0x89E010, pDriver, "BLOCKED_IN_PURSUIT", Core::StaticRef<float>(0xDC9290), 0, 0);
+            Core::Hook::CallMethod<void>(0x89E010, pDriver, "BLOCKED_IN_PURSUIT", 0.100000001f, 0, 0);
         }
         else
         {
-            Core::Hook::CallMethod<void>(0x89E010, pDriver, "BLOCKED_VEHICLE", Core::StaticRef<float>(0xDC9290), 0, 0);
+            Core::Hook::CallMethod<void>(0x89E010, pDriver, "BLOCKED_VEHICLE", 0.100000001f, 0, 0);
         }
     }
 }
@@ -1755,7 +1755,7 @@ void __thiscall CAutomobile::ProcessAutoCloseDoors()
             return;
 
         float fRatio = 0.0f;
-        if (Core::StaticRef<float>(0xDAFA18) > FieldAt<float>(pDoor, 0x1C)
+        if (0.00999999978f > FieldAt<float>(pDoor, 0x1C)
             && Core::Hook::CallMethod<bool>(0xA5E400, pDoor, 0))
         {
             fRatio = 0.0f;
@@ -1764,7 +1764,7 @@ void __thiscall CAutomobile::ProcessAutoCloseDoors()
         else
         {
             const uint32 diff = Core::StaticRef<uint32>(0x11DDE74) - m_nDoorAutoCloseTimeMs + 500u;
-            fRatio = 1.0f - static_cast<float>(diff) * Core::StaticRef<float>(0xEBE4AC);
+            fRatio = 1.0f - static_cast<float>(diff) * 0.00200000009f;
         }
 
         Core::Hook::CallMethod<void>(0xA5DCC0, pDoor, fRatio, 0);
@@ -1780,9 +1780,9 @@ void __thiscall CAutomobile::InitDoors()
     FieldAt<void*>(this, 0xFD8) = m_aDoors;
     m_nVehUnkFDC = 0;
 
-    float fOpenAngle = Core::StaticRef<float>(0xD6B3A0);
+    float fOpenAngle = 1.2566371f;
     if (static_cast<int32>(m_nModelIndex) == Core::StaticRef<int32>(0x1230ACC))
-        fOpenAngle = Core::StaticRef<float>(0xDB3E18);
+        fOpenAngle = 1.44513273f;
 
     auto addDoor = [&](int32 boneMapOff, int32 doorId, float fAngle, uint32 flags)
     {
@@ -1796,17 +1796,17 @@ void __thiscall CAutomobile::InitDoors()
         ++m_nVehUnkFDC;
     };
 
-    addDoor(0x14, 5, Core::StaticRef<float>(0xEBDED0) - fOpenAngle, 0x10002u);
+    addDoor(0x14, 5, (-0.0f) - fOpenAngle, 0x10002u);
     addDoor(0x1C, 7, fOpenAngle, 0x10002u);
 
     fOpenAngle = ((m_nVehFlagsF65 & 4u) != 0)
-        ? Core::StaticRef<float>(0xD85DA8)
-        : Core::StaticRef<float>(0xD6B3A0);
+        ? 1.57079637f
+        : 1.2566371f;
 
-    addDoor(0x18, 6, Core::StaticRef<float>(0xEBDED0) - fOpenAngle, 0x10002u);
+    addDoor(0x18, 6, (-0.0f) - fOpenAngle, 0x10002u);
     addDoor(0x20, 8, fOpenAngle, 0x10002u);
-    addDoor(0x9C, 0x27, Core::StaticRef<float>(0xDB3E14), 0x200000u);
-    addDoor(0xA0, 0x28, Core::StaticRef<float>(0xDB3E10), 0x400000u);
+    addDoor(0x9C, 0x27, 0.942477882f, 0x200000u);
+    addDoor(0xA0, 0x28, (-0.942477882f), 0x400000u);
 }
 
 // 0xBFE480
@@ -1841,7 +1841,7 @@ void __thiscall CAutomobile::UpdateWheelBounds(void* pArg)
         if (minZ > z1) minZ = z1;
     }
 
-    const float half = Core::StaticRef<float>(0xDB3B6C);
+    const float half = 0.5f;
     m_vWheelBoxCenter[0] = (minX + maxX) * half;
     m_vWheelBoxCenter[1] = (minY + maxY) * half;
     m_vWheelBoxCenter[2] = (minZ + maxZ) * half;
@@ -1869,8 +1869,8 @@ bool __thiscall CAutomobile::ProcessControl()
 
     if ((FieldAt<uint8>(this, 0xF69) & 0x20u) != 0)
     {
-        const float r = static_cast<float>(Core::Hook::Call<int32>(0xD0D21A)) * Core::StaticRef<float>(0xEBE17C);
-        if (Core::StaticRef<float>(0xDC9290) > r)
+        const float r = static_cast<float>(Core::GameCRT::Rand()) * 3.05185094e-05f;
+        if (0.100000001f > r)
             FieldAt<uint8>(this, 0xF69) &= 0xDFu;
     }
 
@@ -2031,14 +2031,14 @@ void __thiscall CAutomobile::ProcessSpecialSystems()
             else
             {
                 float fAngularSpeed = 0.0f;
-                const float fMinPitch = Core::StaticRef<float>(0xDB3E1C);
-                const float fMaxPitch = Core::StaticRef<float>(0xEBE478);
+                const float fMinPitch = (-0.150000006f);
+                const float fMaxPitch = 0.785398185f;
 
                 if (Core::Hook::CallMethod<bool>(0x8332A0, GlobalAddr(0x11DC4B0), 2, 5, 0, 0))
                 {
-                    float fAimRate = Core::StaticRef<float>(0xDB3E24);
-                    alignas(16) float aimTarget[4] = { 0.0f, Core::StaticRef<float>(0xEB4E38), 0.0f, 0.0f };
-                    const float fOne = Core::StaticRef<float>(0xD50398);
+                    float fAimRate = 0.0872664675f;
+                    alignas(16) float aimTarget[4] = { 0.0f, 10000.0f, 0.0f, 0.0f };
+                    const float fOne = 1.0f;
                     alignas(16) float camMat[16] = {
                         fOne, 0.0f, 0.0f, 0.0f,
                         0.0f, fOne, 0.0f, 0.0f,
@@ -2055,9 +2055,9 @@ void __thiscall CAutomobile::ProcessSpecialSystems()
                         {
                             const int8 camMode = static_cast<int8>(FieldAt<uint8>(pCam, 0x22C));
                             if (camMode == 1)
-                                fAimRate = Core::StaticRef<float>(0xDB3E24);
+                                fAimRate = 0.0872664675f;
                             else if (camMode == 2 || camMode == 3)
-                                fAimRate = Core::StaticRef<float>(0xDB3E20);
+                                fAimRate = 0.0436332338f;
 
                             if (pCam + 0x10 != nullptr)
                                 pSrcMat = pCam + 0x10;
@@ -2069,8 +2069,8 @@ void __thiscall CAutomobile::ProcessSpecialSystems()
                     alignas(16) float euler[4]{};
                     Core::Hook::CallMethod<void>(0x94ED40, camMat, euler);
 
-                    const float fLimit = Core::StaticRef<float>(0xD79248);
-                    if (Core::Hook::Call<float>(0x424C00, euler[0]) > fLimit)
+                    const float fLimit = 1.22173047f;
+                    if (std::fabs(euler[0]) > fLimit)
                     {
                         const float fSign = Core::Hook::Call<float>(0x6001C0, euler[0]);
                         Core::Hook::CallMethod<void>(0x6ABEF0, camMat, fSign * fLimit - euler[0]);
@@ -2098,7 +2098,7 @@ void __thiscall CAutomobile::ProcessSpecialSystems()
                         aimTarget[1] = m[6] * dz + m[5] * dy + m[4] * dx;
                         aimTarget[2] = m[10] * dz + m[9] * dy + m[8] * dx;
 
-                        Core::Hook::CallMethod<void>(0xA4F460, this, aimTarget, Core::StaticRef<float>(0xDCB2A4));
+                        Core::Hook::CallMethod<void>(0xA4F460, this, aimTarget, 2.0f);
                         Core::Hook::CallMethod<void>(0xA4E940, this, aimTarget, 1.0f, fAimRate);
                     }
 
@@ -2110,8 +2110,8 @@ void __thiscall CAutomobile::ProcessSpecialSystems()
                     m_fAutoUnk14EC = curPitch;
 
                     const float dt = Core::StaticRef<float>(0x11DDE7C);
-                    const float yawRate = Core::Hook::Call<float>(0x424C00, prevYaw - m_fAutoUnk14E8) / (dt + dt);
-                    const float pitchRate = Core::Hook::Call<float>(0x424C00, prevPitch - curPitch) / dt;
+                    const float yawRate = std::fabs(prevYaw - m_fAutoUnk14E8) / (dt + dt);
+                    const float pitchRate = std::fabs(prevPitch - curPitch) / dt;
                     fAngularSpeed = (yawRate > pitchRate) ? yawRate : pitchRate;
                     if (fAngularSpeed > fOne)
                         fAngularSpeed = fOne;
@@ -2167,7 +2167,7 @@ void __thiscall CAutomobile::ProcessSpecialSystems()
                                 0,
                                 0,
                                 0,
-                                Core::StaticRef<float>(0xEBDED4));
+                                (-1.0f));
                         }
                     }
                 }
@@ -2193,7 +2193,7 @@ void __thiscall CAutomobile::ProcessSpecialSystems()
         alignas(16) float vel[4]{};
         const float* pVel = CallGetVelocity(this, vel);
         const float speedSq = pVel[0] * pVel[0] + pVel[1] * pVel[1] + pVel[2] * pVel[2];
-        if (speedSq > Core::StaticRef<float>(0xD50398))
+        if (speedSq > 1.0f)
         {
             void* pAI = Core::Hook::Call<void*>(0xA26FC0, this);
             Core::Hook::Call<void>(0xBF5EA0, this, pAI);
@@ -2217,8 +2217,8 @@ int32 __thiscall CAutomobile::PreRender()
         void* pVfx = GlobalAddr(0x1706EB0);
         const bool bSpecialExhaust = Core::Hook::CallMethod<bool>(0xC79E70, pVfx, this);
         const float fSpeedThresh = bSpecialExhaust
-            ? Core::StaticRef<float>(0xDB3E28)
-            : Core::StaticRef<float>(0xDB3B40);
+            ? 130.0f
+            : 20.0f;
 
         if ((m_nFlags & 0x40000u) == 0
             && (FieldAt<uint8>(this, 0xF64) & 8u) != 0
@@ -2329,7 +2329,7 @@ int32 __thiscall CAutomobile::PreRender()
             bPopUp = true;
 
         const float fAngle = ((FieldAt<uint8>(this, 0x1112) & 3u) == 2u || bPopUp)
-            ? Core::StaticRef<float>(0xD85DA8)
+            ? 1.57079637f
             : 0.0f;
         Core::Hook::CallMethod<void>(0x9CC2A0, this, 0x51, 0, fAngle, true, 0, 0);
     }
@@ -2355,7 +2355,7 @@ void __thiscall CAutomobile::ProcessPlayerControlInputs(void* pDriver)
             alignas(16) float vel[4]{};
             const float* pVel = CallGetVelocity(this, vel);
             const float speedSq = pVel[0] * pVel[0] + pVel[1] * pVel[1] + pVel[2] * pVel[2];
-            if (Core::StaticRef<float>(0xD675BC) > speedSq)
+            if (0.0400000028f > speedSq)
                 FieldAt<uint8>(this, 0xF6C) |= 8u;
         }
     }
@@ -2371,22 +2371,22 @@ void __thiscall CAutomobile::ProcessPlayerControlInputs(void* pDriver)
         alignas(16) float vel[4]{};
         const float* pVel = CallGetVelocity(this, vel);
         const float speedSq = pVel[0] * pVel[0] + pVel[1] * pVel[1] + pVel[2] * pVel[2];
-        if (Core::StaticRef<float>(0xD8523C) > speedSq)
+        if (9.0f > speedSq)
             bSlowFlag = true;
     }
 
-    float fSteerRate = Core::StaticRef<float>(0xDB3B9C);
+    float fSteerRate = 10.0f;
     {
         alignas(16) float vel[4]{};
         const float* pVel = CallGetVelocity(this, vel);
         const float* pFwd = reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(m_pMatrix) + 0x10);
         const float fwdSpeed = pVel[2] * pFwd[2] + pVel[1] * pFwd[1] + pFwd[0] * pVel[0];
-        const float t = fwdSpeed * Core::StaticRef<float>(0xEBE04C);
-        const float fOne = Core::StaticRef<float>(0xD50398);
+        const float t = fwdSpeed * 0.0333333351f;
+        const float fOne = 1.0f;
         if (t > fOne)
-            fSteerRate = Core::StaticRef<float>(0xDB3B44);
+            fSteerRate = 5.0f;
         else if (t > 0.0f)
-            fSteerRate = (fOne - t) * Core::StaticRef<float>(0xDB3B9C) + t * Core::StaticRef<float>(0xDB3B44);
+            fSteerRate = (fOne - t) * 10.0f + t * 5.0f;
     }
 
     const float fRawSteer = -Core::Hook::CallMethod<float>(0x839110, pPad);
@@ -2402,8 +2402,8 @@ void __thiscall CAutomobile::ProcessPlayerControlInputs(void* pDriver)
         + FieldAt<float>(this, 0x10D4)
         + curSteer;
 
-    const float fOne = Core::StaticRef<float>(0xD50398);
-    const float fNegOne = Core::StaticRef<float>(0xEBDED4);
+    const float fOne = 1.0f;
+    const float fNegOne = (-1.0f);
     if (newSteer > fOne)
         newSteer = fOne;
     else if (fNegOne > newSteer)
@@ -2459,10 +2459,10 @@ void __thiscall CAutomobile::ProcessPlayerControlInputs(void* pDriver)
     alignas(16) float vel[4]{};
     const float* pVel = CallGetVelocity(this, vel);
     const float speed = std::sqrt(pVel[0] * pVel[0] + pVel[1] * pVel[1] + pVel[2] * pVel[2]);
-    const float minSpeed = Core::StaticRef<float>(0xDCB2A0);
+    const float minSpeed = 4.0f;
     if (speed > minSpeed)
     {
-        float targetSpeed = speed - Core::StaticRef<float>(0xEBDF80);
+        float targetSpeed = speed - 12.0f;
         if (minSpeed > targetSpeed)
             targetSpeed = minSpeed;
 
@@ -2504,7 +2504,7 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
         FieldAt<uint8>(this, 0xF69) &= 0x8Fu;
         FieldAt<uint8>(this, 0xF6A) &= 0xFCu;
         m_nAutoFlags14C4 &= 0xFEu;
-        FieldAt<float>(this, 0xF84) = Core::StaticRef<float>(0xEBE004);
+        FieldAt<float>(this, 0xF84) = 120.0f;
 
         uint8& f64 = FieldAt<uint8>(this, 0xF64);
         if ((f64 & 1u) != 0)
@@ -2554,7 +2554,7 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
         Core::Hook::CallMethod<void>(
             0x833EE0,
             GlobalAddr(0x11DC4B0),
-            Core::StaticRef<float>(0xD79274),
+            0.400000006f,
             pPos[0], pPos[1], pPos[2]);
     }
 
@@ -2571,7 +2571,7 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
     FieldAt<uint8>(this, 0xF69) &= 0x8Fu;
     FieldAt<uint8>(this, 0xF6A) &= 0xFCu;
     m_nAutoFlags14C4 &= 0xFEu;
-    FieldAt<float>(this, 0xF84) = Core::StaticRef<float>(0xEBE004);
+    FieldAt<float>(this, 0xF84) = 120.0f;
 
     uint8& f64 = FieldAt<uint8>(this, 0xF64);
     if ((f64 & 1u) != 0)
@@ -2600,12 +2600,12 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
             uint8* pSubEC = FieldAt<uint8*>(pFragType, 0xEC);
             uint8* pSub80 = FieldAt<uint8*>(pSubEC, 0x80);
             const float* pBound = *reinterpret_cast<const float* const*>(pSub80);
-            expPos[2] = pBound[0x28 / 4] * m[0x28 / 4] + m[0x38 / 4] + Core::StaticRef<float>(0xDC9290);
+            expPos[2] = pBound[0x28 / 4] * m[0x28 / 4] + m[0x38 / 4] + 0.100000001f;
         }
 
         const float* m = reinterpret_cast<const float*>(m_pMatrix);
         const float dotRight = m[2] * (expPos[2] - m[14]) + m[1] * (expPos[1] - m[13]) + m[0] * (expPos[0] - m[12]);
-        const float scale = dotRight * Core::StaticRef<float>(0xDCB2A8);
+        const float scale = dotRight * 0.200000003f;
         expPos[0] -= m[0] * scale;
         expPos[1] -= m[1] * scale;
         expPos[2] -= m[2] * scale;
@@ -2623,7 +2623,7 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
             static_cast<uint32>(bFlag),
             0,
             1u,
-            Core::StaticRef<float>(0xEBDED4),
+            (-1.0f),
             bAddExplosionFlag,
             0,
             0,
@@ -2641,10 +2641,10 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
     {
         for (int32 i = 0; i < 10; ++i)
         {
-            const float r1 = static_cast<float>(Core::Hook::Call<int32>(0xD0D21A)) * Core::StaticRef<float>(0xEBE17C);
-            const float r2 = static_cast<float>(Core::Hook::Call<int32>(0xD0D21A)) * Core::StaticRef<float>(0xEBE17C);
-            const float span = Core::StaticRef<float>(0xEBDF80);
-            const float halfSpan = Core::StaticRef<float>(0xD54D94);
+            const float r1 = static_cast<float>(Core::GameCRT::Rand()) * 3.05185094e-05f;
+            const float r2 = static_cast<float>(Core::GameCRT::Rand()) * 3.05185094e-05f;
+            const float span = 12.0f;
+            const float halfSpan = 6.0f;
             const float* pos30 = reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(m_pMatrix) + 0x30);
 
             alignas(16) float dropPos[4] = {
@@ -2661,7 +2661,7 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
             if ((guard & 1u) == 0)
                 guard |= 1u;
 
-            const float zOff = Core::StaticRef<float>(0xDB3B60);
+            const float zOff = 3.0f;
             float* pSeg = &Core::StaticRef<float>(0x16D6970);
             pSeg[0] = dropPos[0];
             pSeg[1] = dropPos[1];
@@ -2675,11 +2675,11 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
             if (Core::Hook::CallMethod<int32>(0x6A6FC0, Core::StaticRef<void*>(0x1666880), pSeg, isect, 0, 6, -1, 7, 1, 0) != 0)
             {
                 dropPos[2] = FieldAt<float>(isect, 0x18);
-                const int32 r3 = Core::Hook::Call<int32>(0xD0D21A) & 0xFFFF;
+                const int32 r3 = Core::GameCRT::Rand() & 0xFFFF;
                 const int32 delta = static_cast<int32>(
                     static_cast<float>(r3)
-                    * Core::StaticRef<float>(0xEBE1D8)
-                    * Core::StaticRef<float>(0xDB3E2C));
+                    * 3.05175781e-05f
+                    * (-240.0f));
                 Core::Hook::Call<void>(0x937CA0, dropPos, 10 - delta);
             }
         }
@@ -2695,7 +2695,7 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
 
     Core::Hook::CallMethod<void>(0x910470, GlobalAddr(0x13DD760), this, 0);
 
-    alignas(16) float upVec[4] = { 0.0f, 0.0f, Core::StaticRef<float>(0xD50398), 0.0f };
+    alignas(16) float upVec[4] = { 0.0f, 0.0f, 1.0f, 0.0f };
     Core::Hook::CallMethod<void>(
         0xA2A640,
         GlobalAddr(0x164B030),
@@ -2707,7 +2707,7 @@ void __thiscall CAutomobile::BlowUpCar(void* pCulprit, int32 bAddExplosionFlag, 
         3,
         0,
         0,
-        Core::StaticRef<float>(0xEBE294),
+        999.0f,
         1.0f,
         0);
 }
@@ -2880,13 +2880,13 @@ void __thiscall CAutomobile::InitPhysics()
         auto** vtbl = *reinterpret_cast<void***>(m_pDummyCollider);
         reinterpret_cast<void(__thiscall*)(void*, void*, void*)>(vtbl[1])(m_pDummyCollider, m_pDummyPhInst, pData);
 
-        alignas(16) float vec[4] = { 0.0f, 0.0f, Core::StaticRef<float>(0xD50398), 0.0f };
+        alignas(16) float vec[4] = { 0.0f, 0.0f, 1.0f, 0.0f };
         Core::Hook::CallMethod<void>(0x6AC4E0, m_pDummyCollider, 3, vec);
 
         const float fVal = Core::StaticRef<float>(0xF3F1BC);
         vec[0] = fVal;
         vec[1] = fVal;
-        vec[2] = Core::StaticRef<float>(0xEBDED4);
+        vec[2] = (-1.0f);
         Core::Hook::CallMethod<void>(0x6AC670, m_pDummyCollider, vec);
 
         Core::Hook::CallMethod<void>(0x69ADF0, pData, m_pDummyCollider);
@@ -2918,7 +2918,7 @@ void __thiscall CAutomobile::ProcessVehicleControl()
         alignas(16) float vel[4]{};
         const float* pVel = CallGetVelocity(this, vel);
         const float spdXY = std::sqrt(pVel[0] * pVel[0] + pVel[1] * pVel[1]);
-        if (spdXY > Core::StaticRef<float>(0xDC9290))
+        if (spdXY > 0.100000001f)
             FieldAt<uint32>(this, 0xE88) = Core::StaticRef<uint32>(0x11DDE74);
     }
 
@@ -2929,8 +2929,8 @@ void __thiscall CAutomobile::ProcessVehicleControl()
 
         if (bDriverDead && Core::Hook::CallMethod<int32>(0x9C5570, this) == 0)
         {
-            FieldAt<float>(this, 0x1F10) = Core::StaticRef<float>(0xDB3B8C);
-            const float fVal = Core::StaticRef<float>(0xD79274);
+            FieldAt<float>(this, 0x1F10) = (-0.100000001f);
+            const float fVal = 0.400000006f;
             FieldAt<float>(this, 0x1F08) = fVal;
             FieldAt<float>(this, 0x1F04) = fVal;
             FieldAt<float>(this, 0x1F0C) = fVal;
@@ -3030,7 +3030,7 @@ void __thiscall CAutomobile::ProcessVehicleControl()
         {
             FieldAt<uint8>(this, 0xF64) |= 0x80u;
             FieldAt<float>(this, 0x10C8) = 0.0f;
-            FieldAt<float>(this, 0x10CC) = Core::StaticRef<float>(0xD5AFD8);
+            FieldAt<float>(this, 0x10CC) = 0.0949999988f;
         }
         break;
     }
@@ -3040,29 +3040,29 @@ void __thiscall CAutomobile::ProcessVehicleControl()
         FieldAt<uint8>(this, 0xF6C) |= 8u;
         if (m_nVehicleType == 4)
         {
-            FieldAt<float>(this, 0x10CC) = Core::StaticRef<float>(0xD50398);
+            FieldAt<float>(this, 0x10CC) = 1.0f;
         }
         else if (m_nVehicleType == 5)
         {
             alignas(16) float vel[4]{};
             const float* pVel = CallGetVelocity(this, vel);
             const float speedSq = pVel[0] * pVel[0] + pVel[1] * pVel[1] + pVel[2] * pVel[2];
-            if (Core::StaticRef<float>(0xDC9290) > speedSq)
-                FieldAt<float>(this, 0x10CC) = Core::StaticRef<float>(0xD50398);
+            if (0.100000001f > speedSq)
+                FieldAt<float>(this, 0x10CC) = 1.0f;
         }
 
         float fBrake = 0.0f;
         if ((FieldAt<uint8>(this, 0xF67) & 0x40u) != 0)
         {
-            fBrake = Core::StaticRef<float>(0xDB3B6C);
+            fBrake = 0.5f;
         }
         else
         {
             alignas(16) float vel[4]{};
             const float* pVel = CallGetVelocity(this, vel);
             const float speedSq = pVel[0] * pVel[0] + pVel[1] * pVel[1] + pVel[2] * pVel[2];
-            if (Core::StaticRef<float>(0xDB3B6C) > speedSq)
-                fBrake = Core::StaticRef<float>(0xDCB2A8);
+            if (0.5f > speedSq)
+                fBrake = 0.200000003f;
         }
 
         FieldAt<uint8>(this, 0xF64) &= 0x7Fu;
@@ -3078,7 +3078,7 @@ void __thiscall CAutomobile::ProcessVehicleControl()
         {
             FieldAt<float>(this, 0x10C8) = 0.0f;
             FieldAt<uint8>(this, 0xF64) = f64 | 0x80u;
-            FieldAt<float>(this, 0x10CC) = Core::StaticRef<float>(0xD50398);
+            FieldAt<float>(this, 0x10CC) = 1.0f;
         }
         break;
     }
@@ -3089,7 +3089,7 @@ void __thiscall CAutomobile::ProcessVehicleControl()
         const float* pVel = CallGetVelocity(this, vel);
         const float speedSq = pVel[0] * pVel[0] + pVel[1] * pVel[1] + pVel[2] * pVel[2];
         bool bApplyHandBrake = false;
-        if (Core::StaticRef<float>(0xDAFA18) > speedSq)
+        if (0.00999999978f > speedSq)
         {
             bApplyHandBrake = true;
         }
@@ -3116,7 +3116,7 @@ void __thiscall CAutomobile::ProcessVehicleControl()
 
         if (bApplyHandBrake)
         {
-            FieldAt<float>(this, 0x10CC) = Core::StaticRef<float>(0xD50398);
+            FieldAt<float>(this, 0x10CC) = 1.0f;
             FieldAt<float>(this, 0x10C8) = 0.0f;
             FieldAt<uint8>(this, 0xF64) |= 0x80u;
         }
@@ -3135,7 +3135,7 @@ void __thiscall CAutomobile::ProcessVehicleControl()
 
     case 3:
     {
-        FieldAt<float>(this, 0x10CC) = Core::StaticRef<float>(0xDCE034);
+        FieldAt<float>(this, 0x10CC) = 0.0500000007f;
         FieldAt<uint8>(this, 0xF64) |= 0x80u;
         FieldAt<float>(this, 0x10D8) = 0.0f;
         FieldAt<float>(this, 0x10C8) = 0.0f;
@@ -3182,7 +3182,7 @@ int32 __thiscall CAutomobile::ProcessPhysics(float fTimeStep, bool bCheckWheelCo
         float wheelSpeeds[10]{};
         int32 numDriven = 0;
         int32 numDrivenOnGround = 0;
-        const float z0 = Core::StaticRef<float>(0xEBDED0);
+        const float z0 = (-0.0f);
 
         for (int32 i = 0; i < static_cast<int32>(m_nVehUnkFD4); ++i)
         {
@@ -3279,21 +3279,21 @@ int32 __thiscall CAutomobile::ProcessPhysics(float fTimeStep, bool bCheckWheelCo
                 FieldAt<uint8>(this, 0xF67) &= 0xF7u;
 
             const bool bOverThresh =
-                (fOutSubmerge > Core::StaticRef<float>(0xD69834)
+                (fOutSubmerge > 7.35000038f
                     && Core::Hook::CallMethod<int32>(0x9C5570, this) < static_cast<int32>(m_nVehUnkFD4)
                     && (m_nAutoFlags14C4 & 0x80u) != 0)
-                || (m_fWaterSubmergeDepth > Core::StaticRef<float>(0xDB3B44));
+                || (m_fWaterSubmergeDepth > 5.0f);
 
             if (bOverThresh)
             {
                 m_fWaterSubmergeDepth += fTimeStep;
-                if (m_fWaterSubmergeDepth > Core::StaticRef<float>(0xDB3B44))
+                if (m_fWaterSubmergeDepth > 5.0f)
                 {
                     if (!isRemoteSyncedFlag8())
                         FieldAt<uint8>(this, 0xF67) |= 8u;
 
-                    float newBuoy = FieldAt<float>(pBuoyancy, 0) - Core::StaticRef<float>(0xEBE4AC);
-                    const float minBuoy = m_fAutoUnk1500 * Core::StaticRef<float>(0xDB3B6C);
+                    float newBuoy = FieldAt<float>(pBuoyancy, 0) - 0.00200000009f;
+                    const float minBuoy = m_fAutoUnk1500 * 0.5f;
                     FieldAt<float>(pBuoyancy, 0) = (minBuoy > newBuoy) ? minBuoy : newBuoy;
 
                     if ((FieldAt<uint8>(this, 0xF64) & 8u) != 0)
@@ -3306,7 +3306,7 @@ int32 __thiscall CAutomobile::ProcessPhysics(float fTimeStep, bool bCheckWheelCo
                             f69 = (f69 & 0x9Fu) | 0x10u;
                     }
 
-                    if (Core::StaticRef<float>(0xD81E78) > reinterpret_cast<const float*>(m_pMatrix)[0x38 / 4])
+                    if ((-8.0f) > reinterpret_cast<const float*>(m_pMatrix)[0x38 / 4])
                     {
                         auto** vtbl = *reinterpret_cast<void***>(this);
                         reinterpret_cast<void(__thiscall*)(CAutomobile*)>(vtbl[0xDC / 4])(this);
@@ -3333,12 +3333,12 @@ int32 __thiscall CAutomobile::ProcessPhysics(float fTimeStep, bool bCheckWheelCo
             if (Core::Hook::Call<bool>(0x462F90))
             {
                 baseMass = FieldAt<float>(FieldAt<const uint8*>(this, 0xE18), 0x14);
-                effMass = baseMass * Core::StaticRef<float>(0xDB3B78);
+                effMass = baseMass * 1.10000002f;
             }
             else
             {
                 baseMass = FieldAt<float>(FieldAt<const uint8*>(this, 0xE18), 0x14);
-                effMass = baseMass * Core::StaticRef<float>(0xDB3B5C);
+                effMass = baseMass * 1.5f;
             }
         }
 
@@ -3399,33 +3399,33 @@ int32 __thiscall CAutomobile::ProcessPhysics(float fTimeStep, bool bCheckWheelCo
         {
             if (CallIsDummy(pDriver))
             {
-                const float fThresh3 = Core::StaticRef<float>(0xDB3B44);
-                const float fOne = Core::StaticRef<float>(0xD50398);
+                const float fThresh3 = 5.0f;
+                const float fOne = 1.0f;
                 if (fwdSpeed > fThresh3)
                 {
                     const float absFwd = (0.0f > fwdSpeed)
-                        ? (Core::StaticRef<float>(0xEBDED0) - fwdSpeed)
+                        ? ((-0.0f) - fwdSpeed)
                         : fwdSpeed;
-                    if (!(absFwd * Core::StaticRef<float>(0xDB3B8C) > rightSpeed * fWheelSteer))
+                    if (!(absFwd * (-0.100000001f) > rightSpeed * fWheelSteer))
                     {
-                        const float denom = (fwdSpeed - fThresh3) * Core::StaticRef<float>(0xDC9290) + fOne;
+                        const float denom = (fwdSpeed - fThresh3) * 0.100000001f + fOne;
                         fWheelSteer /= denom;
                     }
                 }
 
                 if (fwdSpeed > fOne)
                 {
-                    const float negRight = Core::StaticRef<float>(0xEBDED0) - rightSpeed;
+                    const float negRight = (-0.0f) - rightSpeed;
                     float fSlipAngle = Call_D123AC_Xmm2(static_cast<double>(negRight), static_cast<double>(fwdSpeed));
-                    const float minSlip = Core::StaticRef<float>(0xDB3E30);
-                    const float maxSlip = Core::StaticRef<float>(0xDB3B88);
+                    const float minSlip = (-0.174532935f);
+                    const float maxSlip = 0.174532935f;
                     if (minSlip > fSlipAngle)
                         fSlipAngle = minSlip;
                     else if (fSlipAngle > maxSlip)
                         fSlipAngle = maxSlip;
 
                     const float maxLock = FieldAt<float>(FieldAt<const uint8*>(this, 0xE18), 0x84);
-                    const float minLock = Core::StaticRef<float>(0xEBDED0) - maxLock;
+                    const float minLock = (-0.0f) - maxLock;
                     const float combined = fSlipAngle + fWheelSteer;
                     if (minLock > combined)
                         fWheelSteer = minLock;
@@ -3628,7 +3628,7 @@ bool __cdecl CAutomobile::PlaceOnRoadProperly(
 
     if (0.0f > pMat[10])
     {
-        const float z0 = Core::StaticRef<float>(0xEBDED0);
+        const float z0 = (-0.0f);
         pMat[0] = z0 - pMat[0];
         pMat[1] = z0 - pMat[1];
         pMat[2] = z0 - pMat[2];
@@ -3685,8 +3685,8 @@ bool __cdecl CAutomobile::PlaceOnRoadProperly(
 
         Core::Hook::Call<void>(0x991D00, startPos, endPos, 0, roadIsects, 6, 8, 4);
 
-        float bestDist = Core::StaticRef<float>(0xEBE080);
-        const float z0 = Core::StaticRef<float>(0xEBDED0);
+        float bestDist = 100000000.0f;
+        const float z0 = (-0.0f);
         int32 bestIdx = -1;
         for (int32 i = 0; i < 8; ++i)
         {
@@ -3704,7 +3704,7 @@ bool __cdecl CAutomobile::PlaceOnRoadProperly(
 
         if (bestIdx > -1)
         {
-            pMat[14] = (fFrontZOff + fRearZOff) * Core::StaticRef<float>(0xDB3B6C)
+            pMat[14] = (fFrontZOff + fRearZOff) * 0.5f
                 + FieldAt<float>(roadIsects + bestIdx * 0x60, 0x18);
         }
     }
@@ -3749,7 +3749,7 @@ bool __cdecl CAutomobile::PlaceOnRoadProperly(
     loadWheelPos(3, 0x38);
 
     const float avgWheelY = (wheelLocal[3][1] + wheelLocal[2][1] + wheelLocal[1][1] + wheelLocal[0][1])
-        * Core::StaticRef<float>(0xD50964);
+        * 0.25f;
 
     alignas(16) uint8 wheelIsects[4 * 0x60]{};
     InitPhIntersectionArray(wheelIsects, 4);
@@ -3784,7 +3784,7 @@ bool __cdecl CAutomobile::PlaceOnRoadProperly(
     }
     else
     {
-        const float z0 = Core::StaticRef<float>(0xEBDED0);
+        const float z0 = (-0.0f);
         float maxAbsY = 0.0f;
         for (int32 i = 0; i < 4; ++i)
         {
@@ -3867,7 +3867,7 @@ bool __cdecl CAutomobile::PlaceOnRoadProperly(
         float fy = (pts[0][1] + pts[2][1]) - (pts[1][1] + pts[3][1]);
         float fz = (pts[0][2] + pts[2][2]) - (pts[1][2] + pts[3][2]);
         const float fLenSq = fx * fx + fy * fy + fz * fz;
-        const float fInvLen = (fLenSq != 0.0f) ? (Core::StaticRef<float>(0xD50398) / std::sqrt(fLenSq)) : 0.0f;
+        const float fInvLen = (fLenSq != 0.0f) ? (1.0f / std::sqrt(fLenSq)) : 0.0f;
         pMat[4] = fx * fInvLen;
         pMat[5] = fy * fInvLen;
         pMat[6] = fz * fInvLen;
@@ -3896,7 +3896,7 @@ bool __cdecl CAutomobile::PlaceOnRoadProperly(
         float uy = pMat[2] * pMat[4] - pMat[6] * pMat[0];
         float uz = pMat[5] * pMat[0] - pMat[1] * pMat[4];
         const float uLenSq = ux * ux + uy * uy + uz * uz;
-        const float uInvLen = (uLenSq != 0.0f) ? (Core::StaticRef<float>(0xD50398) / std::sqrt(uLenSq)) : 0.0f;
+        const float uInvLen = (uLenSq != 0.0f) ? (1.0f / std::sqrt(uLenSq)) : 0.0f;
         pMat[8]  = ux * uInvLen;
         pMat[9]  = uy * uInvLen;
         pMat[10] = uz * uInvLen;
@@ -3907,7 +3907,7 @@ bool __cdecl CAutomobile::PlaceOnRoadProperly(
         pMat[2] = pMat[9] * pMat[4]  - pMat[8]  * pMat[5];
 
         // Position = 0.25 * (pts[0] + pts[1] + pts[2] + pts[3]) - avgWheelY * Forward
-        const float quarter = Core::StaticRef<float>(0xD50964);
+        const float quarter = 0.25f;
         const float cx = (pts[1][0] + pts[0][0] + pts[2][0] + pts[3][0]) * quarter;
         const float cy = (pts[0][1] + pts[1][1] + pts[2][1] + pts[3][1]) * quarter;
         const float cz = (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) * quarter;

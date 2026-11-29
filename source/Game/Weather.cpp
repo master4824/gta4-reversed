@@ -219,7 +219,7 @@ void __cdecl CWeather::Update() {
         LightningBurst = false;
         LightningFlash = false;
     } else if (!LightningFlash) {
-        if (static_cast<uint16>(Core::Hook::Call<int32>(0xD0D21A)) >= 0x14u || Core::StaticRef<uint8>(0x1690C11) != 0) {
+        if (static_cast<uint16>(Core::GameCRT::Rand()) >= 0x14u || Core::StaticRef<uint8>(0x1690C11) != 0) {
             LightningBurst = false;
         } else {
             LightningStartFrame    = frameCounter;
@@ -227,7 +227,7 @@ void __cdecl CWeather::Update() {
             LightningBurst         = true;
             LightningFlashLastTime = timeMs;
         }
-    } else if (static_cast<uint8>(Core::Hook::Call<int32>(0xD0D21A)) < 0x10u) {
+    } else if (static_cast<uint8>(Core::GameCRT::Rand()) < 0x10u) {
         LightningFlash = false;
         uint32 dur = 20;
         if (frameCounter - LightningStartFrame <= 0x14u) {
@@ -238,7 +238,7 @@ void __cdecl CWeather::Update() {
         LightningBurst    = false;
     } else if (timeMs - LightningFlashLastTime > 0x32u) {
         const bool prev = LightningBurst;
-        const bool next = (Core::Hook::Call<int32>(0xD0D21A) & 1) != 0;
+        const bool next = (Core::GameCRT::Rand() & 1) != 0;
         LightningBurst  = next;
         if (prev != next) {
             LightningFlashLastTime = timeMs;

@@ -820,7 +820,7 @@ std::uint8_t CBoat::InitFragAndPhysics()
     }
 
     if ((m_nBoatFlags & 0x38u) != 0 ||
-        (static_cast<float>(Core::Hook::Call<int>(0x00D0D21A)) * 0.000030518509f) > 0.5f)
+        (static_cast<float>(Core::GameCRT::Rand()) * 0.000030518509f) > 0.5f)
     {
         m_nBoatFlags = static_cast<std::uint8_t>((m_nBoatFlags & 0xC7u) | 0x08u);
     }

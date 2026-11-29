@@ -1,5 +1,6 @@
 #include "StdInc.h"
 #include "Game/Scanners.h"
+#include <cmath>
 
 namespace
 {
@@ -254,8 +255,8 @@ uint8_t __cdecl CEntityScanContext::ScanCallback(CEntity* entity, CEntityScanCon
 // 0x00A50F00
 void CAttractorScanner::Clear()
 {
-    const float dist15 = Core::StaticRef<float>(0x00DCCB50); // 15.0f
-    const float dist25Sq = Core::StaticRef<float>(0x00D5A154); // 25.0f
+    const float dist15 = 15.0f; // 15.0f
+    const float dist25Sq = 25.0f; // 25.0f
     for (int i = 0; i < 9; ++i)
     {
         m_apEntities[i] = nullptr;
@@ -742,7 +743,7 @@ uint8_t CPedStuckInAirScanner::Scan(CPed* ped, void* eventGroup)
 
         const float t = m_fStuckTimer;
         if ((t > 1.0f && ((t * 0.2f) * (t * 0.2f)) > (dy * dy + dx * dx + dz * dz))
-            || (t > 2.0f && (t * 0.1f) > Core::Hook::Call<float>(0x00424C00, dz)))
+            || (t > 2.0f && (t * 0.1f) > std::fabs(dz)))
         {
             m_bIsStuck = 1;
         }
@@ -1091,7 +1092,7 @@ void CNearbyFireScanner::Scan(CPed* ped)
                 using BoolFn = uint8_t(__thiscall*)(void*);
                 const bool ok1 = reinterpret_cast<BoolFn>(PtrAt(PtrAt(subObj, 0), 0x24))(subObj) != 0;
                 const bool ok2 = ok1 && (reinterpret_cast<BoolFn>(PtrAt(PtrAt(subObj, 0), 0x28))(subObj) != 0);
-                if (ok2 && nearestFire && distSq < 16.0f && Core::Hook::Call<float>(0x00424C00, dz) < 2.0f)
+                if (ok2 && nearestFire && distSq < 16.0f && std::fabs(dz) < 2.0f)
                 {
                     ScanVec4 firePos2;
                     const float fireRadius = nearestFire[21]; // +0x54
@@ -1164,7 +1165,7 @@ CEventScanner* CEventScanner::Ctor()
     m_gangTerritoryScanner.Ctor();
 
     const uint32_t now = Core::StaticRef<uint32_t>(0x011DDE74);
-    const uint16_t rnd = static_cast<uint16_t>(Core::Hook::Call<uint32_t>(0x00D0D21A));
+    const uint16_t rnd = static_cast<uint16_t>(static_cast<uint32_t>(Core::GameCRT::Rand()));
     m_nUnk08 = 0;
     const int32_t offset = static_cast<int32_t>(static_cast<double>(rnd) * (1.0 / 32768.0) * -3000.0);
     m_nLastScanTime = now - static_cast<uint32_t>(offset);
@@ -1296,7 +1297,7 @@ CInterestingEntitySlot* CInterestingEntities::GetBestSlot(uint8_t bRequireVisibl
 
         const uint8_t prio = m_anPriorities[slot->m_nType];
         if (static_cast<int32_t>(prio) > static_cast<int32_t>(bestPrio)
-            || (Core::Hook::Call<uint32_t>(0x00D0D21A) & 0xFFFF) < 0x80)
+            || (static_cast<uint32_t>(Core::GameCRT::Rand()) & 0xFFFF) < 0x80)
         {
             bestPrio = static_cast<int8_t>(prio);
             bestIdx = i;

@@ -98,8 +98,8 @@ inline void CleanUpRefZero(CEntity** ppRef) {
     }
 }
 
-inline float ReadFloatAt(uintptr_t idaAddr) {
-    return *reinterpret_cast<const float*>(Core::Rebase(idaAddr));
+inline float ReadGlobalFloat(uintptr_t idaDataAddr) {
+    return *reinterpret_cast<const float*>(Core::Rebase(idaDataAddr));
 }
 
 inline uint32_t ReadGameTimeMs() {
@@ -302,7 +302,7 @@ CEventMeleeAction* CEventMeleeAction::ScalarDeletingDtor(uint8_t flags) {
 }
 
 float CEventMeleeAction::GetLocalSoundLevel() {
-    return m_bSilent ? 0.0f : ReadFloatAt(0x00D6AA04);
+    return m_bSilent ? 0.0f : 55.0f;
 }
 
 CPed* CEventMeleeAction::GetSourcePedIfPlayer() {
@@ -335,7 +335,7 @@ bool CEventMeleeAction::AffectsPed(CPed* ped) {
             const EvVec4* pedPos = reinterpret_cast<const EvVec4*>(
                 EventInternal::Raw(EventInternal::Field<void*>(ped, 0x20)) + 0x30);
             void* leader2 = CallAbsMethod<void*>(g_EvSym.PedData_GetEntry3C, groupData);
-            void* leaderIntel = EventInternal::Field<void*>(leader2, 0x224);
+            void* leaderIntel = EventInternal::GetPedIntelligence(leader2);
             if (CallAbsMethod<bool, const EvVec4*, int32_t>(
                     g_EvSym.PedIntelSub10_IsPointInside, EventInternal::Raw(leaderIntel) + 0x10, pedPos, 0)) {
                 bLeaderTarget = true;
@@ -378,7 +378,7 @@ bool CEventMeleeAction::AffectsPed(CPed* ped) {
     float dy = pedPos->y - atkPos->y;
     float dz = pedPos->z - atkPos->z;
     float distSq = dz * dz + dx * dx + dy * dy;
-    float maxRange = ReadFloatAt(0x00F2738C);
+    float maxRange = ReadGlobalFloat(0x00F2738C);
     return distSq <= maxRange * maxRange;
 }
 
@@ -429,7 +429,7 @@ CEventGunShot* CEventGunShot::ScalarDeletingDtor(uint8_t flags) {
 }
 
 float CEventGunShot::GetLocalSoundLevel() {
-    return m_bSilent ? 0.0f : ReadFloatAt(0x00EBE768);
+    return m_bSilent ? 0.0f : 160.0f;
 }
 
 bool CEventGunShot::TakesPriorityOver(CEvent* other) {
@@ -445,7 +445,7 @@ bool CEventGunShot::TakesPriorityOver(CEvent* other) {
 }
 
 bool CEventGunShot::IsReadyForResponse(CPed* ped) {
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     if (EventInternal::Field<void*>(intel, 0x44) != nullptr ||
         EventInternal::Field<void*>(intel, 0x48) != nullptr ||
         EventInternal::Field<void*>(intel, 0x4C) != nullptr) {
@@ -455,9 +455,9 @@ bool CEventGunShot::IsReadyForResponse(CPed* ped) {
     }
     if (m_bReady != 0) return true;
     if (m_bNeedsDelayInit != 0) {
-        float maxDelay = ReadFloatAt(0x00F27394);
-        int32_t r = Core::Hook::Call<int32_t>(0x00D0D21A);
-        m_fDelayTimer     = static_cast<float>(r) * ReadFloatAt(0x00EBE17C) * maxDelay;
+        float maxDelay = ReadGlobalFloat(0x00F27394);
+        int32_t r = Core::GameCRT::Rand();
+        m_fDelayTimer     = static_cast<float>(r) * (1.0f / 32767.0f) * maxDelay;
         m_bNeedsDelayInit = 0;
     }
     m_fDelayTimer -= ReadTimeStepSec();
@@ -492,7 +492,7 @@ bool CEventGunShot::AffectsPed(CPed* ped) {
             return false;
         }
         if (m_pFiringEntity == reinterpret_cast<CEntity*>(ped)) return false;
-        void* intel = EventInternal::Field<void*>(ped, 0x224);
+        void* intel = EventInternal::GetPedIntelligence(ped);
         if (CallAbsMethod<bool, CEntity*>(g_EvSym.PedIntel_IsFriendlyWithPed, intel, m_pFiringEntity)) {
             return false;
         }
@@ -505,7 +505,7 @@ bool CEventGunShot::AffectsPed(CPed* ped) {
     if (reinterpret_cast<CEntity*>(ped) == m_pFiringEntity) return false;
     if (EventInternal::Field<uint8_t>(ped, 0x219) != 0) return false;
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     auto* evtGroup = reinterpret_cast<CEventGroupLayout*>(EventInternal::Raw(intel) + 0x84);
     if (evtGroup->HasSimilarEvent(this)) return false;
 
@@ -517,12 +517,12 @@ bool CEventGunShot::AffectsPed(CPed* ped) {
     float dz = pedPos->z - firePos->z;
     float distSq = dz * dz + dy * dy + dx * dx;
 
-    float range = ReadFloatAt(0x00F27390);
+    float range = ReadGlobalFloat(0x00F27390);
     if (range <= *g_EvSym.Float_String2 || EventInternal::Field<uint8_t>(ped, 0xA70) != 2) {
         if (EventInternal::Field<uint8_t>(ped, 0xA70) == 2) {
             range = Core::Hook::CallMethod<float>(0x0089BEA0, intel);
         } else {
-            range = ReadFloatAt(0x00D582B0);
+            range = 45.0f;
         }
     }
     if (distSq > range * range) return false;
@@ -624,13 +624,13 @@ bool CEventGunShotWhizzedBy::AffectsPed(CPed* ped) {
             return false;
         }
         if (m_pFiringEntity == reinterpret_cast<CEntity*>(ped)) return false;
-        void* intel = EventInternal::Field<void*>(ped, 0x224);
+        void* intel = EventInternal::GetPedIntelligence(ped);
         if (CallAbsMethod<bool, CEntity*>(g_EvSym.PedIntel_IsFriendlyWithPed, intel, m_pFiringEntity)) {
             return false;
         }
     }
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     auto* evtGroup = reinterpret_cast<CEventGroupLayout*>(EventInternal::Raw(intel) + 0x84);
     if (evtGroup->HasSimilarEvent(this)) return false;
 
@@ -638,7 +638,7 @@ bool CEventGunShotWhizzedBy::AffectsPed(CPed* ped) {
     float dy = m_vEndPos.y - m_vStartPos.y;
     float dz = m_vEndPos.z - m_vStartPos.z;
     float lenSq = dy * dy + dz * dz + dx * dx;
-    float invLen = (lenSq == 0.0f) ? 0.0f : (ReadFloatAt(0x00D50398) / std::sqrt(lenSq));
+    float invLen = (lenSq == 0.0f) ? 0.0f : (1.0f / std::sqrt(lenSq));
 
     float dirX = dx * invLen;
     float dirY = dy * invLen;
@@ -656,14 +656,14 @@ bool CEventGunShotWhizzedBy::AffectsPed(CPed* ped) {
         float closestY = m_vStartPos.y + dirY * proj;
         float rx = EventInternal::Field<float>(pedMat, 0x30) - closestX;
         float ry = EventInternal::Field<float>(pedMat, 0x34) - closestY;
-        float whizzDist = ReadFloatAt(0x00F27398);
+        float whizzDist = ReadGlobalFloat(0x00F27398);
         if (ry * ry + rx * rx < whizzDist * whizzDist) {
             bHit = true;
         }
     }
 
     if (m_bAddToEventGroup != 0 && bHit && EventInternal::IsPedEntity(m_pFiringEntity)) {
-        float scale = ReadFloatAt(0x00D81C8C) * ReadFloatAt(0x00DCE03C);
+        float scale = 30.0f * 0.5f;
         CallAbsMethod<void, float>(g_EvSym.PedIntel_AdjustSub2C8, intel, scale);
     }
     return bHit;
@@ -697,7 +697,7 @@ bool CEventGunShotBulletImpact::AffectsPed(CPed* ped) {
     if (EventInternal::Field<uint8_t>(ped, 0x219) != 0) return false;
     if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     auto* evtGroup = reinterpret_cast<CEventGroupLayout*>(EventInternal::Raw(intel) + 0x84);
     if (evtGroup->HasSimilarEvent(this)) return false;
 
@@ -716,11 +716,11 @@ bool CEventGunShotBulletImpact::AffectsPed(CPed* ped) {
     float dx = m_vEndPos.x - pedPos->x;
     float dy = m_vEndPos.y - pedPos->y;
     float dz = m_vEndPos.z - pedPos->z;
-    float maxRange = ReadFloatAt(0x00F2739C);
+    float maxRange = ReadGlobalFloat(0x00F2739C);
     if (dy * dy + dz * dz + dx * dx >= maxRange * maxRange) return false;
 
     if (m_bAddToEventGroup != 0 && EventInternal::IsPedEntity(m_pFiringEntity)) {
-        float scale = ReadFloatAt(0x00D81C88) * ReadFloatAt(0x00DCE03C);
+        float scale = 50.0f * 0.5f;
         CallAbsMethod<void, float>(g_EvSym.PedIntel_AdjustSub2C8, intel, scale);
     }
     return true;
@@ -764,7 +764,7 @@ bool CEventShocking::AffectsPed(CPed* ped) {
     }
     if (m_pShockingEntity != nullptr) return false;
     float lenSq = m_vPos[0] * m_vPos[0] + m_vPos[1] * m_vPos[1] + m_vPos[2] * m_vPos[2];
-    return lenSq > ReadFloatAt(0x00DCE034);
+    return lenSq > 0.05f;
 }
 
 bool CEventShocking::TakesPriorityOver(CEvent* other) {
@@ -882,12 +882,12 @@ bool CEventVehicleCollision::AffectsPed(CPed* ped) {
         void* pA90 = EventInternal::Field<void*>(ped, 0xA90);
         Core::Hook::CallMethod<void>(0x00BC9B40, pA90, &moveDir);
         float dot = m_vImpactNormal.y * moveDir.y + m_vImpactNormal.z * moveDir.z + m_vImpactNormal.x * moveDir.x;
-        if (dot > ReadFloatAt(0x00EBE220)) return false;
+        if (dot > -0.35f) return false;
     }
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     void* taskMgr = EventInternal::Raw(intel) + 0x44;
-    if (Core::Hook::CallMethod<void*>(0x00426850, taskMgr, 0x41E)) {
+    if (EventInternal::FindTaskByType(taskMgr, 0x41E)) {
         void* coverPt = EventInternal::Field<void*>(ped, 0xD78);
         if (coverPt && EventInternal::Field<CEntity*>(coverPt, 0x10) == m_pVehicle) {
             return false;
@@ -895,7 +895,7 @@ bool CEventVehicleCollision::AffectsPed(CPed* ped) {
     }
 
     void* doorPtr = Core::Hook::Call<void*, CEntity*, uint32_t>(0x00AA7260, m_pVehicle, static_cast<uint16_t>(m_nPieceType));
-    void* activeTask = Core::Hook::CallMethod<void*>(0x009E5730, taskMgr);
+    void* activeTask = EventInternal::GetActiveSecondaryTask(taskMgr);
     if (activeTask && CallVSlot<bool>(activeTask, 0x24 / 4) && CallVSlot<bool>(activeTask, 0x28 / 4)) {
         void* moveTask = CallVSlot<void*>(activeTask, 0x30 / 4);
         if (CallVSlot<bool>(moveTask, 0x18 / 4)) {
@@ -905,7 +905,7 @@ bool CEventVehicleCollision::AffectsPed(CPed* ped) {
                 EventInternal::Raw(EventInternal::Field<void*>(ped, 0x20)) + 0x30);
 
             if (doorPtr && Core::Hook::Call<bool, CEntity*, void*, const EvVec4*, const EvVec4*>(0x00AA76D0, m_pVehicle, doorPtr, pedPos, &targetPos)) {
-                void* t320 = Core::Hook::CallMethod<void*>(0x00426850, taskMgr, 0x320);
+                void* t320 = EventInternal::FindTaskByType(taskMgr, 0x320);
                 if (!t320) return false;
                 if (EventInternal::Field<CEntity*>(t320, 0x14) != m_pVehicle) return false;
                 int32_t t70 = EventInternal::Field<int32_t>(t320, 0x70);
@@ -920,7 +920,7 @@ bool CEventVehicleCollision::AffectsPed(CPed* ped) {
                 float dx = EventInternal::Field<float>(t320, 0x60) - pedPos->x;
                 float dy = EventInternal::Field<float>(t320, 0x64) - pedPos->y;
                 float dist = std::sqrt(dy * dy + dx * dx);
-                if (dist < EventInternal::Field<float>(t320, 0x20) * ReadFloatAt(0x00DCB2A4)) {
+                if (dist < EventInternal::Field<float>(t320, 0x20) * 2.0f) {
                     EventInternal::Field<uint8_t>(t320, 0x78) = 1;
                 }
                 return false;
@@ -932,7 +932,7 @@ bool CEventVehicleCollision::AffectsPed(CPed* ped) {
                 numHeliPts = Core::Hook::Call<int32_t, CEntity*, EvVec4*, int32_t>(0x00AA7400, m_pVehicle, heliPts, -1);
             }
             alignas(16) uint8_t box[0x80];
-            Core::Hook::CallMethod<void>(0x008ECD30, box, m_pVehicle, pedPos->z, ReadFloatAt(0x00D6D870),
+            Core::Hook::CallMethod<void>(0x008ECD30, box, m_pVehicle, pedPos->z, 0.25f,
                 0, 0, numHeliPts, heliPts, 0, 0);
             int32_t sidePed    = Core::Hook::CallMethod<int32_t>(0x008E7B20, box, pedPos);
             int32_t sideTarget = Core::Hook::CallMethod<int32_t>(0x008E7B20, box, &targetPos);
@@ -947,10 +947,10 @@ bool CEventVehicleCollision::AffectsPed(CPed* ped) {
     if (evVeh && evVeh == m_pVehicle && !doorPtr) return false;
 
     if (*reinterpret_cast<const uint8_t*>(Core::Rebase(0x0152F760)) != 0) {
-        void* t320 = Core::Hook::CallMethod<void*>(0x00426850, taskMgr, 0x320);
+        void* t320 = EventInternal::FindTaskByType(taskMgr, 0x320);
         if (t320 && EventInternal::Field<CEntity*>(t320, 0x14) == m_pVehicle) {
             void* subTask = EventInternal::Field<void*>(t320, 8);
-            if (subTask && CallVSlot<int32_t>(subTask, 0x0C / 4) == 0x11D) {
+            if (subTask && EventInternal::GetTaskType(subTask) == 0x11D) {
                 int32_t st = Core::Hook::CallMethod<int32_t>(0x004486A0, subTask);
                 if (st == 0x389 || st == 0x387 || st == 0x384) return false;
             }
@@ -958,12 +958,12 @@ bool CEventVehicleCollision::AffectsPed(CPed* ped) {
     }
 
     void* t438 = Core::Hook::CallMethod<void*>(0x00438B00, intel);
-    if (t438 && CallVSlot<int32_t>(t438, 0x0C / 4) == 0x1F9 &&
+    if (t438 && EventInternal::GetTaskType(t438) == 0x1F9 &&
         EventInternal::Field<CEntity*>(t438, 0x14) == m_pVehicle) {
         return false;
     }
 
-    void* t205 = Core::Hook::CallMethod<void*>(0x00426850, taskMgr, 0x205);
+    void* t205 = EventInternal::FindTaskByType(taskMgr, 0x205);
     if (t205 && EventInternal::Field<CEntity*>(t205, 0x70) == m_pVehicle) {
         bool bOpenDoor = doorPtr && !Core::Hook::CallMethod<bool>(0x004483B0, doorPtr);
         if (!bOpenDoor) return false;
@@ -1032,9 +1032,9 @@ bool CEventPedCollisionWithPed::TakesPriorityOver(CEvent* other) {
 }
 
 bool CEventPedCollisionWithPed::AffectsPedCore(CPed* ped) {
-    void* intel    = EventInternal::Field<void*>(ped, 0x224);
+    void* intel    = EventInternal::GetPedIntelligence(ped);
     void* sub2E0   = EventInternal::Raw(intel) + 0x2E0;
-    void* otherInt = EventInternal::Field<void*>(m_pOtherPed, 0x224);
+    void* otherInt = EventInternal::GetPedIntelligence(m_pOtherPed);
     void* other2E0 = EventInternal::Raw(otherInt) + 0x2E0;
 
     if (Core::Hook::CallMethod<bool>(0x00426910, sub2E0, 0x4B2, 0) &&
@@ -1052,14 +1052,14 @@ bool CEventPedCollisionWithPed::AffectsPed(CPed* ped) {
     if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
     if ((EventInternal::Field<uint8_t>(ped, 0x1E2) & 0x0F) >= 2) return false;
     if (!m_pOtherPed) return false;
-    if (Core::Hook::CallMethod<bool>(0x00444410, m_pOtherPed)) return false;
+    if (EventInternal::IsPedDeadOrNoIntel(m_pOtherPed)) return false;
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     if (CallAbsMethod<void*>(g_EvSym.PedIntel_GetTask433, intel) != nullptr) return false;
     if (EventInternal::Field<uint8_t>(ped, 0x26C) & 4) return false;
     if (EventInternal::Field<uint8_t>(m_pOtherPed, 0x26C) & 4) return false;
 
-    void* otherIntel = EventInternal::Field<void*>(m_pOtherPed, 0x224);
+    void* otherIntel = EventInternal::GetPedIntelligence(m_pOtherPed);
     if (EventInternal::Field<int32_t>(otherIntel, 0x264) > *reinterpret_cast<const int32_t*>(Core::Rebase(0x00D81C68))) {
         return false;
     }
@@ -1072,10 +1072,10 @@ bool CEventPedCollisionWithPed::AffectsPed(CPed* ped) {
     float dot = EventInternal::Field<float>(pedMat, 0x10) * m_vCollisionNormal.x
               + EventInternal::Field<float>(pedMat, 0x14) * m_vCollisionNormal.y
               + EventInternal::Field<float>(pedMat, 0x18) * m_vCollisionNormal.z;
-    if (dot > ReadFloatAt(0x00D50398)) return false;
+    if (dot > 1.0f) return false;
 
     void* slot0 = Core::Hook::CallMethod<void*>(0x009E5720, EventInternal::Raw(intel) + 0x44, 0);
-    if (slot0 && CallVSlot<int32_t>(slot0, 0x0C / 4) == 0x205 &&
+    if (slot0 && EventInternal::GetTaskType(slot0) == 0x205 &&
         EventInternal::Field<CEntity*>(slot0, 0x70) == m_pOtherPed) {
         return false;
     }
@@ -1130,18 +1130,18 @@ bool CEventObjectCollision::AffectsPed(CPed* ped) {
     if (!m_pObject) return false;
     if (EventInternal::Field<uint8_t>(m_pObject, 0x22A) == 4) return false;
 
-    void* intel   = EventInternal::Field<void*>(ped, 0x224);
+    void* intel   = EventInternal::GetPedIntelligence(ped);
     void* taskMgr = EventInternal::Raw(intel) + 0x44;
-    void* active  = Core::Hook::CallMethod<void*>(0x009E5730, taskMgr);
+    void* active  = EventInternal::GetActiveSecondaryTask(taskMgr);
     if (*reinterpret_cast<const uint8_t*>(Core::Rebase(0x00F317E8)) == 0) return false;
     if (!active) return false;
     if (!CallVSlot<bool>(active, 0x28 / 4) && EventInternal::Field<uint8_t>(ped, 0x219) == 0) return false;
 
     void* slot0 = Core::Hook::CallMethod<void*>(0x009E5720, taskMgr, 0);
-    if (slot0 && CallVSlot<int32_t>(slot0, 0x0C / 4) == 0x205) return false;
+    if (slot0 && EventInternal::GetTaskType(slot0) == 0x205) return false;
 
-    void* t3AE = Core::Hook::CallMethod<void*>(0x00426850, taskMgr, 0x3AE);
-    void* t3B5 = Core::Hook::CallMethod<void*>(0x00426850, taskMgr, 0x3B5);
+    void* t3AE = EventInternal::FindTaskByType(taskMgr, 0x3AE);
+    void* t3B5 = EventInternal::FindTaskByType(taskMgr, 0x3B5);
     bool bInRestrictedState = ((EventInternal::Field<uint32_t>(ped, 0x29C) & 0x800u) != 0) || t3AE != nullptr || t3B5 != nullptr;
 
     bool bIsDoor = EventInternal::Field<uint8_t>(m_pObject, 0x22B) > 0;
@@ -1159,7 +1159,7 @@ bool CEventObjectCollision::AffectsPed(CPed* ped) {
         const EvVec4* pedPos = reinterpret_cast<const EvVec4*>(
             EventInternal::Raw(EventInternal::Field<void*>(ped, 0x20)) + 0x30);
         alignas(16) uint8_t box[0x80];
-        Core::Hook::CallMethod<void>(0x008ECD30, box, m_pObject, pedPos->z, ReadFloatAt(0x00D6D870), 0, 0, 0, 0, 0, 0);
+        Core::Hook::CallMethod<void>(0x008ECD30, box, m_pObject, pedPos->z, 0.25f, 0, 0, 0, 0, 0, 0);
         int32_t sidePed    = Core::Hook::CallMethod<int32_t>(0x008E7B20, box, pedPos);
         int32_t sideTarget = Core::Hook::CallMethod<int32_t>(0x008E7B20, box, &targetPos);
         if (sidePed != sideTarget) {
@@ -1169,17 +1169,17 @@ bool CEventObjectCollision::AffectsPed(CPed* ped) {
         }
     }
 
-    void* active2 = Core::Hook::CallMethod<void*>(0x009E5730, taskMgr);
-    bool bIsTask2 = active2 && (CallVSlot<int32_t>(active2, 0x0C / 4) == 2);
+    void* active2 = EventInternal::GetActiveSecondaryTask(taskMgr);
+    bool bIsTask2 = active2 && (EventInternal::GetTaskType(active2) == 2);
     if (bIsTask2 && bIsDoor && !bCanOpenDoor) {
         m_bPushObject = 1;
-        return !Core::Hook::CallMethod<bool>(0x00444410, ped);
+        return !EventInternal::IsPedDeadOrNoIntel(ped);
     }
 
     bool bAvoid = !(bIsDoor && !bCanOpenDoor);
     bool bCannotAvoid = bFixed || bModelFlag;
     if (bAvoid && (!bInRestrictedState || !bCannotAvoid)) {
-        if (!bIsTask2 && !Core::Hook::CallMethod<bool>(0x00444410, ped)) {
+        if (!bIsTask2 && !EventInternal::IsPedDeadOrNoIntel(ped)) {
             return true;
         }
         return false;
@@ -1253,17 +1253,17 @@ bool CEventBuildingCollision::AffectsPed(CPed* ped) {
         maxNormalZ = static_cast<float>(Call_D112E3(d));
     }
 
-    float absZ = (m_vImpactNormal.z < 0.0f) ? (ReadFloatAt(0x00EBDED0) - m_vImpactNormal.z) : m_vImpactNormal.z;
+    float absZ = std::fabs(m_vImpactNormal.z);
     if (absZ > maxNormalZ) return false;
 
     if ((initFlags & 2) == 0) {
         initFlags |= 2;
-        minDistSq2D = ReadFloatAt(0x00D50964);
+        minDistSq2D = 0.25f;
     }
 
-    void* intel   = EventInternal::Field<void*>(ped, 0x224);
+    void* intel   = EventInternal::GetPedIntelligence(ped);
     void* taskMgr = EventInternal::Raw(intel) + 0x44;
-    void* active  = Core::Hook::CallMethod<void*>(0x009E5730, taskMgr);
+    void* active  = EventInternal::GetActiveSecondaryTask(taskMgr);
     void* moveTask = CallVSlot<void*>(active, 0x30 / 4);
     if (!CallVSlot<bool>(moveTask, 0x18 / 4)) return false;
 
@@ -1273,18 +1273,18 @@ bool CEventBuildingCollision::AffectsPed(CPed* ped) {
         EventInternal::Raw(EventInternal::Field<void*>(ped, 0x20)) + 0x30);
 
     alignas(16) EvVec4 toPed{ pedPos->x - targetPos.x, pedPos->y - targetPos.y, 0.0f, 0.0f };
-    if (std::sqrt(toPed.y * toPed.y + toPed.x * toPed.x) < ReadFloatAt(0x00DCE03C)) return false;
+    if (std::sqrt(toPed.y * toPed.y + toPed.x * toPed.x) < 0.5f) return false;
     Core::Hook::CallMethod<void>(0x0042F5D0, &toPed);
 
     alignas(16) EvVec4 norm2D{ m_vImpactNormal.x, m_vImpactNormal.y, 0.0f, 0.0f };
     Core::Hook::CallMethod<void>(0x0042F5D0, &norm2D);
 
     float dot = norm2D.y * toPed.y + norm2D.z * toPed.z + toPed.x * norm2D.x;
-    if (dot < ReadFloatAt(0x00EBE228)) return false;
+    if (dot < 0.707f) return false;
 
-    if (Core::Hook::CallMethod<void*>(0x00426850, taskMgr, 0x3BE) != nullptr) return false;
+    if (EventInternal::FindTaskByType(taskMgr, 0x3BE) != nullptr) return false;
 
-    void* tD3 = Core::Hook::CallMethod<void*>(0x00426850, taskMgr, 0xD3);
+    void* tD3 = EventInternal::FindTaskByType(taskMgr, 0xD3);
     if (tD3 && Core::Hook::CallMethod<bool>(0x00AB3ED0, tD3)) return false;
 
     void* evtHandler = CallVSlot<void*>(intel, 0x1C / 4);
@@ -1299,8 +1299,8 @@ bool CEventBuildingCollision::AffectsPed(CPed* ped) {
     float dy = pedPos->y - combatPos.y;
     float dz = pedPos->z - combatPos.z;
     if (dy * dy + dx * dx < minDistSq2D) {
-        float absDz = Core::Hook::Call<float, float>(0x00424C00, dz);
-        if (absDz < ReadFloatAt(0x00DCB2A4)) return false;
+        float absDz = std::fabs(dz);
+        if (absDz < 2.0f) return false;
     }
     return true;
 }
@@ -1343,13 +1343,13 @@ CEventDraggedOutCar* CEventDraggedOutCar::ScalarDeletingDtor(uint8_t flags) {
 }
 
 float CEventDraggedOutCar::GetLocalSoundLevel() {
-    return ReadFloatAt(0x00D8F340);
+    return 100.0f;
 }
 
 bool CEventDraggedOutCar::AffectsPed(CPed* ped) {
     if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
     if (!m_pCarJacker) return false;
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     return !CallAbsMethod<bool, CEntity*>(g_EvSym.PedIntel_IsFriendlyWithPed, intel, m_pCarJacker);
 }
 
@@ -1436,10 +1436,10 @@ int32_t CEventPotentialWalkIntoVehicle::GetEventType() {
 }
 
 bool CEventPotentialWalkIntoVehicle::AffectsPed(CPed* ped) {
-    void* intel   = EventInternal::Field<void*>(ped, 0x224);
+    void* intel   = EventInternal::GetPedIntelligence(ped);
     void* taskMgr = EventInternal::Raw(intel) + 0x44;
-    void* t2DE    = Core::Hook::CallMethod<void*>(0x00426850, taskMgr, 0x2DE);
-    void* active  = Core::Hook::CallMethod<void*>(0x009E5730, taskMgr);
+    void* t2DE    = EventInternal::FindTaskByType(taskMgr, 0x2DE);
+    void* active  = EventInternal::GetActiveSecondaryTask(taskMgr);
 
     if (EventInternal::Field<uint8_t>(ped, 0x219) != 0 && !t2DE && !CallVSlot<bool>(active, 0x28 / 4)) {
         return false;
@@ -1468,7 +1468,7 @@ bool CEventPotentialWalkIntoVehicle::AffectsPed(CPed* ped) {
 
     alignas(16) EvVec4 destPos{};
     bool bHasDest = false;
-    if (CallVSlot<int32_t>(active, 0x0C / 4) == 0x384) {
+    if (EventInternal::GetTaskType(active) == 0x384) {
         alignas(16) EvVec4 tmp{};
         EvVec4* out = CallVSlot<EvVec4*, EvVec4*>(EventInternal::Raw(active) + 0x14, 0x1C / 4, &tmp);
         destPos = *out;
@@ -1483,7 +1483,7 @@ bool CEventPotentialWalkIntoVehicle::AffectsPed(CPed* ped) {
         const EvVec4* pedPos = reinterpret_cast<const EvVec4*>(
             EventInternal::Raw(EventInternal::Field<void*>(ped, 0x20)) + 0x30);
         alignas(16) uint8_t box[0x80];
-        Core::Hook::CallMethod<void>(0x008ECD30, box, m_pVehicle, pedPos->z, ReadFloatAt(0x00D6D870), 0, 0, 0, 0, 0, 0);
+        Core::Hook::CallMethod<void>(0x008ECD30, box, m_pVehicle, pedPos->z, 0.25f, 0, 0, 0, 0, 0, 0);
         alignas(16) EvVec4 clampedPos{};
         Core::Hook::CallMethod<void>(0x008E7C10, box, pedPos, &clampedPos);
         int32_t sidePed  = Core::Hook::CallMethod<int32_t>(0x008E7B20, box, &clampedPos);
@@ -1734,7 +1734,7 @@ bool CEventAttractor::AffectsPed(CPed* ped) {
         }
     }
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     if (CallAbsMethod<void*, int32_t>(g_EvSym.PedIntel_FindTaskInAllSlots, intel, 0x4BF) != nullptr) {
         return false;
     }
@@ -1752,12 +1752,12 @@ bool CEventAttractor::AffectsPed(CPed* ped) {
             break;
         }
     }
-    if (activeTask && m_bInstant == 0 && CallVSlot<int32_t>(activeTask, 0x0C / 4) == 0xE9) {
+    if (activeTask && m_bInstant == 0 && EventInternal::GetTaskType(activeTask) == 0xE9) {
         return false;
     }
 
     if (EventInternal::Field<uint8_t>(m_p2dEffect, 0x34) == 4) {
-        if (ReadFloatAt(0x016394E4) < ReadFloatAt(0x00DCB2A8)) return false;
+        if (ReadGlobalFloat(0x016394E4) < 0.2f) return false;
     }
     if (m_bInstant != 0) return true;
 
@@ -1809,7 +1809,7 @@ bool CEventVehicleToSteal::AffectsPed(CPed* ped) {
     if (!m_pVehicle) return false;
 
     void* playerPed = CallAbsCdecl<void*, int32_t>(g_EvSym.PlayerInfo_FindPlayerPed, 0);
-    void* playerIntel = EventInternal::Field<void*>(playerPed, 0x224);
+    void* playerIntel = EventInternal::GetPedIntelligence(playerPed);
     void* t2DE = Core::Hook::CallMethod<void*>(0x009E5660, EventInternal::Raw(playerIntel) + 0x44, 3, 0x2DE);
     if (t2DE && EventInternal::Field<void*>(t2DE, 0x18) != nullptr) return false;
 
@@ -1871,13 +1871,13 @@ bool CEventAcquaintancePed::AffectsPed(CPed* ped) {
     if (!m_pPed) return false;
     if ((EventInternal::Field<uint32_t>(ped, 0x28) >> 21) & 1) return false;
     if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
-    if (Core::Hook::CallMethod<bool>(0x00444410, m_pPed)) return false;
+    if (EventInternal::IsPedDeadOrNoIntel(m_pPed)) return false;
     return !CallAbsCdecl<bool, CPed*, CEntity*>(g_EvSym.PedData_ArePedsInSameGroup, ped, m_pPed);
 }
 
 bool CEventAcquaintancePedHate::AffectsPed(CPed* ped) {
     if (!CEventAcquaintancePed::AffectsPed(ped)) return false;
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     if (CallAbsMethod<bool, CEntity*>(g_EvSym.PedIntel_IsFriendlyWithPed, intel, m_pPed)) return false;
     if (EventInternal::Field<uint8_t>(m_pPed, 0x211) != 0) {
         if (!CallAbsMethod<bool>(g_EvSym.Ped_IsPerformingUnkAction, ped)) return false;
@@ -1887,7 +1887,7 @@ bool CEventAcquaintancePedHate::AffectsPed(CPed* ped) {
 
 bool CEventAcquaintancePedDislike::AffectsPed(CPed* ped) {
     if (!CEventAcquaintancePed::AffectsPed(ped)) return false;
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     return !CallAbsMethod<bool, CEntity*>(g_EvSym.PedIntel_IsFriendlyWithPed, intel, m_pPed);
 }
 
@@ -1901,7 +1901,7 @@ bool CEventSeenCop::AffectsPed(CPed* ped) {
 
 bool CEventAcquaintancePedHateBadlyLit::AffectsPed(CPed* ped) {
     if (!CEventAcquaintancePed::AffectsPed(ped)) return false;
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     if (CallAbsMethod<void*, int32_t>(g_EvSym.PedIntel_FindTaskInAllSlots, intel, 0x76C) != nullptr) {
         return false;
     }
@@ -1914,7 +1914,7 @@ bool CEventAcquaintancePedHateBadlyLit::AffectsPed(CPed* ped) {
         float dx = m_vPosition.x - EventInternal::Field<float>(curEvt, 0x20);
         float dy = m_vPosition.y - EventInternal::Field<float>(curEvt, 0x24);
         float dz = m_vPosition.z - EventInternal::Field<float>(curEvt, 0x28);
-        if (dz * dz + dx * dx + dy * dy < ReadFloatAt(0x00D50398)) return false;
+        if (dz * dz + dx * dx + dy * dy < 1.0f) return false;
     }
     return true;
 }
@@ -1971,7 +1971,7 @@ bool CEventGunAimedAt::TakesPriorityOver(CEvent* other) {
 bool CEventGunAimedAt::AffectsPed(CPed* ped) {
     if (EventInternal::Field<uint8_t>(ped, 0x219) != 0) return false;
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     void** slots = reinterpret_cast<void**>(EventInternal::Raw(intel) + 0x44);
     void* activeTask = nullptr;
     for (int i = 0; i < 5; ++i) {
@@ -1980,18 +1980,18 @@ bool CEventGunAimedAt::AffectsPed(CPed* ped) {
             break;
         }
     }
-    if (activeTask && CallVSlot<int32_t>(activeTask, 0x0C / 4) == 0x259) return false;
+    if (activeTask && EventInternal::GetTaskType(activeTask) == 0x259) return false;
     if (!m_pPed) return false;
 
     const EvVec4* targetPos = reinterpret_cast<const EvVec4*>(
         EventInternal::Raw(EventInternal::Field<void*>(m_pPed, 0x20)) + 0x30);
-    float minDist  = ReadFloatAt(0x00D70DCC);
-    float maxDist  = ReadFloatAt(0x00D70DD0);
+    float minDist  = 12.0f;
+    float maxDist  = -1.0f;
     if (!CallAbsMethod<bool, const EvVec4*, float, float, float, float>(
             g_EvSym.PedIntel_IsTargetInViewCone, intel, targetPos, minDist, maxDist, maxDist, 0.0f)) {
         return false;
     }
-    if (Core::Hook::CallMethod<bool>(0x00444410, ped)) return false;
+    if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
     if (EventInternal::Field<uint8_t>(m_pPed, 0x219) == 0) {
         if (CallAbsCdecl<bool, CPed*, CEntity*>(g_EvSym.PedData_ArePedsInSameGroup, ped, m_pPed)) {
             return false;
@@ -2066,7 +2066,7 @@ bool CEventScriptCommand::AffectsPed(CPed* ped) {
 int32_t CEventScriptCommand::GetEventPriority() {
     if (m_bAffectsDeadPed != 0) return 0x69;
     if (!m_pTask) return 0x4B;
-    int32_t taskType = CallVSlot<int32_t>(m_pTask, 0x0C / 4);
+    int32_t taskType = EventInternal::GetTaskType(m_pTask);
     if (taskType == 0x191 && (EventInternal::Field<uint8_t>(m_pTask, 0x18) & 2) != 0) {
         return 0x65;
     }
@@ -2093,7 +2093,10 @@ bool CEventScriptCommand::TakesPriorityOver(CEvent* other) {
 CEvent* CEventScriptCommand::Clone() {
     CTask* clonedTask = CallVSlot<CTask*>(this, 21);
     auto* mem = static_cast<CEventScriptCommand*>(PoolAlloc(0x0152F4B4));
-    if (!mem) return nullptr;
+    if (!mem) {
+        if (clonedTask) CallVSlot<void*, uint8_t>(clonedTask, 0, 1);
+        return nullptr;
+    }
     return mem->Ctor(m_nSlot, clonedTask, m_bAffectsDeadPed);
 }
 
@@ -2138,7 +2141,10 @@ bool CEventGivePedTask::AffectsPed(CPed* ped) {
 CEvent* CEventGivePedTask::Clone() {
     CTask* clonedTask = CallVSlot<CTask*>(this, 21);
     auto* mem = static_cast<CEventGivePedTask*>(PoolAlloc(0x0152F4B4));
-    if (!mem) return nullptr;
+    if (!mem) {
+        if (clonedTask) CallVSlot<void*, uint8_t>(clonedTask, 0, 1);
+        return nullptr;
+    }
     return mem->Ctor(m_nSlot, clonedTask, m_bAffectsDeadPed);
 }
 
@@ -2166,7 +2172,7 @@ CEventInAir* CEventInAir::ScalarDeletingDtor(uint8_t flags) {
 }
 
 bool CEventInAir::AffectsPed(CPed* ped) {
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     void** slots = reinterpret_cast<void**>(EventInternal::Raw(intel) + 0x44);
     void* task = nullptr;
     for (int i = 0; i < 5; ++i) {
@@ -2176,19 +2182,19 @@ bool CEventInAir::AffectsPed(CPed* ped) {
         }
     }
     while (task) {
-        int32_t tt = CallVSlot<int32_t>(task, 0x0C / 4);
+        int32_t tt = EventInternal::GetTaskType(task);
         if (tt == 0x6C || tt == 0x201 || tt == 0xD3) return false;
         task = EventInternal::Field<void*>(task, 8);
     }
 
     void* t89E = Core::Hook::CallMethod<void*>(0x0089EA80, intel);
-    if (t89E && CallVSlot<int32_t>(t89E, 0x0C / 4) == 0xCF) return false;
+    if (t89E && EventInternal::GetTaskType(t89E) == 0xCF) return false;
 
     if (EventInternal::Field<void*>(ped, 0x16C) != nullptr) return false;
     if ((EventInternal::Field<uint8_t>(ped, 0x24) & 1) == 0) return false;
     if ((EventInternal::Field<uint8_t>(ped, 0x1E2) & 0x0F) >= 2) return false;
     if (!Core::Hook::Call<bool, CPed*>(0x008EA4C0, ped)) return false;
-    return !Core::Hook::CallMethod<bool>(0x00444410, ped);
+    return !EventInternal::IsPedDeadOrNoIntel(ped);
 }
 
 CEvent* CEventInAir::Clone() {
@@ -2252,7 +2258,7 @@ CEventVehicleOnFire* CEventVehicleOnFire::Ctor(CEntity* vehicle) {
 }
 
 int32_t CEventVehicleOnFire::GetEventType() { return EVENT_VEHICLE_ON_FIRE; }
-float   CEventVehicleOnFire::GetLocalSoundLevel() { return ReadFloatAt(0x00DCE040); }
+float   CEventVehicleOnFire::GetLocalSoundLevel() { return 60.0f; }
 
 void CEventVehicleOnFire::Dtor() {
     m_vftable = reinterpret_cast<void*>(Core::Rebase(EventVTables::CEventVehicleOnFire));
@@ -2289,7 +2295,7 @@ bool CEventVehicleOnFire::AffectsPed(CPed* ped) {
     float dx = pedPos->x - vehPos->x;
     float dy = pedPos->y - vehPos->y;
     float dz = pedPos->z - vehPos->z;
-    return (dz * dz + dx * dx + dy * dy) <= ReadFloatAt(0x00D5A154);
+    return (dz * dz + dx * dx + dy * dy) <= 25.0f;
 }
 
 CEvent* CEventVehicleOnFire::CloneEditable() {
@@ -2319,7 +2325,7 @@ CEventInWater* CEventInWater::ScalarDeletingDtor(uint8_t flags) {
 }
 
 bool CEventInWater::AffectsPed(CPed* ped) {
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     void** slots = reinterpret_cast<void**>(EventInternal::Raw(intel) + 0x44);
     void* activeTask = nullptr;
     for (int i = 0; i < 5; ++i) {
@@ -2329,7 +2335,7 @@ bool CEventInWater::AffectsPed(CPed* ped) {
         }
     }
     if (EventInternal::Field<uint8_t>(ped, 0x219) == 0 && activeTask &&
-        CallVSlot<int32_t>(activeTask, 0x0C / 4) == 0x10C) {
+        EventInternal::GetTaskType(activeTask) == 0x10C) {
         return false;
     }
     if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
@@ -2339,7 +2345,7 @@ bool CEventInWater::AffectsPed(CPed* ped) {
 bool CEventInWater::TakesPriorityOver(CEvent* other) {
     int32_t t = other->VGetEventType();
     if (t == EVENT_DAMAGE) return true;
-    if (t == EVENT_STUCK_IN_AIR && m_fWaterDepth > ReadFloatAt(0x00D50398)) return true;
+    if (t == EVENT_STUCK_IN_AIR && m_fWaterDepth > 1.0f) return true;
     return VGetEventPriority() >= other->VGetEventPriority();
 }
 
@@ -2371,7 +2377,7 @@ CEventStuckInAir* CEventStuckInAir::ScalarDeletingDtor(uint8_t flags) {
 
 bool CEventStuckInAir::AffectsPed(CPed* ped) {
     if (EventInternal::Field<uint8_t>(ped, 0x26C) & 1) return false;
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     return EventInternal::Field<uint16_t>(intel, 0x244) != 0;
 }
 
@@ -2384,7 +2390,7 @@ bool CEventStuckInAir::TakesPriorityOver(CEvent* other) {
 
 int32_t CEventStuckInAir::GetEventPriority() {
     if (m_pPed) {
-        void* intel = EventInternal::Field<void*>(m_pPed, 0x224);
+        void* intel = EventInternal::GetPedIntelligence(m_pPed);
         void* evtHandler = CallVSlot<void*>(intel, 0x1C / 4);
         if (Core::Hook::CallMethod<int32_t>(0x00A68170, evtHandler) != EVENT_STUCK_IN_AIR) {
             if (EventInternal::Field<int32_t>(intel, 0x8C) > 1) return 0x69;
@@ -2431,7 +2437,7 @@ CEventCopCarBeingStolen* CEventCopCarBeingStolen::ScalarDeletingDtor(uint8_t fla
 bool CEventCopCarBeingStolen::AffectsPed(CPed* ped) {
     if (!m_pThief || !m_pVehicle) return false;
     if (EventInternal::IsPedDeadOrNoIntel(m_pThief)) return false;
-    if (Core::Hook::CallMethod<bool>(0x00444410, ped)) return false;
+    if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
     void* pedTypeData = EventInternal::Field<void*>(ped, 0x21C);
     if (EventInternal::Field<int32_t>(pedTypeData, 0x12C) != 2) return false;
     if (m_pVehicle != EventInternal::Field<CEntity*>(ped, 0xB40)) return false;
@@ -2473,7 +2479,7 @@ bool CEventCarUndriveable::AffectsPed(CPed* ped) {
         void* veh = EventInternal::Field<void*>(ped, 0xB40);
         if (!veh || EventInternal::Field<int32_t>(veh, 0x1350) == 2) return false;
     }
-    return !Core::Hook::CallMethod<bool>(0x00444410, ped);
+    return !EventInternal::IsPedDeadOrNoIntel(ped);
 }
 
 CEvent* CEventCarUndriveable::Clone() {
@@ -2491,15 +2497,15 @@ CEventPotentialWalkIntoFire* CEventPotentialWalkIntoFire::Ctor(const EvVec4* fir
     m_fFireSize  = fireSize;
     m_nMoveState = moveState;
 
-    float t1 = ReadFloatAt(0x00D50398);
+    float t1 = 1.0f;
     if (fireSize < t1) {
-        m_fAvoidRadius = ReadFloatAt(0x00D503BC);
-    } else if (fireSize < ReadFloatAt(0x00DCB2A4)) {
+        m_fAvoidRadius = 0.7f;
+    } else if (fireSize < 2.0f) {
         m_fAvoidRadius = t1;
     } else {
-        m_fAvoidRadius = ReadFloatAt(0x00DCAFF0);
+        m_fAvoidRadius = 1.5f;
     }
-    m_fAvoidRadius += ReadFloatAt(0x00D50964);
+    m_fAvoidRadius += 0.25f;
     return this;
 }
 
@@ -2520,8 +2526,8 @@ bool CEventPotentialWalkIntoFire::AffectsPed(CPed* ped) {
     if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
     if (m_nMoveState == 1) return false;
 
-    void* intel   = EventInternal::Field<void*>(ped, 0x224);
-    void* active  = Core::Hook::CallMethod<void*>(0x009E5730, EventInternal::Raw(intel) + 0x44);
+    void* intel   = EventInternal::GetPedIntelligence(ped);
+    void* active  = EventInternal::GetActiveSecondaryTask(EventInternal::Raw(intel) + 0x44);
     if (!active || !CallVSlot<bool>(active, 0x28 / 4)) return false;
 
     void* moveTask = CallVSlot<void*>(active, 0x30 / 4);
@@ -2572,8 +2578,8 @@ CEventFireNearby* CEventFireNearby::ScalarDeletingDtor(uint8_t flags) {
 }
 
 bool CEventFireNearby::AffectsPed(CPed* ped) {
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
-    if (Core::Hook::CallMethod<void*>(0x00426850, EventInternal::Raw(intel) + 0x44, 0x25C) != nullptr) {
+    void* intel = EventInternal::GetPedIntelligence(ped);
+    if (EventInternal::FindTaskByType(EventInternal::Raw(intel) + 0x44, 0x25C) != nullptr) {
         return false;
     }
     return !EventInternal::IsPedDeadOrNoIntel(ped);
@@ -2644,8 +2650,8 @@ bool CEventCommunicateEvent::IsReadyForResponse(CPed* ped) {
         EventInternal::Raw(EventInternal::Field<void*>(ped, 0x20)) + 0x30);
     float level = Core::Hook::CallMethod<float>(0x00916520, this, nullptr, pedPos);
     m_fSoundLevel = level;
-    if (m_bCommunicated == 0 && m_pEvent && level > ReadFloatAt(0x00D50978)) {
-        void* intel = EventInternal::Field<void*>(ped, 0x224);
+    if (m_bCommunicated == 0 && m_pEvent && level > 30.0f) {
+        void* intel = EventInternal::GetPedIntelligence(ped);
         auto* grp = reinterpret_cast<CEventGroupLayout*>(EventInternal::Raw(intel) + 0x84);
         grp->Add(m_pEvent, false, false);
         m_bCommunicated = 1;
@@ -2664,7 +2670,7 @@ bool CEventCommunicateEvent::AffectsPed(CPed* ped) {
     const EvVec4* pedPos = reinterpret_cast<const EvVec4*>(
         EventInternal::Raw(EventInternal::Field<void*>(ped, 0x20)) + 0x30);
     float level = Core::Hook::CallMethod<float>(0x00916520, this, nullptr, pedPos);
-    return level >= ReadFloatAt(0x00D50978);
+    return level >= 30.0f;
 }
 
 CEvent* CEventCommunicateEvent::Clone() {
@@ -2702,7 +2708,7 @@ bool CEventSeenPanickedPed::AffectsPed(CPed* ped) {
     if (EventInternal::Field<uint8_t>(ped, 0x219) != 0) return false;
     if (!m_pPed || m_pPed == reinterpret_cast<CEntity*>(ped)) return false;
 
-    void* otherIntel   = EventInternal::Field<void*>(m_pPed, 0x224);
+    void* otherIntel   = EventInternal::GetPedIntelligence(m_pPed);
     void* otherHandler = CallVSlot<void*>(otherIntel, 0x1C / 4);
     CEvent* curEvt = Core::Hook::CallMethod<CEvent*>(0x00A680A0, EventInternal::Raw(otherHandler) + 0x20);
     if (!curEvt || !curEvt->VGetSourceEntity()) return false;
@@ -2714,7 +2720,7 @@ bool CEventSeenPanickedPed::AffectsPed(CPed* ped) {
     float dx = pedPos->x - otherPos->x;
     float dy = pedPos->y - otherPos->y;
     float dz = pedPos->z - otherPos->z;
-    return (dz * dz + dx * dx + dy * dy) < ReadFloatAt(0x00D8F340);
+    return (dz * dz + dx * dx + dy * dy) < 100.0f;
 }
 
 CEvent* CEventSeenPanickedPed::CloneEditable() {
@@ -2754,23 +2760,24 @@ bool CEventPlayerLockOnTarget::AffectsPed(CPed* ped) {
 
     void* playerInfo = EventInternal::Field<void*>(m_pPlayer, 0x228);
     void* pInfo60    = playerInfo ? (EventInternal::Raw(playerInfo) + 0x60) : nullptr;
+    if (!pInfo60) return false;
     int32_t groupIdx = EventInternal::Field<int32_t>(pInfo60, 0x3D4);
     uint8_t* groupsBase = reinterpret_cast<uint8_t*>(Core::Rebase(0x01662170));
     void* groupSub8  = groupsBase + groupIdx * 0x5C + 8;
     if (!CallAbsMethod<bool, CPed*>(g_EvSym.PedDataSub8_HasMember, groupSub8, ped)) return false;
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
-    if (Core::Hook::CallMethod<bool>(0x00426910, EventInternal::Raw(intel) + 0x2E0, 0x76C, 0)) {
+    void* intel = EventInternal::GetPedIntelligence(ped);
+    if (EventInternal::HasQueuedTaskType(intel, 0x76C, 0 != 0)) {
         return false;
     }
 
     const EvVec4* pedPos = reinterpret_cast<const EvVec4*>(
         EventInternal::Raw(EventInternal::Field<void*>(ped, 0x20)) + 0x30);
-    if (!Core::Hook::Call<bool, CEntity*, CEntity*, const EvVec4*, float>(0x0091C730, m_pPlayer, m_pTarget, pedPos, ReadFloatAt(0x00D70DD8))) {
+    if (!Core::Hook::Call<bool, CEntity*, CEntity*, const EvVec4*, float>(0x0091C730, m_pPlayer, m_pTarget, pedPos, 0.6f)) {
         return false;
     }
 
-    void* t25D = Core::Hook::CallMethod<void*>(0x00426850, EventInternal::Raw(intel) + 0x44, 0x25D);
+    void* t25D = EventInternal::FindTaskByType(EventInternal::Raw(intel) + 0x44, 0x25D);
     if (t25D) {
         EventInternal::Field<uint32_t>(t25D, 0x34) = ReadGameTimeMs();
         return false;
@@ -2817,8 +2824,8 @@ CEventPedOnCarRoof* CEventPedOnCarRoof::ScalarDeletingDtor(uint8_t flags) {
 bool CEventPedOnCarRoof::AffectsPed(CPed* ped) {
     if (!m_pPed || !m_pVehicle) return false;
     if (EventInternal::Field<CEntity*>(ped, 0xB40) != m_pVehicle) return false;
-    if (Core::Hook::CallMethod<bool>(0x00444410, ped)) return false;
-    return !Core::Hook::CallMethod<bool>(0x00444410, m_pPed);
+    if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
+    return !EventInternal::IsPedDeadOrNoIntel(m_pPed);
 }
 
 CEvent* CEventPedOnCarRoof::Clone() {
@@ -3011,8 +3018,8 @@ bool CEventLeaderEnteredCarAsDriver::TakesPriorityOver(CEvent* other) {
 }
 
 bool CEventLeaderEnteredCover::AffectsPed(CPed* ped) {
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
-    if (Core::Hook::CallMethod<void*>(0x00426850, EventInternal::Raw(intel) + 0x44, 0x40C) != nullptr) {
+    void* intel = EventInternal::GetPedIntelligence(ped);
+    if (EventInternal::FindTaskByType(EventInternal::Raw(intel) + 0x44, 0x40C) != nullptr) {
         return false;
     }
     void* pedGroup = CallAbsMethod<void*>(g_EvSym.Ped_CallUnkA66ED0, ped);
@@ -3020,7 +3027,7 @@ bool CEventLeaderEnteredCover::AffectsPed(CPed* ped) {
     void* leader = CallAbsMethod<void*>(g_EvSym.PedData_GetEntry3C, EventInternal::Raw(pedGroup) + 8);
     if (!leader) return false;
 
-    void* leaderIntel = EventInternal::Field<void*>(leader, 0x224);
+    void* leaderIntel = EventInternal::GetPedIntelligence(leader);
     void* sub2E0      = EventInternal::Raw(leaderIntel) + 0x2E0;
     void* node        = EventInternal::Field<void*>(leaderIntel, 0x2E0);
     if (!node) return false;
@@ -3046,18 +3053,18 @@ bool CEventOnFire::AffectsPed(CPed* ped) {
     if (static_cast<int8_t>(f118 & 0xFF) < 0) return false;
     if (f118 & 0x400u) return false;
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     void** slots = reinterpret_cast<void**>(EventInternal::Raw(intel) + 0x44);
     for (int i = 0; i < 5; ++i) {
         if (slots[i]) {
-            if (CallVSlot<int32_t>(slots[i], 0x0C / 4) == 0xFA) return false;
+            if (EventInternal::GetTaskType(slots[i]) == 0xFA) return false;
             break;
         }
     }
     void* slot4 = Core::Hook::CallMethod<void*>(0x009E56E0, EventInternal::Raw(intel) + 0x44, 4);
-    if (slot4 && CallVSlot<int32_t>(slot4, 0x0C / 4) == 0xFF) return false;
+    if (slot4 && EventInternal::GetTaskType(slot4) == 0xFF) return false;
 
-    return !Core::Hook::CallMethod<bool>(0x00444410, ped);
+    return !EventInternal::IsPedDeadOrNoIntel(ped);
 }
 
 bool CEventOnFire::TakesPriorityOver(CEvent* other) {
@@ -3074,8 +3081,8 @@ bool CEventInjuredCryForHelp::AffectsPed(CPed* ped) {
     if (EventInternal::Field<uint8_t>(ped, 0x211) != 0) return false;
     if (!CallAbsMethod<bool>(g_EvSym.Ped_IsPerformingUnkAction, ped)) return false;
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
-    if (Core::Hook::CallMethod<void*>(0x00426850, EventInternal::Raw(intel) + 0x44, 0x76C) != nullptr) {
+    void* intel = EventInternal::GetPedIntelligence(ped);
+    if (EventInternal::FindTaskByType(EventInternal::Raw(intel) + 0x44, 0x76C) != nullptr) {
         CEntity* src = VGetSourceEntity();
         if (!CallAbsMethod<bool, CEntity*>(g_EvSym.PedIntel_IsFriendlyWithPed, intel, src)) {
             CallAbsMethod<void, CEntity*, int32_t>(g_EvSym.PedIntel_SetSub25CTarget, intel, src, 1);
@@ -3088,7 +3095,7 @@ bool CEventInjuredCryForHelp::AffectsPed(CPed* ped) {
 bool CEventShoutTargetPosition::AffectsPed(CPed* ped) {
     if (EventInternal::IsPedDeadOrNoIntel(ped)) return false;
     if (m_pTarget) {
-        void* intel = EventInternal::Field<void*>(ped, 0x224);
+        void* intel = EventInternal::GetPedIntelligence(ped);
         if (!CallAbsMethod<bool, CEntity*>(g_EvSym.PedIntel_IsFriendlyWithPed, intel, m_pTarget)) {
             CallAbsMethod<void, CEntity*, int32_t>(g_EvSym.PedIntel_SetSub25CTarget, intel, m_pTarget, 1);
         }
@@ -3104,7 +3111,7 @@ bool CEventSoundDynamic::IsReadyForResponse(CPed* ped) {
 }
 
 int32_t CEventSoundDynamic::GetEventType() {
-    return (m_fCalculatedLevel >= ReadFloatAt(0x00D55F30)) ? EVENT_SOUND_LOUD : EVENT_SOUND_QUIET;
+    return (m_fCalculatedLevel >= 70.0f) ? EVENT_SOUND_LOUD : EVENT_SOUND_QUIET;
 }
 
 bool CEventSoundDynamic::AffectsPed(CPed* ped) {
@@ -3115,9 +3122,9 @@ bool CEventSoundDynamic::AffectsPed(CPed* ped) {
     const EvVec4* pedPos = reinterpret_cast<const EvVec4*>(
         EventInternal::Raw(EventInternal::Field<void*>(ped, 0x20)) + 0x30);
     float level = Core::Hook::CallMethod<float>(0x00916520, this, nullptr, pedPos);
-    if (level < ReadFloatAt(0x00D50978)) return false;
+    if (level < 30.0f) return false;
 
-    void* intel = EventInternal::Field<void*>(ped, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(ped);
     void* evtHandler = CallVSlot<void*>(intel, 0x1C / 4);
     CEvent* curEvt = Core::Hook::CallMethod<CEvent*>(0x00A680A0, EventInternal::Raw(evtHandler) + 0x20);
     if (curEvt) {
@@ -3138,7 +3145,7 @@ void CEventGroupLayout::Flush(bool bKeepSpecialScriptCommand) {
             CEvent* evt = m_apEvents[i];
             if (evt->VGetEventType() == EVENT_SCRIPT_COMMAND) {
                 CTask* task = EventInternal::Field<CTask*>(evt, 0x10);
-                if (task && CallVSlot<int32_t>(task, 0x0C / 4) == 0xF3) {
+                if (task && EventInternal::GetTaskType(task) == 0xF3) {
                     saved = m_apEvents[i];
                     m_apEvents[i] = nullptr;
                     break;
@@ -3201,10 +3208,8 @@ CEvent* CEventGroupLayout::GetEventOfType(int32_t nEventType) {
 
 void CEventGroupLayout::RemoveEventsOfType(int32_t nEventType) {
     for (int32_t i = 0; i < m_nCount; ++i) {
-        if (m_apEvents[i]->VGetEventType() == nEventType) {
-            if (m_apEvents[i]) {
-                m_apEvents[i]->VCallDelete(1);
-            }
+        if (m_apEvents[i] && m_apEvents[i]->VGetEventType() == nEventType) {
+            m_apEvents[i]->VCallDelete(1);
             m_apEvents[i] = nullptr;
         }
     }
@@ -3238,12 +3243,12 @@ void CEventGroupLayout::Compact() {
     }
 }
 
-void CEventGroupLayout::RemoveInvalidEvents(bool bKeepScriptCommand) {
+void CEventGroupLayout::RemoveInvalidEvents(bool bRemoveNonScriptCommands) {
     for (int32_t i = 0; i < m_nCount; ++i) {
         CEvent* evt = m_apEvents[i];
         if (!evt) continue;
         if (evt->VIsValid(m_pPed)) {
-            if (!bKeepScriptCommand || evt->VGetEventType() == EVENT_SCRIPT_COMMAND) {
+            if (!bRemoveNonScriptCommands || evt->VGetEventType() == EVENT_SCRIPT_COMMAND) {
                 continue;
             }
         }
@@ -3302,7 +3307,7 @@ bool CEventGroupLayout::HasScriptCommandOfTaskType(int32_t nTaskType) {
         CEvent* evt = m_apEvents[i];
         if (evt && evt->VGetEventType() == EVENT_SCRIPT_COMMAND) {
             CTask* task = EventInternal::Field<CTask*>(evt, 0x10);
-            if (task && CallVSlot<int32_t>(task, 0x0C / 4) == nTaskType) {
+            if (task && EventInternal::GetTaskType(task) == nTaskType) {
                 return true;
             }
         }
@@ -3389,7 +3394,7 @@ CEvent* CEventGroupLayout::Add(CEvent* pEvent, bool bPersist, bool bAllowReplace
                 }
                 Core::Hook::CallMethod<void>(0x00916B30, pEvent, m_pPed);
             }
-            void* intel = EventInternal::Field<void*>(m_pPed, 0x224);
+            void* intel = EventInternal::GetPedIntelligence(m_pPed);
             int32_t prio = pEvent->VGetEventPriority();
             int32_t type = pEvent->VGetEventType();
             CallAbsMethod<void, int32_t, int32_t>(g_EvSym.PedIntel_SetUnkF0F1, intel, type, prio);
@@ -3450,14 +3455,13 @@ CEventGroupLayout* CEventGroupLayout::GlobalGetInstance() {
 
 void CEventGroupLayout::AddEventsToPed(CPed* pPed) {
     if (EventInternal::Field<int32_t>(pPed, 0xA84) == 2) return;
-    void* intel = EventInternal::Field<void*>(pPed, 0x224);
+    void* intel = EventInternal::GetPedIntelligence(pPed);
     auto* pedGroup = reinterpret_cast<CEventGroupLayout*>(EventInternal::Raw(intel) + 0x84);
     for (int32_t i = 0; i < m_nCount; ++i) {
         CEvent* cloned = m_apEvents[i]->VClone();
+        if (!cloned) continue;
         pedGroup->Add(cloned, false, true);
-        if (cloned) {
-            cloned->VCallDelete(1);
-        }
+        cloned->VCallDelete(1);
     }
 }
 

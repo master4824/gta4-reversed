@@ -3,6 +3,7 @@
 #include "Core/Hook.h"
 #include "Core/LtcgThunk.h"
 #include "Core/Log.h"
+#include <cmath>
 #include <intrin.h>
 #include <bit>
 #include <cstring>
@@ -89,7 +90,7 @@ namespace
         float* outSweptMat,
         float* outSweptHalfExt)
     {
-        const float half = Core::StaticRef<float>(0xE03490);
+        const float half = 0.5f;
 
         alignas(16) float relMat[16]{};
         Core::Hook::CallMethod<void>(0x516970, relMat, lastMat, curMat);
@@ -1008,8 +1009,8 @@ namespace rage
         newPairs[3] = oldPairs[3];
 
         const uint32 manifoldFlag = (inst[0x0A] >> 2) & 1u;
-        const float half = Core::StaticRef<float>(0xE03490);
-        const float zero = Core::StaticRef<float>(0xEBDED0);
+        const float half = 0.5f;
+        const float zero = (-0.0f);
         const float eps0 = Core::StaticRef<float>(0x108A390);
         const float eps1 = Core::StaticRef<float>(0x108A394);
         const float eps2 = Core::StaticRef<float>(0x108A398);
@@ -1137,22 +1138,22 @@ namespace rage
             if (absTB0 > b[0] + a[0] * abs00 + a[1] * abs10 + a[2] * abs20) continue;
 
             const float tb1 = t0 * q01 + t1 * q11 + t2 * q21;
-            if (Core::Hook::Call<float>(0x424C00, tb1) > b[1] + a[0] * abs01 + a[1] * abs11 + a[2] * abs21) continue;
+            if (std::fabs(tb1) > b[1] + a[0] * abs01 + a[1] * abs11 + a[2] * abs21) continue;
 
             const float tb2 = t0 * q02 + t1 * q12 + t2 * q22;
-            if (Core::Hook::Call<float>(0x424C00, tb2) > b[2] + a[0] * abs02 + a[1] * abs12 + a[2] * abs22) continue;
+            if (std::fabs(tb2) > b[2] + a[0] * abs02 + a[1] * abs12 + a[2] * abs22) continue;
 
-            if (Core::Hook::Call<float>(0x424C00, t2 * q10 - t1 * q20) >= (a[1] * abs20 + a[2] * abs10) + (b[1] * abs02 + b[2] * abs01)) continue;
-            if (Core::Hook::Call<float>(0x424C00, t2 * q11 - t1 * q21) >= (a[1] * abs21 + a[2] * abs11) + (b[0] * abs02 + b[2] * abs00)) continue;
-            if (Core::Hook::Call<float>(0x424C00, t2 * q12 - t1 * q22) >= (a[1] * abs22 + a[2] * abs12) + (b[0] * abs01 + b[1] * abs00)) continue;
+            if (std::fabs(t2 * q10 - t1 * q20) >= (a[1] * abs20 + a[2] * abs10) + (b[1] * abs02 + b[2] * abs01)) continue;
+            if (std::fabs(t2 * q11 - t1 * q21) >= (a[1] * abs21 + a[2] * abs11) + (b[0] * abs02 + b[2] * abs00)) continue;
+            if (std::fabs(t2 * q12 - t1 * q22) >= (a[1] * abs22 + a[2] * abs12) + (b[0] * abs01 + b[1] * abs00)) continue;
 
-            if (Core::Hook::Call<float>(0x424C00, t0 * q20 - t2 * q00) >= (a[0] * abs20 + a[2] * abs00) + (b[1] * abs12 + b[2] * abs11)) continue;
-            if (Core::Hook::Call<float>(0x424C00, t0 * q21 - t2 * q01) >= (a[0] * abs21 + a[2] * abs01) + (b[0] * abs12 + b[2] * abs10)) continue;
-            if (Core::Hook::Call<float>(0x424C00, t0 * q22 - t2 * q02) >= (a[0] * abs22 + a[2] * abs02) + (b[0] * abs11 + b[1] * abs10)) continue;
+            if (std::fabs(t0 * q20 - t2 * q00) >= (a[0] * abs20 + a[2] * abs00) + (b[1] * abs12 + b[2] * abs11)) continue;
+            if (std::fabs(t0 * q21 - t2 * q01) >= (a[0] * abs21 + a[2] * abs01) + (b[0] * abs12 + b[2] * abs10)) continue;
+            if (std::fabs(t0 * q22 - t2 * q02) >= (a[0] * abs22 + a[2] * abs02) + (b[0] * abs11 + b[1] * abs10)) continue;
 
-            if (Core::Hook::Call<float>(0x424C00, t1 * q00 - t0 * q10) >= (a[0] * abs10 + a[1] * abs00) + (b[1] * abs22 + b[2] * abs21)) continue;
-            if (Core::Hook::Call<float>(0x424C00, t1 * q01 - t0 * q11) >= (a[0] * abs11 + a[1] * abs01) + (b[0] * abs22 + b[2] * abs20)) continue;
-            if (Core::Hook::Call<float>(0x424C00, t1 * q02 - t0 * q12) >= (a[0] * abs12 + a[1] * abs02) + (b[0] * abs21 + b[1] * abs20)) continue;
+            if (std::fabs(t1 * q00 - t0 * q10) >= (a[0] * abs10 + a[1] * abs00) + (b[1] * abs22 + b[2] * abs21)) continue;
+            if (std::fabs(t1 * q01 - t0 * q11) >= (a[0] * abs11 + a[1] * abs01) + (b[0] * abs22 + b[2] * abs20)) continue;
+            if (std::fabs(t1 * q02 - t0 * q12) >= (a[0] * abs12 + a[1] * abs02) + (b[0] * abs21 + b[1] * abs20)) continue;
 
             // Overlapping pair: reconcile with sorted existing sub-manifold list
             uint8* subManifold = nullptr;
@@ -1493,10 +1494,10 @@ namespace rage
             return;
         }
 
-        const float zero = Core::StaticRef<float>(0xEBDED0);
-        const float one  = Core::StaticRef<float>(0xE93650);
-        const float eps  = Core::StaticRef<float>(0xE93B54);
-        const float invDt = (dt != eps) ? (one / dt) : Core::StaticRef<float>(0xEBDECC);
+        const float zero = (-0.0f);
+        const float one  = 1.0f;
+        const float eps  = 0.0f;
+        const float invDt = (dt != eps) ? (one / dt) : 3.40282347e+38f;
 
         const auto* body = reinterpret_cast<const int32*>(m_pBody);
         const int32 numLinks = body[0];
@@ -1810,7 +1811,7 @@ namespace rage
         childAngImp[1] += angImpulse[1];
         childAngImp[2] += angImpulse[2];
 
-        const float zero = Core::StaticRef<float>(0xEBDED0);
+        const float zero = (-0.0f);
         parentAngImp[0] += (zero - angImpulse[0]);
         parentAngImp[1] += (zero - angImpulse[1]);
         parentAngImp[2] += (zero - angImpulse[2]);

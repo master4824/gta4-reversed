@@ -535,11 +535,11 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
         const float dx = pTarget[0] - pOwner[0];
         const float dy = pTarget[1] - pOwner[1];
         const float dz = pTarget[2] - pOwner[2];
-        if ((dx * dx + dy * dy + dz * dz) < Core::StaticRef<float>(0x00D8F340))
+        if ((dx * dx + dy * dy + dz * dz) < 100.0f)
             forceClear = true;
     }
 
-    if (entry.m_fUnk24 > Core::StaticRef<float>(0x00EBDFB4))
+    if (entry.m_fUnk24 > 2.5f)
         forceClear = true;
 
     bool inFov = true;
@@ -548,10 +548,10 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
         auto getAngle = [&](void* ped) -> float {
             const auto* mat = *reinterpret_cast<const float* const*>(reinterpret_cast<uintptr_t>(ped) + 0x20);
             if (mat)
-                return Call_D123AC(static_cast<double>(Core::StaticRef<float>(0x00EBDED0) - mat[4]), static_cast<double>(mat[5]));
+                return Call_D123AC(static_cast<double>((-0.0f) - mat[4]), static_cast<double>(mat[5]));
             return *reinterpret_cast<const float*>(reinterpret_cast<uintptr_t>(ped) + 0x1C);
         };
-        const float deg2rad = Core::StaticRef<float>(0x00D54638) * Core::StaticRef<float>(0x00EBE128);
+        const float deg2rad = 57.2957764f * 0.0174532924f;
         const float sinVal = Call_D112E3(static_cast<double>(getAngle(m_pOwnerPed) * deg2rad));
         const float cosVal = Call_D1112B(static_cast<double>(getAngle(m_pOwnerPed) * deg2rad));
 
@@ -562,15 +562,15 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
         const float dy = pTarget[1] - pOwner[1];
         const float dz = pTarget[2] - pOwner[2];
 
-        const float fx = Core::StaticRef<float>(0x00EBDED0) - cosVal;
+        const float fx = (-0.0f) - cosVal;
         const float fy = sinVal;
         const float fLenSq = fx * fx + fy * fy;
-        const float invFLen = (fLenSq == 0.0f) ? 0.0f : (Core::StaticRef<float>(0x00D50398) / std::sqrt(fLenSq));
+        const float invFLen = (fLenSq == 0.0f) ? 0.0f : (1.0f / std::sqrt(fLenSq));
         const float dLenSq = dx * dx + dy * dy + dz * dz;
-        const float invDLen = (dLenSq == 0.0f) ? 0.0f : (Core::StaticRef<float>(0x00D50398) / std::sqrt(dLenSq));
+        const float invDLen = (dLenSq == 0.0f) ? 0.0f : (1.0f / std::sqrt(dLenSq));
 
         const float dot = (dx * invDLen) * (fx * invFLen) + (dy * invDLen) * (fy * invFLen);
-        if (dot < Core::StaticRef<float>(0x00D796E4))
+        if (dot < 0.300000012f)
             inFov = false;
     }
 
@@ -630,7 +630,7 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
         const float dx = ownerPos[0] - targetPos[0];
         const float dy = ownerPos[1] - targetPos[1];
         const float dz = ownerPos[2] - targetPos[2];
-        closeRange = (dx * dx + dy * dy + dz * dz) < Core::StaticRef<float>(0x00DCB2A0);
+        closeRange = (dx * dx + dy * dy + dz * dz) < 4.0f;
     }
     else
     {
@@ -647,7 +647,7 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
         {
             entry.m_bNeedsUpdate = 0;
             const float distSq = Core::Hook::CallMethod<float>(0x00444270, ownerPos, targetPos);
-            closeRange = distSq < Core::StaticRef<float>(0x00DCB2A0);
+            closeRange = distSq < 4.0f;
             hasHit = false;
         }
         else
@@ -794,9 +794,9 @@ void** __thiscall CPedTargetting::VFunc05_Impl(const int32* a2)
                         *reinterpret_cast<void* const*>(ownerBase + 0xB40) &&
                         (*reinterpret_cast<const uint8*>(targetBase + 0x26C) & 4) != 0 &&
                         *reinterpret_cast<void* const*>(targetBase + 0xB40) &&
-                        range <= Core::StaticRef<float>(0x00D50410))
+                        range <= 80.0f)
                     {
-                        range = Core::StaticRef<float>(0x00D50410);
+                        range = 80.0f;
                     }
 
                     const auto* ownerMat = *reinterpret_cast<const float* const*>(ownerBase + 0x20);
@@ -835,7 +835,7 @@ void** __thiscall CPedTargetting::VFunc05_Impl(const int32* a2)
         }
 
         const float dt = Core::StaticRef<float>(0x011DDE7C);
-        const float maxTimer = Core::StaticRef<float>(0x00DC57B0);
+        const float maxTimer = 3.0f;
         bool decTimer = ((entry.m_nStateFlags & 7u) == 2u);
         if (!decTimer)
         {
@@ -1010,7 +1010,7 @@ void __thiscall CPedTargetting::VFunc13_Impl()
             const float dx = ownerPos[0] - targetPos[0];
             const float dy = ownerPos[1] - targetPos[1];
             const float dz = ownerPos[2] - targetPos[2];
-            const bool closeRange = (dx * dx + dy * dy + dz * dz) < Core::StaticRef<float>(0x00DCB2A0);
+            const bool closeRange = (dx * dx + dy * dy + dz * dz) < 4.0f;
             entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFF8u) | 2u;
             entry.m_bNeedsUpdate = 0;
             if (closeRange)
@@ -1769,7 +1769,7 @@ void* __thiscall CVehicleFactoryNY::VFunc01_Impl(int32 modelIdx, int32 createdBy
     else
     {
         auto* m = *reinterpret_cast<float**>(vehBase + 0x20);
-        const float one = Core::StaticRef<float>(0x00E93650);
+        const float one = 1.0f;
         m[0] = one;  m[1] = 0.0f; m[2] = 0.0f;
         m[4] = 0.0f; m[5] = one;  m[6] = 0.0f;
         m[8] = 0.0f; m[9] = 0.0f; m[10] = one;

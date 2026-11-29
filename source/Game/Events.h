@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/Hook.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -1426,7 +1427,7 @@ struct CEventGroupLayout {
     bool    HasEvent(CEvent* pEvent);                          // 0x00AA7D40
     void    TickEvents();                                      // 0x00AA7D70
     void    Compact();                                         // 0x00AA7DA0
-    void    RemoveInvalidEvents(bool bKeepScriptCommand);      // 0x00AA7E00
+    void    RemoveInvalidEvents(bool bRemoveNonScriptCommands); // 0x00AA7E00
     CEvent* GetLowestPriorityEvent();                          // 0x00AA7E60
     CEvent* GetHighestPriorityEvent();                         // 0x00AA7ED0
     bool    HasScriptCommandOfTaskType(int32_t nTaskType);     // 0x00AA7FB0
@@ -1540,6 +1541,36 @@ namespace EventInternal {
         void* mat = Field<void*>(ent, 0x20);
         if (mat) return reinterpret_cast<const EvVec4*>(Raw(mat) + 0x30);
         return reinterpret_cast<const EvVec4*>(Raw(ent) + 0x10);
+    }
+
+    // Typed CPed / CTaskManager / CTask offset & call wrappers (ABI-safe until full struct layouts are finalized)
+    inline void*       GetPedIntelligence(void* ped)       { return Field<void*>(ped, 0x224); }
+    inline const void* GetPedIntelligence(const void* ped) { return Field<void*>(ped, 0x224); }
+    inline void*       GetPedTaskManager(void* ped)        { return Raw(GetPedIntelligence(ped)) + 0x44; }
+    inline void*       GetPedMatrix(void* ped)             { return Field<void*>(ped, 0x20); }
+    inline const void* GetPedMatrix(const void* ped)       { return Field<void*>(ped, 0x20); }
+    inline CVehicle*   GetPedVehicle(void* ped)            { return Field<CVehicle*>(ped, 0xB40); }
+    inline bool        IsPedInVehicle(const void* ped)     { return (Field<uint32_t>(ped, 0x26C) & 4u) != 0; }
+    inline bool        IsPedPlayer(const void* ped)        { return Field<uint8_t>(ped, 0x219) != 0; }
+    inline bool        IsPedInjured(const void* ped)       { return Field<uint8_t>(ped, 0x211) != 0; }
+    inline int32_t     GetPedState(const void* ped)        { return Field<int32_t>(ped, 0xA84); }
+    inline uint8_t     GetPedSubType(const void* ped)      { return Field<uint8_t>(ped, 0xA70); }
+
+    inline void* FindTaskByType(void* taskMgr, int32_t taskType) {
+        return Core::Hook::CallMethod<void*>(0x00426850, taskMgr, taskType);
+    }
+    inline bool HasQueuedTaskType(void* intel, int32_t taskType, bool includeLowPrio = false) {
+        return Core::Hook::CallMethod<bool>(0x00426910, Raw(intel) + 0x2E0, taskType, includeLowPrio);
+    }
+    inline void* GetActiveSecondaryTask(void* intel) {
+        return Core::Hook::CallMethod<void*>(0x009E5730, intel);
+    }
+    inline int32_t GetTaskType(void* task) {
+        using Fn = int32_t(__thiscall*)(void*);
+        return reinterpret_cast<Fn>(VTableOf(task)[0x0C / 4])(task);
+    }
+    inline bool CanPedReactToAcquaintanceEvent(CPed* ped, int32_t eventType) {
+        return Core::Hook::Call<bool, CPed*, int32_t>(0x00A1F2E0, ped, eventType);
     }
 
     inline void* EventPoolAlloc();
