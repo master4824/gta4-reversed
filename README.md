@@ -14,7 +14,7 @@ The long-term goal is to document every engine/game class and incrementally reim
 See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and per-module `Hook::Call` dependency status.
 
 - **Target Binary:** `GTAIV.exe` `1.0.7.0` (x86, `43,742` functions)
-- **Hooked Functions:** `3,103` implemented (`~7.09%`, across `73` `Game`/`Rage` modules + `Core`)
+- **Hooked Functions:** `3,131` implemented (`~7.16%`, across `73` `Game`/`Rage` modules + `Core`)
 - **Pure C++ Modules (`0` `Core::Hook::Call` fallbacks):**
   - `Core`: `Matrix.cpp`, `Pool.cpp`, `Vector.cpp`
   - `Game`: `General.cpp`
@@ -45,7 +45,7 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/Events.cpp` | 300 | 120 | |
 | Game | `source/Game/EventsAI.cpp` | 129 | 167 | |
 | Game | `source/Game/Explosion.cpp` | 64 | 263 | |
-| Game | `source/Game/FactoriesMisc.cpp` | 61 | 159 | |
+| Game | `source/Game/FactoriesMisc.cpp` | 60 | 159 | |
 | Game | `source/Game/FileMgr.cpp` | 19 | 39 | |
 | Game | `source/Game/Fire.cpp` | 41 | 79 | |
 | Game | `source/Game/Font.cpp` | 71 | 26 | |
@@ -84,20 +84,20 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/Train.cpp` | 61 | 49 | |
 | Game | `source/Game/TxdStore.cpp` | 23 | 3 | |
 | Game | `source/Game/Vehicle.cpp` | 170 | 390 | |
-| Game | `source/Game/Wanted.cpp` | 5 | 97 | |
+| Game | `source/Game/Wanted.cpp` | 33 | 97 | |
 | Game | `source/Game/WeaponInfo.cpp` | 70 | 139 | |
 | Game | `source/Game/Weather.cpp` | 10 | 12 | |
-| Game | `source/Game/World.cpp` | 1 | 4 | `CPhysicsWorld::InjectHooks()` currently disabled in `CWorld::InjectHooks()` |
+| Game | `source/Game/World.cpp` | 5 | 4 | `CPhysicsWorld::InjectHooks()` currently disabled in `CWorld::InjectHooks()` |
 | Game | `source/Game/Zones.cpp` | 28 | 19 | |
 | Rage | `source/Rage/fiStream.cpp` | 7 | 6 | |
 | Rage | `source/Rage/phArchetype.cpp` | 15 | 6 | |
-| Rage | `source/Rage/phArticulatedCollider.cpp` | 43 | 34 | |
+| Rage | `source/Rage/phArticulatedCollider.cpp` | 40 | 34 | |
 | Rage | `source/Rage/phBound.cpp` | 4 | 0 | Pure C++ |
 | Rage | `source/Rage/phBoundBVH.cpp` | 8 | 5 | |
 | Rage | `source/Rage/phBoundComposite.cpp` | 10 | 0 | Pure C++ |
-| Rage | `source/Rage/phCollider.cpp` | 51 | 10 | |
+| Rage | `source/Rage/phCollider.cpp` | 49 | 10 | |
 | Rage | `source/Rage/phConstraint.cpp` | 5 | 0 | Pure C++ |
-| Rage | `source/Rage/phInst.cpp` | 20 | 16 | |
+| Rage | `source/Rage/phInst.cpp` | 22 | 16 | |
 | Rage | `source/Rage/phLevelNew.cpp` | 3 | 0 | Pure C++ |
 | Rage | `source/Rage/phSimulator.cpp` | 1 | 1 | |
 
