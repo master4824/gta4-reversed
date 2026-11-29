@@ -79,6 +79,8 @@
 #include "Tools/DebugMenu.h"
 
 #include <DbgHelp.h>
+#include <TlHelp32.h>
+#include <atomic>
 #include <cstdarg>
 
 namespace {
@@ -561,6 +563,81 @@ static void AnnotateValue(uint32 val, uint32 esp, char* out, size_t outSize) {
     std::snprintf(out, outSize, "unmapped");
 }
 
+    std::atomic_flag g_CrashLogLock = ATOMIC_FLAG_INIT;
+    std::atomic<uint32> g_CrashSeq{0};
+    std::atomic<bool>   g_FirstFatalDumpSaved{false};
+
+    struct CrashLockGuard {
+        CrashLockGuard() {
+            while (g_CrashLogLock.test_and_set(std::memory_order_acquire)) {
+                SwitchToThread();
+            }
+        }
+        ~CrashLockGuard() {
+            g_CrashLogLock.clear(std::memory_order_release);
+        }
+    };
+
+    bool IsBenignOsModuleAddress(uintptr_t addr) {
+        HMODULE mod = nullptr;
+        if (!GetModuleHandleExA(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                reinterpret_cast<LPCSTR>(addr), &mod) || !mod) {
+            return false;
+        }
+        char path[MAX_PATH]{};
+        if (!GetModuleFileNameA(mod, path, sizeof(path))) {
+            return false;
+        }
+        const char* base = std::strrchr(path, '\\');
+        base = base ? (base + 1) : path;
+        return _stricmp(base, "WININET.dll") == 0
+            || _stricmp(base, "fastprox.dll") == 0
+            || _stricmp(base, "wbemcomn.dll") == 0
+            || _stricmp(base, "dxdiagn.dll") == 0
+            || _stricmp(base, "CRYPT32.dll") == 0
+            || _stricmp(base, "RPCRT4.dll") == 0;
+    }
+
+    void DumpOtherThreads(DWORD crashTid) {
+        HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if (snap == INVALID_HANDLE_VALUE) {
+            return;
+        }
+        const DWORD pid = GetCurrentProcessId();
+        THREADENTRY32 te{};
+        te.dwSize = sizeof(te);
+        Core::Log::Error("Other Active Threads (PID=%lu):", static_cast<unsigned long>(pid));
+        int count = 0;
+        if (Thread32First(snap, &te)) {
+            do {
+                if (te.th32OwnerProcessID == pid && te.th32ThreadID != crashTid) {
+                    HANDLE hThd = OpenThread(THREAD_GET_CONTEXT | THREAD_SUSPEND_RESUME | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
+                    if (hThd) {
+                        if (SuspendThread(hThd) != static_cast<DWORD>(-1)) {
+                            CONTEXT tctx{};
+                            tctx.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+                            if (GetThreadContext(hThd, &tctx)) {
+                                char eipInfo[384]{};
+                                FormatAddressDetailed(static_cast<uintptr_t>(tctx.Eip), eipInfo, sizeof(eipInfo));
+                                Core::Log::Error("  TID=%lu EIP=0x%08X (%s) EBP=0x%08X ESP=0x%08X",
+                                    static_cast<unsigned long>(te.th32ThreadID),
+                                    static_cast<uint32>(tctx.Eip), eipInfo,
+                                    static_cast<uint32>(tctx.Ebp), static_cast<uint32>(tctx.Esp));
+                            }
+                            ResumeThread(hThd);
+                        }
+                        CloseHandle(hThd);
+                    }
+                    if (++count >= 24) {
+                        break;
+                    }
+                }
+            } while (Thread32Next(snap, &te));
+        }
+        CloseHandle(snap);
+    }
+
 static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
     if (!ex || !ex->ExceptionRecord || !ex->ContextRecord) {
         return EXCEPTION_CONTINUE_SEARCH;
@@ -572,16 +649,40 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
     }
     t_inCrashHandler = true;
 
-    EnsureDbgHelpInitialized();
-
     const EXCEPTION_RECORD* rec = ex->ExceptionRecord;
     const CONTEXT* ctx = ex->ContextRecord;
     const uintptr_t addr = reinterpret_cast<uintptr_t>(rec->ExceptionAddress);
 
+    EnsureDbgHelpInitialized();
+
+    CrashLockGuard lock;
+
+    if (IsBenignOsModuleAddress(addr)) {
+        char osInfo[384]{};
+        FormatAddressDetailed(addr, osInfo, sizeof(osInfo));
+        Core::Log::Info("[VEH] Caught OS/COM exception %s (0x%08X) at 0x%08X (%s) TID=%lu",
+            GetExceptionName(rec->ExceptionCode),
+            static_cast<uint32>(rec->ExceptionCode),
+            static_cast<uint32>(addr),
+            osInfo,
+            static_cast<unsigned long>(GetCurrentThreadId()));
+        t_inCrashHandler = false;
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+
+    const uint32 seq = g_CrashSeq.fetch_add(1, std::memory_order_relaxed) + 1;
+    const DWORD tid = GetCurrentThreadId();
+    const bool isShutdown = (addr != 0) && [&]() {
+        char tmp[256]{};
+        FormatAddressDetailed(addr, tmp, sizeof(tmp));
+        return std::strstr(tmp, "RtlDllShutdownInProgress") != nullptr;
+    }();
+
     char addrInfo[384]{};
     FormatAddressDetailed(addr, addrInfo, sizeof(addrInfo));
 
-    Core::Log::Error("=== CRASH DETECTED ===");
+    Core::Log::Error("=== CRASH DETECTED (#%u, TID=%lu%s) ===",
+        seq, static_cast<unsigned long>(tid), isShutdown ? ", SHUTDOWN" : "");
     Core::Log::Error("Exception: %s (0x%08X) at 0x%08X (%s)",
         GetExceptionName(rec->ExceptionCode),
         static_cast<uint32>(rec->ExceptionCode),
@@ -620,6 +721,7 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
 
     DumpBreadcrumbs();
 
+    int walkedFrames = 0;
     if (g_DbgHelp.ready && g_DbgHelp.pStackWalk64 && g_DbgHelp.pSymFunctionTableAccess64 && g_DbgHelp.pSymGetModuleBase64) {
         CONTEXT walkCtx = *ctx;
         STACKFRAME64 frame{};
@@ -645,6 +747,59 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
             char frameInfo[384]{};
             FormatAddressDetailed(static_cast<uintptr_t>(frame.AddrPC.Offset), frameInfo, sizeof(frameInfo));
             Core::Log::Error("  #%02d 0x%08X (%s)", i, static_cast<uint32>(frame.AddrPC.Offset), frameInfo);
+            ++walkedFrames;
+        }
+    }
+
+    // Fallback EBP-chain + ESP-seeded StackWalk64 when EIP==0 or StackWalk64 stops early
+    if (walkedFrames <= 2) {
+        if (IsReadableMemory(static_cast<uintptr_t>(ctx->Ebp), 8)) {
+            Core::Log::Error("EBP Frame Chain Fallback:");
+            uintptr_t curEbp = static_cast<uintptr_t>(ctx->Ebp);
+            for (int i = 0; i < 32 && curEbp >= 0x10000u && IsReadableMemory(curEbp, 8); ++i) {
+                const uint32 nextEbp = *reinterpret_cast<const uint32*>(curEbp);
+                const uint32 retAddr = *reinterpret_cast<const uint32*>(curEbp + 4);
+                char retInfo[384]{};
+                FormatAddressDetailed(retAddr, retInfo, sizeof(retInfo));
+                Core::Log::Error("  EBP#%02d [0x%08X] -> 0x%08X (%s)", i, static_cast<uint32>(curEbp), retAddr, retInfo);
+                if (nextEbp <= curEbp || nextEbp - curEbp > 0x100000u) {
+                    break;
+                }
+                curEbp = nextEbp;
+            }
+        }
+        if (g_DbgHelp.ready && g_DbgHelp.pStackWalk64 && IsReadableMemory(static_cast<uintptr_t>(ctx->Esp), 4)) {
+            for (int j = 0; j < 64; ++j) {
+                const uintptr_t sp = static_cast<uintptr_t>(ctx->Esp) + static_cast<uintptr_t>(j * 4);
+                if (!IsReadableMemory(sp, 4)) break;
+                const uint32 candidate = *reinterpret_cast<const uint32*>(sp);
+                if (IsExecutableAddress(candidate)) {
+                    CONTEXT seedCtx = *ctx;
+                    seedCtx.Eip = candidate;
+                    seedCtx.Esp = static_cast<DWORD>(sp + 4);
+                    STACKFRAME64 sframe{};
+                    sframe.AddrPC.Offset = seedCtx.Eip;
+                    sframe.AddrPC.Mode = AddrModeFlat;
+                    sframe.AddrFrame.Offset = seedCtx.Ebp;
+                    sframe.AddrFrame.Mode = AddrModeFlat;
+                    sframe.AddrStack.Offset = seedCtx.Esp;
+                    sframe.AddrStack.Mode = AddrModeFlat;
+                    Core::Log::Error("ESP-Seeded Call Stack (from Ret@+0x%X):", j * 4);
+                    for (int k = 0; k < 24; ++k) {
+                        if (!g_DbgHelp.pStackWalk64(
+                                IMAGE_FILE_MACHINE_I386, GetCurrentProcess(), GetCurrentThread(),
+                                &sframe, &seedCtx, nullptr,
+                                g_DbgHelp.pSymFunctionTableAccess64, g_DbgHelp.pSymGetModuleBase64, nullptr)) {
+                            break;
+                        }
+                        if (sframe.AddrPC.Offset == 0) break;
+                        char sInfo[384]{};
+                        FormatAddressDetailed(static_cast<uintptr_t>(sframe.AddrPC.Offset), sInfo, sizeof(sInfo));
+                        Core::Log::Error("  Seed#%02d 0x%08X (%s)", k, static_cast<uint32>(sframe.AddrPC.Offset), sInfo);
+                    }
+                    break;
+                }
+            }
         }
     }
 
@@ -656,23 +811,28 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
             DumpCodeBytes("[ESP] Caller", ret0, 12, 8);
         }
 
-        Core::Log::Error("Stack Return Addresses (executable code pointers in ESP..ESP+0x400):");
+        Core::Log::Error("Stack Return Addresses (executable code pointers in ESP..ESP+0x800):");
         int retCount = 0;
-        for (int i = 0; i < 256; ++i) {
+        uintptr_t firstExecRet = 0;
+        for (int i = 0; i < 512; ++i) {
             const uintptr_t sp = static_cast<uintptr_t>(ctx->Esp) + static_cast<uintptr_t>(i * 4);
             if (!IsReadableMemory(sp, 4)) {
                 break;
             }
             const uint32 val = *reinterpret_cast<const uint32*>(sp);
             if (IsExecutableAddress(val)) {
+                if (!firstExecRet) firstExecRet = val;
                 char codeInfo[384]{};
                 if (FormatAddressDetailed(val, codeInfo, sizeof(codeInfo))) {
                     Core::Log::Error("  Ret[+%03X]: 0x%08X (%s)", i * 4, val, codeInfo);
-                    if (++retCount >= 24) {
+                    if (++retCount >= 48) {
                         break;
                     }
                 }
             }
+        }
+        if (firstExecRet && firstExecRet != ret0) {
+            DumpCodeBytes("FirstStackRet", firstExecRet, 16, 8);
         }
 
         Core::Log::Error("Raw Stack (ESP, 0x100 bytes / 64 dwords):");
@@ -688,7 +848,10 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
         }
     }
 
-    WriteCrashMinidump(ex);
+    if (!isShutdown && !g_FirstFatalDumpSaved.exchange(true, std::memory_order_relaxed)) {
+        DumpOtherThreads(tid);
+        WriteCrashMinidump(ex);
+    }
 
     t_inCrashHandler = false;
     return EXCEPTION_CONTINUE_SEARCH;

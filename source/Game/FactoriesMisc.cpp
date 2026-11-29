@@ -1024,7 +1024,7 @@ void   CPedTargetting::VFunc13()                           { VFunc13_Impl(); }
 void CPedTargetting::InjectHooks()
 {
     Core::Hook::Install(0x00C87E70, &CPedTargetting::Destructor);
-    Core::Hook::Install(0x00C87EF0, &CPedTargetting::VFunc13_Impl);
+    // Core::Hook::Install(0x00C87EF0, &CPedTargetting::VFunc13_Impl);
     Core::Hook::Install(0x00C88090, &CPedTargetting::VFunc04_Impl);
     Core::Hook::Install(0x00C88100, &CPedTargetting::VFunc07_Impl);
     Core::Hook::Install(0x00C88210, &CPedTargetting::VFunc08_Impl);
