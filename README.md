@@ -14,7 +14,7 @@ The long-term goal is to document every engine/game class and incrementally reim
 See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and per-module `Hook::Call` dependency status.
 
 - **Target Binary:** `GTAIV.exe` `1.0.7.0` (x86, `43,742` functions)
-- **Hooked Functions:** `2,674` implemented (`~6.11%`, across `71` `Game`/`Rage` modules + `Core`)
+- **Hooked Functions:** `3,103` implemented (`~7.09%`, across `73` `Game`/`Rage` modules + `Core`)
 - **Pure C++ Modules (`0` `Core::Hook::Call` fallbacks):**
   - `Core`: `Matrix.cpp`, `Pool.cpp`, `Vector.cpp`
   - `Game`: `General.cpp`
@@ -42,6 +42,8 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/Effect2d.cpp` | 23 | 5 | |
 | Game | `source/Game/Entity.cpp` | 85 | 173 | |
 | Game | `source/Game/EventHandler.cpp` | 55 | 50 | |
+| Game | `source/Game/Events.cpp` | 300 | 120 | |
+| Game | `source/Game/EventsAI.cpp` | 129 | 167 | |
 | Game | `source/Game/Explosion.cpp` | 64 | 263 | |
 | Game | `source/Game/FactoriesMisc.cpp` | 61 | 159 | |
 | Game | `source/Game/FileMgr.cpp` | 19 | 39 | |
