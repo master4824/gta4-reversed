@@ -1032,8 +1032,14 @@ bool phInstBehaviorExplosionGta::FindHitPointsDetailed(void* otherInst, uint8_t*
         *outCount = 0;
         const uint8_t numChildren = *reinterpret_cast<const uint8_t*>(Core::Hook::CallMethod<const uint8_t*>(0x0051DDD0, fragInst) + 0x1F3);
         for (int32_t i = 0; i < numChildren && *outCount < 16; ++i) {
-            const uint32_t rootGroupFlag = *reinterpret_cast<const uint32_t*>(**reinterpret_cast<const uint8_t* const*>(Core::Hook::CallMethod<const uint8_t*>(0x0051DDD0, fragInst) + 0xD4) + 148);
-            if ((i != 0 || rootGroupFlag != 0) && !Core::Hook::CallMethod<bool>(0x00517AA0, fragInst, i)) {
+            bool allowChild = (i != 0);
+            if (!allowChild) {
+                const auto* fd = Core::Hook::CallMethod<const uint8_t*>(0x0051DDD0, fragInst);
+                const auto* const* groups = fd ? *reinterpret_cast<const uint8_t* const* const*>(fd + 0xD4) : nullptr;
+                const uint32_t rootGroupFlag = (groups && groups[0]) ? *reinterpret_cast<const uint32_t*>(groups[0] + 148) : 0u;
+                allowChild = (rootGroupFlag != 0);
+            }
+            if (allowChild && !Core::Hook::CallMethod<bool>(0x00517AA0, fragInst, i)) {
                 alignas(16) float childMat[16]{};
                 Core::Hook::CallMethod<void>(0x00441ED0, childMat, *reinterpret_cast<const uint8_t* const*>(fragComp + 0x84) + i * 64);
                 Core::Hook::CallMethod<void>(0x00513430, childMat, static_cast<const uint8_t*>(fragInst) + 0x10);
@@ -1286,9 +1292,9 @@ void phInstBehaviorExplosionGta::ProcessHits(const CExplosionHitPair* hits, int3
                     pedForce *= 10.0f;
                 }
                 void* explOwner = *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(m_pExplosion) + 0x48);
-                if (Core::Hook::CallMethod<bool>(0x00C5ED00, ent, 2, explOwner, pedForce)) {
+                if (Core::Hook::Call<bool>(0x00C5ED00, ent, 2, explOwner, pedForce)) {
                     if (*reinterpret_cast<const int32_t*>(ent + 0x7C8) == 2) {
-                        Core::Hook::CallMethod<void>(0x009B1F70, ent, 5, 0);
+                        Core::Hook::CallMethod<void>(0x0089C390, ent, 5, 0);
                     }
                 } else {
                     impData.inst = *reinterpret_cast<void* const*>(ent + 0x7C4);
@@ -1743,11 +1749,11 @@ void __cdecl CExplosion::RemoveAllExplosions() {
 bool __cdecl CExplosion::ActivateExplosionSlot(int32_t slotIdx) {
     void*    bldgPool = Core::StaticRef<void*>(0x0168FED0);
     void*    bldgSlot = Core::Hook::CallMethod<void*>(0x0096D520, bldgPool);
-    CEntity* building = bldgSlot ? Core::Hook::CallMethod<CEntity*>(0x0080CEB0, bldgSlot) : nullptr;
+    CEntity* building = bldgSlot ? Core::Hook::CallMethod<CEntity*>(0x00B1B3E0, bldgSlot) : nullptr;
 
     void** instArr = reinterpret_cast<void**>(Core::Rebase(0x015C1268));
     void*  inst    = instArr[slotIdx];
-    Core::Hook::CallMethod<void>(0x00A72250, building, inst, 0);
+    Core::Hook::CallMethod<void>(0x009E6FA0, building, inst, 0);
 
     void* phSim = Core::StaticRef<void*>(0x01666884);
     Core::Hook::CallMethod<void>(0x0069A240, phSim, inst, 0);
@@ -1995,13 +2001,13 @@ void __cdecl CExplosion::ApplyDamageToEntity(
     if (netObj && netObj[0x0E] != 0) {
         if (ownerEntity == Core::Hook::Call<void*>(0x00817F20, 0)) {
             entity[0x1EC] = static_cast<uint8_t>(weaponType);
-            Core::Hook::CallMethod<void>(0x009E11D0, entity, ownerEntity);
+            Core::Hook::CallMethod<void>(0x00A47990, entity, ownerEntity);
             *reinterpret_cast<uint32_t*>(entity + 0x1E8) = Core::StaticRef<uint32_t>(0x011DDE74);
         }
         return;
     }
 
-    const bool unkFlagA40 = Core::Hook::CallMethod<bool>(0x00C74A40, explosion);
+    const bool unkFlagA40 = Core::Hook::CallMethod<bool>(0x00C74A40, explosion, entity);
     const bool unkFlagA00 = Core::Hook::CallMethod<bool>(0x00C74A00, explosion, entity);
     if ((unkFlagA40 || !unkFlagA00) && !isRagdoll5) {
         return;
@@ -2030,14 +2036,14 @@ void __cdecl CExplosion::ApplyDamageToEntity(
             && distSq < 25.0f
             && vehDmg > 600.0f
             && Core::Hook::CallMethod<int32_t>(0x00C74930, explosion) != 4
-            && Core::Hook::CallMethod<bool>(0x009E12C0, entity, ownerEntity, weaponType, 1)
+            && Core::Hook::CallMethod<bool>(0x00A4ACB0, entity, ownerEntity, weaponType, 1)
             && (entity[0xF71] & 0x10u) != 0) {
             CallVTable<void>(entity, 96, ownerEntity, 0, 0, 0, weaponType);
-            Core::Hook::CallMethod<void>(0x00ACD3F0, entity + 0x108, 4, mat + 12, entity, 0, 0);
+            Core::Hook::CallMethod<void>(0x00ACD3F0, reinterpret_cast<uint8_t*>(explosion) + 0x108, 4, mat + 12, entity, 0, 0);
         }
 
-        float negDir[3] = { -dir[0], -dir[1], -dir[2] };
-        Core::Hook::CallMethod<void>(
+        alignas(16) float negDir[4] = { -dir[0], -dir[1], -dir[2], 0.0f };
+        Core::Hook::CallMethod<float>(
             0x008B2FA0,
             entity + 0x1120,
             ownerEntity,
@@ -2052,7 +2058,7 @@ void __cdecl CExplosion::ApplyDamageToEntity(
             -1,
             0);
 
-        float imp[3] = { dir[0] * impulseMag, dir[1] * impulseMag, dir[2] * impulseMag };
+        alignas(16) float imp[4] = { dir[0] * impulseMag, dir[1] * impulseMag, dir[2] * impulseMag, 0.0f };
         Core::Hook::CallMethod<void>(0x008AFF80, entity + 0x1130, imp, hitPos, ownerEntity);
         break;
     }
@@ -2409,9 +2415,9 @@ bool __cdecl CExplosion::AddExplosion(
 
         void* netMgr = reinterpret_cast<void*>(Core::Rebase(0x018CF5C8));
         if (Core::Hook::Call<bool>(0x00463000)) {
-            Core::Hook::CallMethod<void>(0x00470EF0, netMgr, ownerNetId, causeNetId, type, sizeScale, netPos, hasPos17, delayMs, a8, camShake, a10, dir, attachNetId, attachBone, a14);
+            Core::Hook::CallMethod<void>(0x00470EF0, netMgr, ownerNetId, causeNetId, type, sizeScale, netPos, hasPos17, delayMs, a8, camShake, a10, dir, attachNetId, attachBone);
         } else if (!a15) {
-            Core::Hook::CallMethod<void>(0x00470E40, netMgr, ownerNetId, causeNetId, type, sizeScale, netPos, hasPos17, delayMs, a8, camShake, a10, dir, attachNetId, attachBone, a14);
+            Core::Hook::CallMethod<void>(0x00470E40, netMgr, ownerNetId, causeNetId, type, sizeScale, netPos, hasPos17, delayMs, a8, camShake, a10, dir, attachNetId, attachBone);
             return false;
         }
     }

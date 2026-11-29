@@ -616,7 +616,8 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
         return bPlayerStealth ? 1 : 0;
     }
 
-    float ownerPos[3], targetPos[3];
+    alignas(16) float ownerPos[4]{};
+    alignas(16) float targetPos[4]{};
     GetEntityPos(m_pOwnerPed, ownerPos);
     GetEntityPos(targetPed, targetPos);
 
@@ -633,9 +634,10 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
     }
     else
     {
+        const float probeDist = Core::StaticRef<float>(0x00F22B2C);
         const int32 asyncRes = Core::Hook::Call<int32>(
             0x008EBC10, m_pOwnerPed, targetPed, losMode, 0,
-            Core::StaticRef<float>(0x00F22B2C), 2000, ownerPos, targetPos);
+            probeDist, 2000, ownerPos, targetPos);
         if (asyncRes == 1)
         {
             entry.m_bNeedsUpdate = 0;
@@ -659,8 +661,18 @@ uint8 __thiscall CPedTargetting::VFunc03_Impl(int32 slotIdx, uint8 a3)
     if (hasHit)
     {
         alignas(16) uint32 hitResults[24]{};
+        const uint32 defX = Core::StaticRef<uint32>(0x018A8C50);
+        const uint32 defY = Core::StaticRef<uint32>(0x018A8C54);
+        const uint32 defZ = Core::StaticRef<uint32>(0x018A8C58);
+        hitResults[4] = defX;  hitResults[5] = defY;  hitResults[6] = defZ;
+        hitResults[8] = defX;  hitResults[9] = defY;  hitResults[10] = defZ;
+        hitResults[12] = defX; hitResults[13] = defY; hitResults[14] = defZ;
         hitResults[19] = 0x0000FFFFu;
-        if (Core::Hook::Call<int32>(0x00991D00, ownerPos, targetPos, m_pOwnerPed, hitResults, 32, 1, 4))
+
+        const auto* ownerMat  = *reinterpret_cast<const float* const*>(ownerBase + 0x20);
+        const auto* targetMat = *reinterpret_cast<const float* const*>(targetBase + 0x20);
+        if (ownerMat && targetMat &&
+            Core::Hook::Call<int32>(0x00991D00, ownerMat + 12, targetMat + 12, m_pOwnerPed, hitResults, 32, 1, 4))
         {
             void* hitEnt = Core::Hook::Call<void*>(0x00A72220, hitResults[0]);
             if (hitEnt && IsEntityPed(hitEnt) && hitEnt != targetPed &&
@@ -830,7 +842,7 @@ void** __thiscall CPedTargetting::VFunc05_Impl(const int32* a2)
             const uint32 entType = (*reinterpret_cast<const uint32*>(targetBase + 0x28) >> 6) & 0xFu;
             if (entType > 1u && entType < 5u)
             {
-                float velBuf[4]{};
+                alignas(16) float velBuf[4]{};
                 const float* vel = CallVTable<const float*>(targetPed, 59, velBuf);
                 const float speedSq = vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2];
                 if (speedSq > maxTimer)
@@ -978,13 +990,15 @@ void __thiscall CPedTargetting::VFunc13_Impl()
         if (!entry.m_bNeedsUpdate || !entry.m_pTargetPed || !IsEntityPed(entry.m_pTargetPed))
             continue;
 
-        float ownerPos[3], targetPos[3];
+        alignas(16) float ownerPos[4]{};
+        alignas(16) float targetPos[4]{};
         GetEntityPos(m_pOwnerPed, ownerPos);
         GetEntityPos(entry.m_pTargetPed, targetPos);
 
+        const float probeDist = Core::StaticRef<float>(0x00F22B2C);
         const int32 res = Core::Hook::Call<int32>(
             0x008EBC10, m_pOwnerPed, entry.m_pTargetPed, 0, 1,
-            Core::StaticRef<float>(0x00F22B2C), 2000, ownerPos, targetPos);
+            probeDist, 2000, ownerPos, targetPos);
         if (res == 1)
         {
             entry.m_nStateFlags = (entry.m_nStateFlags & 0xFFFFFFF8u) | 1u;
@@ -1024,7 +1038,7 @@ void   CPedTargetting::VFunc13()                           { VFunc13_Impl(); }
 void CPedTargetting::InjectHooks()
 {
     Core::Hook::Install(0x00C87E70, &CPedTargetting::Destructor);
-    // Core::Hook::Install(0x00C87EF0, &CPedTargetting::VFunc13_Impl);
+    Core::Hook::Install(0x00C87EF0, &CPedTargetting::VFunc13_Impl);
     Core::Hook::Install(0x00C88090, &CPedTargetting::VFunc04_Impl);
     Core::Hook::Install(0x00C88100, &CPedTargetting::VFunc07_Impl);
     Core::Hook::Install(0x00C88210, &CPedTargetting::VFunc08_Impl);

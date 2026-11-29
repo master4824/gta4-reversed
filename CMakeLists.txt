@@ -73,6 +73,8 @@ set(CORE_AND_GAME_SOURCES
     source/Game/AnimPlayer.cpp
     source/Game/IkManager.cpp
     source/Game/EventHandler.cpp
+    source/Game/Events.cpp
+    source/Game/EventsAI.cpp
     source/Game/InteriorPortal.cpp
     source/Game/PlayerDummyPed.cpp
     source/Game/AnimScriptMisc.cpp

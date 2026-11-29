@@ -1447,15 +1447,6 @@ void CInterestingEntities::AddEntity(int32_t type, CEntity* entity)
 }
 
 // ============================================================================
-// CEventAcquaintancePedHateBadlyLit (0x00A525B0)
-// ============================================================================
-CEventAcquaintancePedHateBadlyLit* CEventAcquaintancePedHateBadlyLit::Ctor(CEntity* target, int32_t time, const float* pos)
-{
-    // Not: CEventAcquaintancePedHateBadlyLit vtable adresi pakette sembolik, orijinale delege:
-    return Core::Hook::CallMethod<CEventAcquaintancePedHateBadlyLit*>(0x00A525B0, this, target, time, pos);
-}
-
-// ============================================================================
 // Serbest Yardımcı Fonksiyonlar & Hook Kurulumu
 // ============================================================================
 namespace Scanners

@@ -580,7 +580,7 @@ namespace
 
         if (*reinterpret_cast<int32*>(ped + 0xB90) != 0)
         {
-            if (Core::Hook::Call<bool>(0xB131C0, unkB8))
+            if (Core::Hook::Call<bool>(0x9EC270, unkB8))
             {
                 val = speed * Core::StaticRef<float>(0xDCE03C);
             }

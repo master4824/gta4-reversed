@@ -335,17 +335,7 @@ VALIDATE_OFFSET(CInterestingEntities, m_vecCenter, 0x1F0);
 VALIDATE_OFFSET(CInterestingEntities, m_vecForward, 0x200);
 VALIDATE_OFFSET(CInterestingEntities, m_nCurrentSlot, 0x210);
 
-struct CEventAcquaintancePedHateBadlyLit
-{
-    uint8_t  m_base[0x1C]; // +0x00
-    int32_t  m_nTime;      // +0x1C
-    ScanVec4 m_vecPos;     // +0x20
-
-    CEventAcquaintancePedHateBadlyLit* Ctor(CEntity* target, int32_t time, const float* pos); // 0x00A525B0
-};
-VALIDATE_SIZE(CEventAcquaintancePedHateBadlyLit, 0x30);
-VALIDATE_OFFSET(CEventAcquaintancePedHateBadlyLit, m_nTime, 0x1C);
-VALIDATE_OFFSET(CEventAcquaintancePedHateBadlyLit, m_vecPos, 0x20);
+struct CEventAcquaintancePedHateBadlyLit;
 
 namespace Scanners
 {

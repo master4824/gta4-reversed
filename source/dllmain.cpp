@@ -56,6 +56,7 @@
 #include "Game/AnimPlayer.h"
 #include "Game/IkManager.h"
 #include "Game/EventHandler.h"
+#include "Game/Events.h"
 #include "Game/InteriorPortal.h"
 #include "Game/PlayerDummyPed.h"
 #include "Game/AnimScriptMisc.h"
@@ -1075,6 +1076,9 @@ static void InitPlugin() {
     PortalTracker::InstallHooks();
     AnimPlayer::InstallHooks();
     Game::IkManager::InstallHooks();
+    ResolveEventSymbols();
+    InstallEventsHooks();
+    InstallEventsAIHooks();
     Game::EventHandler::InstallHooks();
     Game::InteriorPortal::InstallHooks();
     Game::PlayerDummyPed::InstallHooks();

@@ -251,7 +251,7 @@ void __cdecl CFire::DamageVehicle(CVehicle* pVehicle, const FireVec3* pPos, floa
             void* pWheel = reinterpret_cast<void*>(wheelsBase + static_cast<uintptr_t>(i) * 0x170);
             if (pWheel)
             {
-                FireVec3 wheelPos;
+                alignas(16) FireVec4 wheelPos{};
                 // ASM: mov ecx, esi; call sub_B49290; fstp st
                 Core::Hook::CallMethod<float>(0x00B49290, pWheel, pVehicle, &wheelPos);
 

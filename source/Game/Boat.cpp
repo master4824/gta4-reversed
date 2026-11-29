@@ -665,7 +665,8 @@ std::uint32_t CBoat::BlowUpCar(CPed* culprit, int arg4, char createExplosion, in
         FieldAt<std::uint8_t>(this, 0x1112) &= 0xFCu;
         FieldAt<std::uint8_t>(this, 0xF65)  &= ~0x01u;
 
-        return Core::Hook::CallMethod<std::uint32_t>(0x00910470, this, 0);
+        return Core::Hook::CallMethod<std::uint32_t>(
+            0x00910470, reinterpret_cast<void*>(Core::Rebase(0x013DD760)), this, 0);
     }
 
     CVector impulse{ 0.0f, 0.0f, 6.5f };
@@ -682,7 +683,7 @@ std::uint32_t CBoat::BlowUpCar(CPed* culprit, int arg4, char createExplosion, in
     auto* matrix = FieldAt<Mat34*>(this, 0x20);
     FieldAt<std::uint16_t>(this, 0x130E) = 0;
 
-    Core::Hook::Call<void>(
+    Core::Hook::CallStdcall<void>(
         0x00833EE0,
         0.40000001f,
         matrix->pos.x,
@@ -698,7 +699,7 @@ std::uint32_t CBoat::BlowUpCar(CPed* culprit, int arg4, char createExplosion, in
     {
         auto* curMat = FieldAt<Mat34*>(this, 0x20);
         impulse = { curMat->pos.x, curMat->pos.y, curMat->pos.z };
-        Core::Hook::Call<void>(0x008B25A0, &impulse);
+        Core::Hook::CallMethod<void>(0x008B25A0, reinterpret_cast<std::uint8_t*>(this) + 0x1120, &impulse);
         const std::uint8_t isClearAbove = CVehicle::IsClearAbove(&impulse.x);
 
         Core::Hook::Call<void>(
@@ -724,13 +725,14 @@ std::uint32_t CBoat::BlowUpCar(CPed* culprit, int arg4, char createExplosion, in
             -1);
     }
 
-    Core::Hook::CallMethod<void>(0x00C80240, this, 0);
-    Core::Hook::CallMethod<void>(0x00910470, this, 0);
+    Core::Hook::Call<void>(0x00C80240, this, 0);
+    Core::Hook::CallMethod<void>(0x00910470, reinterpret_cast<void*>(Core::Rebase(0x013DD760)), this, 0);
 
     auto* finalMat = FieldAt<Mat34*>(this, 0x20);
     impulse = { 0.0f, 0.0f, 1.0f };
-    return Core::Hook::Call<std::uint32_t>(
+    return Core::Hook::CallMethod<std::uint32_t>(
         0x00A2A640,
+        reinterpret_cast<void*>(Core::Rebase(0x0164B030)),
         static_cast<CEntity*>(this),
         &finalMat->pos,
         &impulse,
@@ -787,11 +789,11 @@ void CBoat::UpdatePropOffsets(std::uintptr_t a2)
 void* CBoat::CreateNetObject(int a2, int a3, char a4, char a5, int a6)
 {
     void* netObj = nullptr;
-    if (Core::Hook::CallMethod<bool>(0x0047E4A0, Core::StaticRef<void*>(0x018A83A8)))
-        netObj = Core::Hook::Call<void*>(0x004FD6A0, this, 7, a2, a3, a4, a5);
+    if (void* mgr = Core::Hook::CallMethod<void*>(0x0047E4A0, Core::StaticRef<void*>(0x018A83A8)))
+        netObj = Core::Hook::CallMethod<void*>(0x004FD6A0, mgr, this, 7, a2, a3, a4, a5);
 
     FieldAt<void*>(this, 0x6C) = netObj;
-    Core::Hook::Call<void>(0x0049F330, a6);
+    Core::Hook::CallMethod<void>(0x0049F330, netObj, a6);
     return FieldAt<void*>(this, 0x6C);
 }
 

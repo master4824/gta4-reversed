@@ -2446,7 +2446,7 @@ void __thiscall CEntity::Process2dEffects(int32 arg0, int32 arg1, int32 arg2)
                 if (!snd || Core::Hook::CallMethod<bool>(0x4967C0, snd))
                     continue;
 
-                struct { CVector vec; float w; } worldPos{};
+                alignas(16) struct { CVector vec; float w; } worldPos{};
                 Core::Hook::CallMethod<void>(0x516BA0, snd, &pos, &worldPos.vec);
 
                 void* param = nullptr;
