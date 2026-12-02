@@ -1,17 +1,14 @@
 #include "StdInc.h"
-#include "Core/Log.h"
 #include "Game/TasksComplex.h"
 
 // ============================================================================
 // CTaskComplexSequence / CTaskComplexUseSequence
 // ============================================================================
 eTaskType CTaskComplexSequence::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexSequence::GetTaskType_Impl", "[TASK] CTaskComplexSequence::GetTaskType_Impl");
     return TASK_COMPLEX_SEQUENCE;
 }
 
 CTask* CTaskComplexSequence::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexSequence::Clone_Impl", "[TASK] CTaskComplexSequence::Clone_Impl");
     auto* pRaw = TaskPoolAlloc<CTaskComplexSequence>();
     auto* pClone = pRaw ? Core::Hook::CallMethod<CTaskComplexSequence*>(0x00A20E80, pRaw) : nullptr;
     if (!pClone)
@@ -24,17 +21,14 @@ CTask* CTaskComplexSequence::Clone_Impl() const {
 }
 
 CTask* CTaskComplexSequence::CreateNextSubTask_Impl(CPed* pPed) {
-    Core::Log::InfoOnce("CTaskComplexSequence::CreateNextSubTask_Impl", "[TASK] CTaskComplexSequence::CreateNextSubTask_Impl");
     return Core::Hook::CallMethod<CTask*>(0x00A1E6D0, this, pPed, &m_nCurrentTaskIndex, &m_nRepeatCounter);
 }
 
 CTask* CTaskComplexSequence::CreateFirstSubTask_Impl(CPed* pPed) {
-    Core::Log::InfoOnce("CTaskComplexSequence::CreateFirstSubTask_Impl", "[TASK] CTaskComplexSequence::CreateFirstSubTask_Impl");
     return Core::Hook::CallMethod<CTask*>(0x00A1E750, this, pPed, &m_nCurrentTaskIndex, &m_nRepeatCounter);
 }
 
 CTaskComplexSequence* CTaskComplexSequence::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexSequence::ScalarDtor_Impl", "[TASK] CTaskComplexSequence::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00A20EB0, this);
     if ((flags & 1u) != 0)
         TaskPoolFree(this);
@@ -42,12 +36,10 @@ CTaskComplexSequence* CTaskComplexSequence::ScalarDtor_Impl(uint8_t flags) {
 }
 
 eTaskType CTaskComplexUseSequence::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexUseSequence::GetTaskType_Impl", "[TASK] CTaskComplexUseSequence::GetTaskType_Impl");
     return TASK_COMPLEX_USE_SEQUENCE;
 }
 
 CTask* CTaskComplexUseSequence::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexUseSequence::Clone_Impl", "[TASK] CTaskComplexUseSequence::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexUseSequence>();
     if (!pClone)
         return nullptr;
@@ -61,7 +53,6 @@ CTask* CTaskComplexUseSequence::Clone_Impl() const {
 }
 
 CTask* CTaskComplexUseSequence::CreateNextSubTask_Impl(CPed* pPed) {
-    Core::Log::InfoOnce("CTaskComplexUseSequence::CreateNextSubTask_Impl", "[TASK] CTaskComplexUseSequence::CreateNextSubTask_Impl");
     if (m_nSequenceId == -1)
         return nullptr;
     auto* pSeqTable = reinterpret_cast<uint8_t*>(Core::Rebase(0x01647870));
@@ -70,7 +61,6 @@ CTask* CTaskComplexUseSequence::CreateNextSubTask_Impl(CPed* pPed) {
 }
 
 CTask* CTaskComplexUseSequence::CreateFirstSubTask_Impl(CPed* pPed) {
-    Core::Log::InfoOnce("CTaskComplexUseSequence::CreateFirstSubTask_Impl", "[TASK] CTaskComplexUseSequence::CreateFirstSubTask_Impl");
     if (m_nSequenceId == -1)
         return nullptr;
     auto* pSeqTable = reinterpret_cast<uint8_t*>(Core::Rebase(0x01647870));
@@ -86,7 +76,6 @@ CTask* CTaskComplexUseSequence::CreateFirstSubTask_Impl(CPed* pPed) {
 }
 
 CTaskComplexUseSequence* CTaskComplexUseSequence::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexUseSequence::ScalarDtor_Impl", "[TASK] CTaskComplexUseSequence::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00A21180, this);
     if ((flags & 1u) != 0)
         TaskPoolFree(this);
@@ -97,12 +86,10 @@ CTaskComplexUseSequence* CTaskComplexUseSequence::ScalarDtor_Impl(uint8_t flags)
 // CTaskComplexControlMovement
 // ============================================================================
 eTaskType CTaskComplexControlMovement::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexControlMovement::GetTaskType_Impl", "[TASK] CTaskComplexControlMovement::GetTaskType_Impl");
     return TASK_COMPLEX_CONTROL_MOVEMENT;
 }
 
 CTask* CTaskComplexControlMovement::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexControlMovement::Clone_Impl", "[TASK] CTaskComplexControlMovement::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexControlMovement>();
     if (!pClone)
         return nullptr;
@@ -113,7 +100,6 @@ CTask* CTaskComplexControlMovement::Clone_Impl() const {
 }
 
 CTaskComplexControlMovement* CTaskComplexControlMovement::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexControlMovement::ScalarDtor_Impl", "[TASK] CTaskComplexControlMovement::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00A1D880, this);
     if ((flags & 1u) != 0)
         TaskPoolFree(this);
@@ -124,12 +110,10 @@ CTaskComplexControlMovement* CTaskComplexControlMovement::ScalarDtor_Impl(uint8_
 // CTaskComplexSearchWander
 // ============================================================================
 eTaskType CTaskComplexSearchWander::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexSearchWander::GetTaskType_Impl", "[TASK] CTaskComplexSearchWander::GetTaskType_Impl");
     return (m_fElapsedTime <= 20.0f) ? TASK_COMPLEX_SEARCH_WANDER_ACTIVE : TASK_COMPLEX_SEARCH_WANDER_EXPIRED;
 }
 
 CTask* CTaskComplexSearchWander::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexSearchWander::Clone_Impl", "[TASK] CTaskComplexSearchWander::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexSearchWander>();
     if (!pClone)
         return nullptr;
@@ -141,13 +125,11 @@ CTask* CTaskComplexSearchWander::Clone_Impl() const {
 }
 
 CTask* CTaskComplexSearchWander::ControlSubTask_Impl(CPed* /*pPed*/) {
-    Core::Log::InfoOnce("CTaskComplexSearchWander::ControlSubTask_Impl", "[TASK] CTaskComplexSearchWander::ControlSubTask_Impl");
     m_fElapsedTime += CTimer::ms_fFrameTimeStep;
     return m_pSubTask;
 }
 
 CTaskComplexSearchWander* CTaskComplexSearchWander::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexSearchWander::ScalarDtor_Impl", "[TASK] CTaskComplexSearchWander::ScalarDtor_Impl");
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00E9F594);
     CTaskComplex::Destructor();
     if ((flags & 1u) != 0)
@@ -160,7 +142,6 @@ CTaskComplexSearchWander* CTaskComplexSearchWander::ScalarDtor_Impl(uint8_t flag
 // ============================================================================
 eTaskType CTaskComplexCop::GetTaskType_Impl() const { return TASK_COMPLEX_COP; }
 CTask* CTaskComplexCop::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexCop::Clone_Impl", "[TASK] CTaskComplexCop::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexCop>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -170,13 +151,11 @@ CTask* CTaskComplexCop::Clone_Impl() const {
     return pClone;
 }
 double CTaskComplexCop::GetScore_Impl(CPed* /*pPed*/) {
-    Core::Log::InfoOnce("CTaskComplexCop::GetScore_Impl", "[TASK] CTaskComplexCop::GetScore_Impl");
     if (!m_pSubTask || m_pSubTask->GetTaskType() == TASK_COMPLEX_WANDER)
         return 25.0;
     return -1.0;
 }
 CTaskComplexCop* CTaskComplexCop::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexCop::ScalarDtor_Impl", "[TASK] CTaskComplexCop::ScalarDtor_Impl");
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00E9F4E4);
     CTaskComplex::Destructor();
     if ((flags & 1u) != 0) TaskPoolFree(this);
@@ -185,7 +164,6 @@ CTaskComplexCop* CTaskComplexCop::ScalarDtor_Impl(uint8_t flags) {
 
 eTaskType CTaskComplexCopHelicopter::GetTaskType_Impl() const { return TASK_COMPLEX_COP_HELICOPTER; }
 CTask* CTaskComplexCopHelicopter::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexCopHelicopter::Clone_Impl", "[TASK] CTaskComplexCopHelicopter::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexCopHelicopter>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -195,7 +173,6 @@ CTask* CTaskComplexCopHelicopter::Clone_Impl() const {
     return pClone;
 }
 CTaskComplexCopHelicopter* CTaskComplexCopHelicopter::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexCopHelicopter::ScalarDtor_Impl", "[TASK] CTaskComplexCopHelicopter::ScalarDtor_Impl");
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00E9F134);
     CTaskComplex::Destructor();
     if ((flags & 1u) != 0) TaskPoolFree(this);
@@ -207,19 +184,16 @@ CTaskComplexCopHelicopter* CTaskComplexCopHelicopter::ScalarDtor_Impl(uint8_t fl
 // ============================================================================
 eTaskType CTaskComplexFallAndGetUp::GetTaskType_Impl() const { return TASK_COMPLEX_FALL_AND_GET_UP; }
 CTask* CTaskComplexFallAndGetUp::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexFallAndGetUp::Clone_Impl", "[TASK] CTaskComplexFallAndGetUp::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexFallAndGetUp>();
     if (!pClone) return nullptr;
     return Core::Hook::CallMethod<CTask*>(0x00C73A00, pClone, m_nAnimGroupId, m_nAnimId, m_nOnGroundMs);
 }
 CTask* CTaskComplexFallAndGetUp::CreateFirstSubTask_Impl(CPed* /*pPed*/) {
-    Core::Log::InfoOnce("CTaskComplexFallAndGetUp::CreateFirstSubTask_Impl", "[TASK] CTaskComplexFallAndGetUp::CreateFirstSubTask_Impl");
     auto* pFall = TaskPoolAllocRaw();
     if (!pFall) return nullptr;
     return Core::Hook::CallMethod<CTask*>(0x00C73720, pFall, m_nAnimGroupId, m_nAnimId, m_nOnGroundMs);
 }
 CTask* CTaskComplexFallAndGetUp::CreateNextSubTask_Impl(CPed* /*pPed*/) {
-    Core::Log::InfoOnce("CTaskComplexFallAndGetUp::CreateNextSubTask_Impl", "[TASK] CTaskComplexFallAndGetUp::CreateNextSubTask_Impl");
     const int32_t subType = m_pSubTask->GetTaskType();
     if (subType == TASK_SIMPLE_GET_UP)
         return Core::Hook::CallMethod<CTask*>(0x00C740E0, this, TASK_FINISHED);
@@ -228,7 +202,6 @@ CTask* CTaskComplexFallAndGetUp::CreateNextSubTask_Impl(CPed* /*pPed*/) {
     return nullptr;
 }
 CTaskComplexFallAndGetUp* CTaskComplexFallAndGetUp::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexFallAndGetUp::ScalarDtor_Impl", "[TASK] CTaskComplexFallAndGetUp::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00C73A30, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -236,13 +209,11 @@ CTaskComplexFallAndGetUp* CTaskComplexFallAndGetUp::ScalarDtor_Impl(uint8_t flag
 
 eTaskType CTaskComplexGetUpAndStandStill::GetTaskType_Impl() const { return TASK_COMPLEX_GET_UP_AND_STAND_STILL; }
 CTask* CTaskComplexGetUpAndStandStill::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexGetUpAndStandStill::Clone_Impl", "[TASK] CTaskComplexGetUpAndStandStill::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexGetUpAndStandStill>();
     if (!pClone) return nullptr;
     return Core::Hook::CallMethod<CTask*>(0x00C73AB0, pClone);
 }
 CTask* CTaskComplexGetUpAndStandStill::CreateNextSubTask_Impl(CPed* /*pPed*/) {
-    Core::Log::InfoOnce("CTaskComplexGetUpAndStandStill::CreateNextSubTask_Impl", "[TASK] CTaskComplexGetUpAndStandStill::CreateNextSubTask_Impl");
     const int32_t subType = m_pSubTask->GetTaskType();
     if (subType == TASK_SIMPLE_STAND_STILL)
         return Core::Hook::CallMethod<CTask*>(0x00C74150, this, TASK_FINISHED);
@@ -255,7 +226,6 @@ CTask* CTaskComplexGetUpAndStandStill::CreateNextSubTask_Impl(CPed* /*pPed*/) {
     return nullptr;
 }
 CTaskComplexGetUpAndStandStill* CTaskComplexGetUpAndStandStill::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexGetUpAndStandStill::ScalarDtor_Impl", "[TASK] CTaskComplexGetUpAndStandStill::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00C73AE0, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -266,7 +236,6 @@ CTaskComplexGetUpAndStandStill* CTaskComplexGetUpAndStandStill::ScalarDtor_Impl(
 // ============================================================================
 eTaskType CTaskComplexWaitForMyCarToStop::GetTaskType_Impl() const { return TASK_COMPLEX_WAIT_FOR_MY_CAR_TO_STOP; }
 CTask* CTaskComplexWaitForMyCarToStop::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexWaitForMyCarToStop::Clone_Impl", "[TASK] CTaskComplexWaitForMyCarToStop::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexWaitForMyCarToStop>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -276,7 +245,6 @@ CTask* CTaskComplexWaitForMyCarToStop::Clone_Impl() const {
 
 eTaskType CTaskComplexWaitForDoorToBeOpen::GetTaskType_Impl() const { return TASK_COMPLEX_WAIT_FOR_DOOR_TO_BE_OPEN; }
 CTask* CTaskComplexWaitForDoorToBeOpen::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexWaitForDoorToBeOpen::Clone_Impl", "[TASK] CTaskComplexWaitForDoorToBeOpen::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexWaitForDoorToBeOpen>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -287,7 +255,6 @@ CTask* CTaskComplexWaitForDoorToBeOpen::Clone_Impl() const {
 
 eTaskType CTaskComplexDriveWanderForTime::GetTaskType_Impl() const { return TASK_COMPLEX_DRIVE_WANDER_FOR_TIME; }
 CTask* CTaskComplexDriveWanderForTime::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexDriveWanderForTime::Clone_Impl", "[TASK] CTaskComplexDriveWanderForTime::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexDriveWanderForTime>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -297,7 +264,6 @@ CTask* CTaskComplexDriveWanderForTime::Clone_Impl() const {
 }
 
 CTask* CTaskComplexWaitForTime::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexWaitForTime::Clone_Impl", "[TASK] CTaskComplexWaitForTime::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexWaitForTime>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -307,7 +273,6 @@ CTask* CTaskComplexWaitForTime::Clone_Impl() const {
 }
 
 CTask* CTaskComplexWaitTillItsOkToStop::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexWaitTillItsOkToStop::Clone_Impl", "[TASK] CTaskComplexWaitTillItsOkToStop::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexWaitTillItsOkToStop>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -317,7 +282,6 @@ CTask* CTaskComplexWaitTillItsOkToStop::Clone_Impl() const {
 
 eTaskType CTaskComplexWaitForSteppingOut::GetTaskType_Impl() const { return TASK_COMPLEX_WAIT_FOR_STEPPING_OUT; }
 CTask* CTaskComplexWaitForSteppingOut::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexWaitForSteppingOut::Clone_Impl", "[TASK] CTaskComplexWaitForSteppingOut::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexWaitForSteppingOut>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -328,7 +292,6 @@ CTask* CTaskComplexWaitForSteppingOut::Clone_Impl() const {
 
 eTaskType CTaskComplexUseMobilePhoneAndMovement::GetTaskType_Impl() const { return TASK_COMPLEX_USE_MOBILE_PHONE_AND_MOVEMENT; }
 CTask* CTaskComplexUseMobilePhoneAndMovement::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexUseMobilePhoneAndMovement::Clone_Impl", "[TASK] CTaskComplexUseMobilePhoneAndMovement::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexUseMobilePhoneAndMovement>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -337,7 +300,6 @@ CTask* CTaskComplexUseMobilePhoneAndMovement::Clone_Impl() const {
     return pClone;
 }
 CTaskComplexUseMobilePhoneAndMovement* CTaskComplexUseMobilePhoneAndMovement::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexUseMobilePhoneAndMovement::ScalarDtor_Impl", "[TASK] CTaskComplexUseMobilePhoneAndMovement::ScalarDtor_Impl");
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00DAD804);
     CTaskComplex::Destructor();
     if ((flags & 1u) != 0) TaskPoolFree(this);
@@ -346,7 +308,6 @@ CTaskComplexUseMobilePhoneAndMovement* CTaskComplexUseMobilePhoneAndMovement::Sc
 
 eTaskType CTaskComplexPlayerSettingsTask::GetTaskType_Impl() const { return TASK_COMPLEX_PLAYER_SETTINGS_TASK; }
 CTask* CTaskComplexPlayerSettingsTask::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexPlayerSettingsTask::Clone_Impl", "[TASK] CTaskComplexPlayerSettingsTask::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexPlayerSettingsTask>();
     if (!pClone) return nullptr;
     pClone->CTaskComplex::Constructor();
@@ -358,7 +319,6 @@ CTask* CTaskComplexPlayerSettingsTask::Clone_Impl() const {
     return pClone;
 }
 CTaskComplexPlayerSettingsTask* CTaskComplexPlayerSettingsTask::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexPlayerSettingsTask::ScalarDtor_Impl", "[TASK] CTaskComplexPlayerSettingsTask::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x009AE610, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -366,13 +326,11 @@ CTaskComplexPlayerSettingsTask* CTaskComplexPlayerSettingsTask::ScalarDtor_Impl(
 
 eTaskType CTaskComplexStuckInAir::GetTaskType_Impl() const { return TASK_COMPLEX_STUCK_IN_AIR; }
 CTask* CTaskComplexStuckInAir::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexStuckInAir::Clone_Impl", "[TASK] CTaskComplexStuckInAir::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexStuckInAir>();
     if (!pClone) return nullptr;
     return Core::Hook::CallMethod<CTask*>(0x00CBC230, pClone);
 }
 CTaskComplexStuckInAir* CTaskComplexStuckInAir::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexStuckInAir::ScalarDtor_Impl", "[TASK] CTaskComplexStuckInAir::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00CBC260, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -380,7 +338,6 @@ CTaskComplexStuckInAir* CTaskComplexStuckInAir::ScalarDtor_Impl(uint8_t flags) {
 
 eTaskType CTaskComplexNM::GetTaskType_Impl() const { return TASK_COMPLEX_NM; }
 CTask* CTaskComplexNM::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskComplexNM::Clone_Impl", "[TASK] CTaskComplexNM::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskComplexNM>();
     if (!pClone) return nullptr;
     CTask* pSubClone = m_pPendingNMTask ? m_pPendingNMTask->Clone() : nullptr;
@@ -388,7 +345,6 @@ CTask* CTaskComplexNM::Clone_Impl() const {
         0x00C5DBE0, pClone, m_nMinTimeMs, m_nMaxTimeMs, pSubClone, m_fBlendOutRate);
 }
 CTaskComplexNM* CTaskComplexNM::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskComplexNM::ScalarDtor_Impl", "[TASK] CTaskComplexNM::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00C5DC30, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;

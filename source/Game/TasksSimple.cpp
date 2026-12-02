@@ -1,12 +1,10 @@
 #include "StdInc.h"
-#include "Core/Log.h"
 #include "Game/TasksSimple.h"
 
 // ============================================================================
 // CTaskSimpleTriggerLookAt
 // ============================================================================
 CTask* CTaskSimpleTriggerLookAt::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleTriggerLookAt::Clone_Impl", "[TASK] CTaskSimpleTriggerLookAt::Clone_Impl");
     int32_t durationMs = m_nDurationMs;
     int32_t boneTag    = m_nBoneTag;
     if (boneTag > -1 && m_pTargetEntity == nullptr) {
@@ -26,7 +24,6 @@ CTask* CTaskSimpleTriggerLookAt::Clone_Impl() const {
 }
 
 bool CTaskSimpleTriggerLookAt::ProcessPed_Impl(CPed* pPed) {
-    Core::Log::InfoOnce("CTaskSimpleTriggerLookAt::ProcessPed_Impl", "[TASK] CTaskSimpleTriggerLookAt::ProcessPed_Impl");
     if (!m_bHasEntity || m_pTargetEntity != nullptr) {
         // 0x00959CC0 [r28] -> __thiscall CPedIK::LookAt
         Core::Hook::CallMethod<void>(
@@ -41,12 +38,10 @@ bool CTaskSimpleTriggerLookAt::ProcessPed_Impl(CPed* pPed) {
 // CTaskSimpleSwapWeapon
 // ============================================================================
 eTaskType CTaskSimpleSwapWeapon::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleSwapWeapon::GetTaskType_Impl", "[TASK] CTaskSimpleSwapWeapon::GetTaskType_Impl");
     return TASK_SIMPLE_SWAP_WEAPON;
 }
 
 CTask* CTaskSimpleSwapWeapon::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleSwapWeapon::Clone_Impl", "[TASK] CTaskSimpleSwapWeapon::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskSimpleSwapWeapon>();
     if (!pClone)
         return nullptr;
@@ -54,7 +49,6 @@ CTask* CTaskSimpleSwapWeapon::Clone_Impl() const {
 }
 
 bool CTaskSimpleSwapWeapon::MakeAbortable_Impl(CPed* pPed, int32_t priority, const CEvent* pEvent) {
-    Core::Log::InfoOnce("CTaskSimpleSwapWeapon::MakeAbortable_Impl", "[TASK] CTaskSimpleSwapWeapon::MakeAbortable_Impl");
     if (pEvent) {
         using GetEventTypeFn = int32_t(__thiscall*)(const CEvent*);
         auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
@@ -96,7 +90,6 @@ bool CTaskSimpleSwapWeapon::MakeAbortable_Impl(CPed* pPed, int32_t priority, con
 }
 
 CTaskSimpleSwapWeapon* CTaskSimpleSwapWeapon::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskSimpleSwapWeapon::ScalarDtor_Impl", "[TASK] CTaskSimpleSwapWeapon::ScalarDtor_Impl");
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00D8FD0C);
     CTaskSimple::Destructor();
     if ((flags & 1u) != 0)
@@ -108,12 +101,10 @@ CTaskSimpleSwapWeapon* CTaskSimpleSwapWeapon::ScalarDtor_Impl(uint8_t flags) {
 // CTaskSimpleFall
 // ============================================================================
 eTaskType CTaskSimpleFall::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleFall::GetTaskType_Impl", "[TASK] CTaskSimpleFall::GetTaskType_Impl");
     return TASK_SIMPLE_FALL;
 }
 
 CTask* CTaskSimpleFall::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleFall::Clone_Impl", "[TASK] CTaskSimpleFall::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskSimpleFall>();
     if (!pClone)
         return nullptr;
@@ -121,7 +112,6 @@ CTask* CTaskSimpleFall::Clone_Impl() const {
 }
 
 bool CTaskSimpleFall::MakeAbortable_Impl(CPed* pPed, int32_t priority, const CEvent* pEvent) {
-    Core::Log::InfoOnce("CTaskSimpleFall::MakeAbortable_Impl", "[TASK] CTaskSimpleFall::MakeAbortable_Impl");
     if (priority == 2) {
         Core::Hook::CallMethod<void>(0x00C73770, this, -1000.0f);
         m_nState          = 4;
@@ -157,7 +147,6 @@ bool CTaskSimpleFall::MakeAbortable_Impl(CPed* pPed, int32_t priority, const CEv
 }
 
 CTaskSimpleFall* CTaskSimpleFall::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskSimpleFall::ScalarDtor_Impl", "[TASK] CTaskSimpleFall::ScalarDtor_Impl");
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00DC27A4);
     Core::Hook::CallMethod<void>(0x00C73770, this, -8.0f);
     CTaskSimple::Destructor();
@@ -170,12 +159,10 @@ CTaskSimpleFall* CTaskSimpleFall::ScalarDtor_Impl(uint8_t flags) {
 // CTaskSimpleGetUp
 // ============================================================================
 eTaskType CTaskSimpleGetUp::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleGetUp::GetTaskType_Impl", "[TASK] CTaskSimpleGetUp::GetTaskType_Impl");
     return TASK_SIMPLE_GET_UP;
 }
 
 CTask* CTaskSimpleGetUp::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleGetUp::Clone_Impl", "[TASK] CTaskSimpleGetUp::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskSimpleGetUp>();
     if (!pClone)
         return nullptr;
@@ -183,7 +170,6 @@ CTask* CTaskSimpleGetUp::Clone_Impl() const {
 }
 
 bool CTaskSimpleGetUp::MakeAbortable_Impl(CPed* pPed, int32_t priority, const CEvent* pEvent) {
-    Core::Log::InfoOnce("CTaskSimpleGetUp::MakeAbortable_Impl", "[TASK] CTaskSimpleGetUp::MakeAbortable_Impl");
     auto* pPedFlags2 = reinterpret_cast<uint32_t*>(reinterpret_cast<uint8_t*>(pPed) + 0x26C);
 
     if (priority == 2) {
@@ -225,7 +211,6 @@ bool CTaskSimpleGetUp::MakeAbortable_Impl(CPed* pPed, int32_t priority, const CE
 }
 
 CTaskSimpleGetUp* CTaskSimpleGetUp::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskSimpleGetUp::ScalarDtor_Impl", "[TASK] CTaskSimpleGetUp::ScalarDtor_Impl");
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00DC27FC);
     CTaskSimple::Destructor();
     if ((flags & 1u) != 0)
@@ -237,12 +222,10 @@ CTaskSimpleGetUp* CTaskSimpleGetUp::ScalarDtor_Impl(uint8_t flags) {
 // CTaskSimpleJumpLaunch / Climb / ClimbLadder / SlideToCoord / PlayRandomAmbients
 // ============================================================================
 eTaskType CTaskSimpleJumpLaunch::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleJumpLaunch::GetTaskType_Impl", "[TASK] CTaskSimpleJumpLaunch::GetTaskType_Impl");
     return TASK_SIMPLE_JUMP_LAUNCH;
 }
 
 CTask* CTaskSimpleJumpLaunch::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleJumpLaunch::Clone_Impl", "[TASK] CTaskSimpleJumpLaunch::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskSimpleJumpLaunch>();
     if (!pClone)
         return nullptr;
@@ -250,7 +233,6 @@ CTask* CTaskSimpleJumpLaunch::Clone_Impl() const {
 }
 
 bool CTaskSimpleJumpLaunch::MakeAbortable_Impl(CPed* /*pPed*/, int32_t priority, const CEvent* /*pEvent*/) {
-    Core::Log::InfoOnce("CTaskSimpleJumpLaunch::MakeAbortable_Impl", "[TASK] CTaskSimpleJumpLaunch::MakeAbortable_Impl");
     if (priority != 2)
         return false;
     StopAnim(-8.0f);
@@ -259,7 +241,6 @@ bool CTaskSimpleJumpLaunch::MakeAbortable_Impl(CPed* /*pPed*/, int32_t priority,
 }
 
 CTaskSimpleJumpLaunch* CTaskSimpleJumpLaunch::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskSimpleJumpLaunch::ScalarDtor_Impl", "[TASK] CTaskSimpleJumpLaunch::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00AB4280, this);
     if ((flags & 1u) != 0)
         TaskPoolFree(this);
@@ -267,12 +248,10 @@ CTaskSimpleJumpLaunch* CTaskSimpleJumpLaunch::ScalarDtor_Impl(uint8_t flags) {
 }
 
 eTaskType CTaskSimpleClimb::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleClimb::GetTaskType_Impl", "[TASK] CTaskSimpleClimb::GetTaskType_Impl");
     return TASK_SIMPLE_CLIMB;
 }
 
 CTask* CTaskSimpleClimb::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleClimb::Clone_Impl", "[TASK] CTaskSimpleClimb::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskSimpleClimb>();
     if (!pClone)
         return nullptr;
@@ -281,7 +260,6 @@ CTask* CTaskSimpleClimb::Clone_Impl() const {
 }
 
 CTaskSimpleClimb* CTaskSimpleClimb::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskSimpleClimb::ScalarDtor_Impl", "[TASK] CTaskSimpleClimb::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00CB20F0, this);
     if ((flags & 1u) != 0)
         TaskPoolFree(this);
@@ -289,12 +267,10 @@ CTaskSimpleClimb* CTaskSimpleClimb::ScalarDtor_Impl(uint8_t flags) {
 }
 
 eTaskType CTaskSimpleClimbLadder::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleClimbLadder::GetTaskType_Impl", "[TASK] CTaskSimpleClimbLadder::GetTaskType_Impl");
     return TASK_SIMPLE_CLIMB_LADDER;
 }
 
 CTask* CTaskSimpleClimbLadder::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleClimbLadder::Clone_Impl", "[TASK] CTaskSimpleClimbLadder::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskSimpleClimbLadder>();
     if (!pClone)
         return nullptr;
@@ -304,7 +280,6 @@ CTask* CTaskSimpleClimbLadder::Clone_Impl() const {
 }
 
 CTaskSimpleClimbLadder* CTaskSimpleClimbLadder::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskSimpleClimbLadder::ScalarDtor_Impl", "[TASK] CTaskSimpleClimbLadder::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00CAF080, this);
     if ((flags & 1u) != 0)
         TaskPoolFree(this);
@@ -312,19 +287,16 @@ CTaskSimpleClimbLadder* CTaskSimpleClimbLadder::ScalarDtor_Impl(uint8_t flags) {
 }
 
 eTaskType CTaskSimpleSlideToCoord::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleSlideToCoord::GetTaskType_Impl", "[TASK] CTaskSimpleSlideToCoord::GetTaskType_Impl");
     return TASK_SIMPLE_SLIDE_TO_COORD;
 }
 
 bool CTaskSimpleSlideToCoord::MakeAbortable_Impl(CPed* pPed, int32_t priority, const CEvent* pEvent) {
-    Core::Log::InfoOnce("CTaskSimpleSlideToCoord::MakeAbortable_Impl", "[TASK] CTaskSimpleSlideToCoord::MakeAbortable_Impl");
     if ((m_nSlideFlags & 2u) != 0)
         return Core::Hook::CallMethod<bool>(0x00A62750, this, pPed, priority, pEvent);
     return true;
 }
 
 CTask* CTaskSimpleSlideToCoord::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskSimpleSlideToCoord::Clone_Impl", "[TASK] CTaskSimpleSlideToCoord::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskSimpleSlideToCoord>();
     if (!pClone)
         return nullptr;
@@ -348,7 +320,6 @@ CTask* CTaskSimpleSlideToCoord::Clone_Impl() const {
 }
 
 CTaskSimpleSlideToCoord* CTaskSimpleSlideToCoord::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskSimpleSlideToCoord::ScalarDtor_Impl", "[TASK] CTaskSimpleSlideToCoord::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00A0B2C0, this);
     if ((flags & 1u) != 0)
         TaskPoolFree(this);
@@ -356,12 +327,10 @@ CTaskSimpleSlideToCoord* CTaskSimpleSlideToCoord::ScalarDtor_Impl(uint8_t flags)
 }
 
 eTaskType CTaskSimplePlayRandomAmbients::GetTaskType_Impl() const {
-    Core::Log::InfoOnce("CTaskSimplePlayRandomAmbients::GetTaskType_Impl", "[TASK] CTaskSimplePlayRandomAmbients::GetTaskType_Impl");
     return TASK_SIMPLE_PLAY_RANDOM_AMBIENTS;
 }
 
 CTask* CTaskSimplePlayRandomAmbients::Clone_Impl() const {
-    Core::Log::InfoOnce("CTaskSimplePlayRandomAmbients::Clone_Impl", "[TASK] CTaskSimplePlayRandomAmbients::Clone_Impl");
     auto* pClone = TaskPoolAlloc<CTaskSimplePlayRandomAmbients>();
     if (!pClone)
         return nullptr;
@@ -373,7 +342,6 @@ CTask* CTaskSimplePlayRandomAmbients::Clone_Impl() const {
 }
 
 CTaskSimplePlayRandomAmbients* CTaskSimplePlayRandomAmbients::ScalarDtor_Impl(uint8_t flags) {
-    Core::Log::InfoOnce("CTaskSimplePlayRandomAmbients::ScalarDtor_Impl", "[TASK] CTaskSimplePlayRandomAmbients::ScalarDtor_Impl");
     Core::Hook::CallMethod<void>(0x00982E10, this);
     if ((flags & 1u) != 0)
         TaskPoolFree(this);

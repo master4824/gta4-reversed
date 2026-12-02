@@ -1,17 +1,14 @@
 #include "StdInc.h"
-#include "Core/Log.h"
 #include "Game/TasksMove.h"
 
 namespace {
 
 // --- Multiple-Inheritance Safe Detours (__fastcall / __cdecl) ---
 eTaskType __cdecl Hook_MoveMeleeMovement_GetTaskType() {
-    Core::Log::InfoOnce("Hook_MoveMeleeMovement_GetTaskType", "[TASK] Hook_MoveMeleeMovement_GetTaskType");
     return TASK_SIMPLE_MOVE_MELEE_MOVEMENT;
 }
 
 CTask* __fastcall Hook_MoveMeleeMovement_Clone(CTaskSimpleMoveMeleeMovement* pSelf, void* /*edx*/) {
-    Core::Log::InfoOnce("Hook_MoveMeleeMovement_Clone", "[TASK] Hook_MoveMeleeMovement_Clone");
     auto* pClone = TaskPoolAlloc<CTaskSimpleMoveMeleeMovement>();
     if (!pClone)
         return nullptr;
@@ -22,7 +19,6 @@ CTask* __fastcall Hook_MoveMeleeMovement_Clone(CTaskSimpleMoveMeleeMovement* pSe
 CTaskSimpleMoveMeleeMovement* __fastcall Hook_MoveMeleeMovement_ScalarDtor(
     CTaskSimpleMoveMeleeMovement* pSelf, void* /*edx*/, uint8_t flags)
 {
-    Core::Log::InfoOnce("Hook_MoveMeleeMovement_ScalarDtor", "[TASK] Hook_MoveMeleeMovement_ScalarDtor");
     Core::Hook::CallMethod<void>(0x0088FE70, pSelf);
     if ((flags & 1u) != 0)
         TaskPoolFree(pSelf);
@@ -32,7 +28,6 @@ CTaskSimpleMoveMeleeMovement* __fastcall Hook_MoveMeleeMovement_ScalarDtor(
 void __fastcall Hook_GoToPointTimed_StopTimer(
     CTaskComplexGoToPointAndStandStillTimed* pSelf, void* /*edx*/, const CEvent* pEvent)
 {
-    Core::Log::InfoOnce("Hook_GoToPointTimed_StopTimer", "[TASK] Hook_GoToPointTimed_StopTimer");
     if (!pEvent)
         return;
     auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
@@ -45,7 +40,6 @@ bool __fastcall Hook_GoToPointTimed_MakeAbortable(
     CTaskComplexGoToPointAndStandStillTimed* pSelf, void* /*edx*/,
     CPed* pPed, int32_t priority, const CEvent* pEvent)
 {
-    Core::Log::InfoOnce("Hook_GoToPointTimed_MakeAbortable", "[TASK] Hook_GoToPointTimed_MakeAbortable");
     if (!AbortSubTaskIfActive(pSelf->m_pSubTask, pPed, priority, pEvent))
         return false;
 
@@ -63,12 +57,10 @@ bool __fastcall Hook_GoToPointTimed_MakeAbortable(
 }
 
 eTaskType __cdecl Hook_MoveRelToEntity_GetTaskType() {
-    Core::Log::InfoOnce("Hook_MoveRelToEntity_GetTaskType", "[TASK] Hook_MoveRelToEntity_GetTaskType");
     return TASK_COMPLEX_MOVE_GO_TO_POINT_RELATIVE_TO_ENTITY_STAND_STILL;
 }
 
 eTaskType __cdecl Hook_MoveStandStillHeading_GetTaskType() {
-    Core::Log::InfoOnce("Hook_MoveStandStillHeading_GetTaskType", "[TASK] Hook_MoveStandStillHeading_GetTaskType");
     return TASK_COMPLEX_MOVE_GO_TO_POINT_STAND_STILL_ACHIEVE_HEADING;
 }
 
@@ -76,7 +68,6 @@ bool __fastcall Hook_MoveStandStillHeading_MakeAbortable(
     CTaskComplexMoveGoToPointStandStillAchieveHeading* pSelf, void* /*edx*/,
     CPed* pPed, int32_t priority, const CEvent* pEvent)
 {
-    Core::Log::InfoOnce("Hook_MoveStandStillHeading_MakeAbortable", "[TASK] Hook_MoveStandStillHeading_MakeAbortable");
     if (pEvent) {
         auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
         auto  getType = reinterpret_cast<int32_t(__thiscall*)(const CEvent*)>(pVtbl[1]);
@@ -87,12 +78,10 @@ bool __fastcall Hook_MoveStandStillHeading_MakeAbortable(
 }
 
 eTaskType __cdecl Hook_MoveReturnToRoute_GetTaskType() {
-    Core::Log::InfoOnce("Hook_MoveReturnToRoute_GetTaskType", "[TASK] Hook_MoveReturnToRoute_GetTaskType");
     return TASK_COMPLEX_MOVE_RETURN_TO_ROUTE;
 }
 
 eTaskType __cdecl Hook_MoveGetOntoMainNavMesh_GetTaskType() {
-    Core::Log::InfoOnce("Hook_MoveGetOntoMainNavMesh_GetTaskType", "[TASK] Hook_MoveGetOntoMainNavMesh_GetTaskType");
     return TASK_COMPLEX_MOVE_GET_ONTO_MAIN_NAVMESH;
 }
 
@@ -100,7 +89,6 @@ bool __fastcall Hook_MoveGetOntoMainNavMesh_MakeAbortable(
     CTaskComplexMoveGetOntoMainNavMesh* pSelf, void* /*edx*/,
     CPed* pPed, int32_t priority, const CEvent* pEvent)
 {
-    Core::Log::InfoOnce("Hook_MoveGetOntoMainNavMesh_MakeAbortable", "[TASK] Hook_MoveGetOntoMainNavMesh_MakeAbortable");
     if (!AbortSubTaskIfActive(pSelf->m_pSubTask, pPed, priority, pEvent))
         return false;
 
@@ -116,14 +104,12 @@ bool __fastcall Hook_MoveGetOntoMainNavMesh_MakeAbortable(
 }
 
 eTaskType __cdecl Hook_MoveFollowNavMesh_GetTaskType() {
-    Core::Log::InfoOnce("Hook_MoveFollowNavMesh_GetTaskType", "[TASK] Hook_MoveFollowNavMesh_GetTaskType");
     return TASK_COMPLEX_MOVE_FOLLOW_NAVMESH_ROUTE;
 }
 
 void __fastcall Hook_MoveFollowNavMesh_StopTimer(
     CTaskComplexMoveFollowNavMeshRoute* pSelf, void* /*edx*/, const CEvent* pEvent)
 {
-    Core::Log::InfoOnce("Hook_MoveFollowNavMesh_StopTimer", "[TASK] Hook_MoveFollowNavMesh_StopTimer");
     if (!pEvent)
         return;
     auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
@@ -133,19 +119,16 @@ void __fastcall Hook_MoveFollowNavMesh_StopTimer(
 }
 
 eTaskType __cdecl Hook_MoveGetToPointContinuous_GetTaskType() {
-    Core::Log::InfoOnce("Hook_MoveGetToPointContinuous_GetTaskType", "[TASK] Hook_MoveGetToPointContinuous_GetTaskType");
     return TASK_COMPLEX_MOVE_GET_TO_POINT_CONTINUOUS;
 }
 
 eTaskType __cdecl Hook_MoveWaitForTraffic_GetTaskType() {
-    Core::Log::InfoOnce("Hook_MoveWaitForTraffic_GetTaskType", "[TASK] Hook_MoveWaitForTraffic_GetTaskType");
     return TASK_COMPLEX_MOVE_WAIT_FOR_TRAFFIC;
 }
 
 CTask* __fastcall Hook_MoveWaitForTraffic_ControlSubTask(
     CTaskComplexMoveWaitForTraffic* pSelf, void* /*edx*/, CPed* pPed)
 {
-    Core::Log::InfoOnce("Hook_MoveWaitForTraffic_ControlSubTask", "[TASK] Hook_MoveWaitForTraffic_ControlSubTask");
     if (pSelf->m_timeoutTimer.IsOutOfTime()) {
         if (AbortSubTaskIfActive(pSelf->m_pSubTask, pPed, 1, nullptr))
             return nullptr;
@@ -163,7 +146,6 @@ CTask* __fastcall Hook_MoveWaitForTraffic_ControlSubTask(
 }
 
 eTaskType __cdecl Hook_MoveGoToShelter_GetTaskType() {
-    Core::Log::InfoOnce("Hook_MoveGoToShelter_GetTaskType", "[TASK] Hook_MoveGoToShelter_GetTaskType");
     return TASK_COMPLEX_MOVE_GO_TO_SHELTER_AND_WAIT;
 }
 
@@ -171,7 +153,6 @@ bool __fastcall Hook_MoveGoToShelter_MakeAbortable(
     CTaskComplexMoveGoToShelterAndWait* pSelf, void* /*edx*/,
     CPed* pPed, int32_t priority, const CEvent* pEvent)
 {
-    Core::Log::InfoOnce("Hook_MoveGoToShelter_MakeAbortable", "[TASK] Hook_MoveGoToShelter_MakeAbortable");
     if (!pSelf->m_pSubTask)
         return false;
     if (!AbortSubTaskIfActive(pSelf->m_pSubTask, pPed, priority, pEvent))
@@ -182,7 +163,6 @@ bool __fastcall Hook_MoveGoToShelter_MakeAbortable(
 }
 
 eTaskType __cdecl Hook_StepAwayFromCollision_GetTaskType() {
-    Core::Log::InfoOnce("Hook_StepAwayFromCollision_GetTaskType", "[TASK] Hook_StepAwayFromCollision_GetTaskType");
     return TASK_COMPLEX_MOVE_STEP_AWAY_FROM_COLLISION_OBJECTS;
 }
 
@@ -190,7 +170,6 @@ bool __fastcall Hook_StepAwayFromCollision_MakeAbortable(
     CTaskComplexMove_StepAwayFromCollisionObjects* pSelf, void* /*edx*/,
     CPed* pPed, int32_t priority, const CEvent* pEvent)
 {
-    Core::Log::InfoOnce("Hook_StepAwayFromCollision_MakeAbortable", "[TASK] Hook_StepAwayFromCollision_MakeAbortable");
     if (pEvent) {
         auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
         auto  getType = reinterpret_cast<int32_t(__thiscall*)(const CEvent*)>(pVtbl[1]);
@@ -204,7 +183,6 @@ bool __fastcall Hook_StepAwayFromCollision_MakeAbortable(
 CTask* __fastcall Hook_StepAwayFromCollision_ControlSubTask(
     CTaskComplexMove_StepAwayFromCollisionObjects* pSelf, void* /*edx*/, CPed* pPed)
 {
-    Core::Log::InfoOnce("Hook_StepAwayFromCollision_ControlSubTask", "[TASK] Hook_StepAwayFromCollision_ControlSubTask");
     if (pSelf->m_timer.IsOutOfTime()) {
         if (AbortSubTaskIfActive(pSelf->m_pSubTask, pPed, 1, nullptr))
             return nullptr;
