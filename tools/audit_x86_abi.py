@@ -60,17 +60,26 @@ def inspect_prologue(data: bytes, off: int):
 
 
 def load_bundle_retn_map():
+    retn_map = {}
     bundle = REPO_ROOT / "old_bundles/tasks_mega_bundle.txt"
     if not bundle.exists():
         bundle = REPO_ROOT / "tasks_mega_bundle.txt"
-    if not bundle.exists():
-        return {}
-    txt = bundle.read_text(encoding="utf-8", errors="replace")
-    retn_map = {}
-    for m in re.finditer(r"(0x[0-9A-Fa-f]{8}):(r[0-9A-Fa-f]+|\?)\((\d+)\)", txt):
-        va = int(m.group(1), 16)
-        r = m.group(2)
-        retn_map[va] = 0 if r == "r0" else (-1 if r == "?" else int(r[1:], 16))
+    if bundle.exists():
+        txt = bundle.read_text(encoding="utf-8", errors="replace")
+        for m in re.finditer(r"(0x[0-9A-Fa-f]{8}):(r[0-9A-Fa-f]+|\?)\((\d+)\)", txt):
+            va = int(m.group(1), 16)
+            r = m.group(2)
+            retn_map[va] = 0 if r == "r0" else (-1 if r == "?" else int(r[1:], 16))
+    asm_dir = REPO_ROOT / "bundles_ctask_asm"
+    if asm_dir.exists():
+        for bp in sorted(asm_dir.glob("*.txt")):
+            if "answer" in bp.name:
+                continue
+            txt = bp.read_text(encoding="utf-8", errors="replace")
+            for m in re.finditer(r"(0x[0-9A-Fa-f]{8})\s*\|\s*retn\s+(0x[0-9A-Fa-f]+|\?)", txt):
+                va = int(m.group(1), 16)
+                r = m.group(2)
+                retn_map[va] = -1 if r == "?" else int(r, 16)
     return retn_map
 
 
@@ -107,14 +116,7 @@ def main():
     retn_map = load_bundle_retn_map()
     enums = load_task_enums()
 
-    files = [
-        REPO_ROOT / "source/Game/TaskTypes.h",
-        REPO_ROOT / "source/Game/TasksSimple.cpp",
-        REPO_ROOT / "source/Game/TasksMove.cpp",
-        REPO_ROOT / "source/Game/TasksVehicle.cpp",
-        REPO_ROOT / "source/Game/TasksCombat.cpp",
-        REPO_ROOT / "source/Game/TasksComplex.cpp",
-    ]
+    files = [REPO_ROOT / "source/Game/TaskTypes.h"] + sorted((REPO_ROOT / "source/Game").glob("Tasks*.cpp"))
 
     findings = []
     installed = {}
@@ -128,7 +130,7 @@ def main():
 
         # 1. Check Call / CallMethod / CallStdcall sites
         for m in re.finditer(
-            r"Core::Hook::(Call|CallMethod|CallStdcall)<([^>]+)>\s*\(\s*(0x[0-9A-Fa-f]+)\s*(?:,([^;]*?))?\)\s*(?:;|[,\)]|\n|\r|\?|:|&|\|)",
+            r"(?:Core::Hook::)?(Call|CallMethod|CallStdcall)<([^>]+)>\s*\(\s*(0x[0-9A-Fa-f]+)\s*(?:,([^;]*?))?\)\s*(?:;|[,\)]|\n|\r|\?|:|&|\|)",
             txt,
         ):
             kind, va = m.group(1), int(m.group(3), 16)
@@ -144,10 +146,12 @@ def main():
                 findings.append(f"[ECX_BUG!] {p.name}:{ln} uses {kind}(0x{va:08X}) but prologue reads ECX! bytes={info}")
 
         # 2. Check Core::Hook::Install hooks (retn N & GetTaskType IDs)
-        for m in re.finditer(r"Core::Hook::Install\s*\(\s*(0x[0-9A-Fa-f]+)\s*,\s*&([A-Za-z0-9_:]+)", txt):
+        for m in re.finditer(r"(?:Core::Hook::)?Install\s*\(\s*(0x[0-9A-Fa-f]+)\s*,\s*&([A-Za-z0-9_:]+)", txt):
             va = int(m.group(1), 16)
             fn = m.group(2)
             ln = txt[:m.start()].count("\n") + 1
+            if va in installed:
+                findings.append(f"[DUP_HOOK] {p.name}:{ln} 0x{va:08X} {fn} already installed at {installed[va]}")
             installed[va] = f"{p.name}:{ln}"
             checked_hooks += 1
 

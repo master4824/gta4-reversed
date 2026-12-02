@@ -1453,10 +1453,12 @@ void* __thiscall CVehicle::CreateModelInstance(int32 a2, int32 a3, int32 a4, int
                             w = 0.0f;
                     }
                     int32 slot = *reinterpret_cast<const int32*>(item);
-                    assert(slot >= 0 && slot < 6);
-                    arrB[slot] = w;
-                    arrA[slot] = Core::Hook::CallMethod<float>(0xB49520, item);
-                    any = true;
+                    if (slot >= 0 && slot < 6)
+                    {
+                        arrB[slot] = w;
+                        arrA[slot] = Core::Hook::CallMethod<float>(0xB49520, item);
+                        any = true;
+                    }
                 }
             }
             if (any)

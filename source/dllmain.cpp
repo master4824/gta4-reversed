@@ -49,6 +49,7 @@
 #include "Game/TasksMove.h"
 #include "Game/TasksVehicle.h"
 #include "Game/TasksCombat.h"
+#include "Game/TasksCombatArrest.h"
 #include "Game/TasksComplex.h"
 #include "Game/Fire.h"
 #include "Game/Hud.h"
@@ -1151,6 +1152,7 @@ static void InitPlugin() {
     InstallTasksMoveHooks();
     InstallTasksVehicleHooks();
     InstallTasksCombatHooks();
+    InstallTasksCombatArrestHooks();
     InstallTasksComplexHooks();
     CFireManager::InstallHooks();
     CHud::InstallHooks();

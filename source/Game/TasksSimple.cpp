@@ -76,9 +76,9 @@ bool CTaskSimpleSwapWeapon::MakeAbortable_Impl(CPed* pPed, int32_t priority, con
             void* pWeaponData = *reinterpret_cast<void**>(static_cast<uint8_t*>(pHeldObj) + 0x25C);
             int32_t ammoCount = Core::Hook::CallMethod<int32_t>(0x00447370, static_cast<uint8_t*>(pWeaponData) + 0x60);
             if (ammoCount != 0 || priority != 1) {
-                Core::Hook::CallStdcall<void>(0x009ABF00, pPed, 0, 0);
+                Core::Hook::CallMethod<void>(0x009ABF00, pPedBytes + 0x2B0, pPed, 0, 0);
             } else {
-                Core::Hook::CallStdcall<void>(0x009AB940, pPed, 1);
+                Core::Hook::CallMethod<void>(0x009AB940, pPedBytes + 0x2B0, pPed, 1);
             }
         }
     }

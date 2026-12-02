@@ -286,6 +286,15 @@ enum eTaskType : int32_t {
     TASK_SIMPLE_NM_ON_FIRE                                      = 2111,
     TASK_SIMPLE_BLEND_FROM_NM                                   = 2117,
     TASK_COMPLEX_NM                                             = 2118,
+
+    // Additional Combat / Arrest / Cover / Flee Tasks
+    TASK_SIMPLE_SET_CHAR_COMBAT_DECISION_MAKER                  = 200,
+    TASK_COMPLEX_WANDER_FLEE                                    = 912,
+    TASK_SIMPLE_SET_CHAR_IGNORE_WEAPON_RANGE_FLAG               = 1033,
+    TASK_SIMPLE_PLAY_UPPER_COMBAT_ANIM                          = 1051,
+    TASK_SIMPLE_COMBAT_ROLL                                     = 1053,
+    TASK_SIMPLE_PLAY_ANIM_AND_SLIDE_OUT_OF_COVER                = 1057,
+    TASK_SIMPLE_TOGGLE_PED_THREAT_SCANNER                       = 1301,
 };
 
 // ============================================================================

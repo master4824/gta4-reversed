@@ -66,6 +66,7 @@ set(CORE_AND_GAME_SOURCES
     source/Game/TasksMove.cpp
     source/Game/TasksVehicle.cpp
     source/Game/TasksCombat.cpp
+    source/Game/TasksCombatArrest.cpp
     source/Game/TasksComplex.cpp
     source/Game/Fire.cpp
     source/Game/Hud.cpp
