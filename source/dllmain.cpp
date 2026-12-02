@@ -45,6 +45,11 @@
 #include "Game/TxdStore.h"
 #include "Game/Task.h"
 #include "Game/TaskMove.h"
+#include "Game/TasksSimple.h"
+#include "Game/TasksMove.h"
+#include "Game/TasksVehicle.h"
+#include "Game/TasksCombat.h"
+#include "Game/TasksComplex.h"
 #include "Game/Fire.h"
 #include "Game/Hud.h"
 #include "Game/Effect2d.h"
@@ -654,6 +659,82 @@ static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ex) {
     const CONTEXT* ctx = ex->ContextRecord;
     const uintptr_t addr = reinterpret_cast<uintptr_t>(rec->ExceptionAddress);
 
+    // Stack-safe raw crash dump (before DbgHelp / vsnprintf) so stack corruption still leaves exact EIP/ESP
+    if (!IsBenignOsModuleAddress(addr)) {
+        HANDLE hRaw = CreateFileA("gta4_reversed_raw_crash.txt", GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (hRaw != INVALID_HANDLE_VALUE) {
+            static char rawBuf[4096];
+            auto hexWrite = [](char* dst, const char* lbl, uint32_t v) -> char* {
+                while (*lbl) *dst++ = *lbl++;
+                *dst++ = '0'; *dst++ = 'x';
+                for (int s = 28; s >= 0; s -= 4) {
+                    uint32_t n = (v >> s) & 0xFu;
+                    *dst++ = static_cast<char>(n < 10 ? ('0' + n) : ('A' + n - 10));
+                }
+                *dst++ = '\r'; *dst++ = '\n';
+                return dst;
+            };
+            auto getImgSize = [](uintptr_t base) -> uint32_t {
+                if (!base) return 0;
+                const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+                if (dos->e_magic != IMAGE_DOS_SIGNATURE) return 0;
+                const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + dos->e_lfanew);
+                if (nt->Signature != IMAGE_NT_SIGNATURE) return 0;
+                return nt->OptionalHeader.SizeOfImage;
+            };
+            const uintptr_t asiBase = reinterpret_cast<uintptr_t>(g_SelfModule);
+            const uint32_t  asiSize = getImgSize(asiBase);
+            const uintptr_t gtaBase = reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
+            const uint32_t  gtaSize = getImgSize(gtaBase);
+            char* p = rawBuf;
+            p = hexWrite(p, "Code=", static_cast<uint32_t>(rec->ExceptionCode));
+            p = hexWrite(p, "Addr=", static_cast<uint32_t>(addr));
+            p = hexWrite(p, "GTAIV_RVA=", static_cast<uint32_t>(addr - Core::Rebase(0)));
+            p = hexWrite(p, "ASI_RVA=", static_cast<uint32_t>(addr - reinterpret_cast<uintptr_t>(g_SelfModule)));
+            p = hexWrite(p, "EIP=", static_cast<uint32_t>(ctx->Eip));
+            p = hexWrite(p, "ESP=", static_cast<uint32_t>(ctx->Esp));
+            p = hexWrite(p, "EBP=", static_cast<uint32_t>(ctx->Ebp));
+            p = hexWrite(p, "EAX=", static_cast<uint32_t>(ctx->Eax));
+            p = hexWrite(p, "ECX=", static_cast<uint32_t>(ctx->Ecx));
+            const uint32_t* sp = reinterpret_cast<const uint32_t*>(ctx->Esp);
+            MEMORY_BASIC_INFORMATION mbi{};
+            if (VirtualQuery(sp, &mbi, sizeof(mbi)) && mbi.State == MEM_COMMIT && (mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE))) {
+                for (int i = 0; i < 16; ++i) {
+                    p = hexWrite(p, "STK=", sp[i]);
+                }
+            }
+            uint32_t bp = static_cast<uint32_t>(ctx->Ebp);
+            for (int f = 0; f < 16 && bp >= 0x10000u && (bp & 3u) == 0; ++f) {
+                MEMORY_BASIC_INFORMATION bmbi{};
+                if (!VirtualQuery(reinterpret_cast<const void*>(bp), &bmbi, sizeof(bmbi)) || bmbi.State != MEM_COMMIT) break;
+                const uint32_t* frame = reinterpret_cast<const uint32_t*>(bp);
+                p = hexWrite(p, "RET=", frame[1]);
+                uint32_t nextBp = frame[0];
+                if (nextBp <= bp) break;
+                bp = nextBp;
+            }
+            if (mbi.State == MEM_COMMIT && (mbi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE))) {
+                const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+                int asiCount = 0, gtaCount = 0;
+                for (int i = 0; i < 512 && (asiCount < 48 || gtaCount < 48) && (p - rawBuf) < 3950; ++i) {
+                    const uintptr_t slotAddr = reinterpret_cast<uintptr_t>(&sp[i]);
+                    if (slotAddr + sizeof(uint32_t) > regionEnd) break;
+                    const uint32_t v = sp[i];
+                    if (asiCount < 48 && asiSize && v >= asiBase && v < asiBase + asiSize) {
+                        p = hexWrite(p, "ASI_RET=", static_cast<uint32_t>(v - asiBase));
+                        ++asiCount;
+                    } else if (gtaCount < 48 && gtaSize && v >= gtaBase && v < gtaBase + gtaSize) {
+                        p = hexWrite(p, "GTA_RET=", static_cast<uint32_t>(v - gtaBase));
+                        ++gtaCount;
+                    }
+                }
+            }
+            DWORD written = 0;
+            WriteFile(hRaw, rawBuf, static_cast<DWORD>(p - rawBuf), &written, nullptr);
+            CloseHandle(hRaw);
+        }
+    }
+
     EnsureDbgHelpInitialized();
 
     CrashLockGuard lock;
@@ -1066,6 +1147,11 @@ static void InitPlugin() {
     CTaskMoveInterface::InstallHooks();
     CTaskSimpleMove::InstallHooks();
     CTaskComplexMove::InstallHooks();
+    InstallTasksSimpleHooks();
+    InstallTasksMoveHooks();
+    InstallTasksVehicleHooks();
+    InstallTasksCombatHooks();
+    InstallTasksComplexHooks();
     CFireManager::InstallHooks();
     CHud::InstallHooks();
     C2dEffect::InjectHooks();

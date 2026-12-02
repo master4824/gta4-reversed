@@ -62,6 +62,11 @@ set(CORE_AND_GAME_SOURCES
     source/Game/Garages.cpp
     source/Game/Task.cpp
     source/Game/TaskMove.cpp
+    source/Game/TasksSimple.cpp
+    source/Game/TasksMove.cpp
+    source/Game/TasksVehicle.cpp
+    source/Game/TasksCombat.cpp
+    source/Game/TasksComplex.cpp
     source/Game/Fire.cpp
     source/Game/Hud.cpp
     source/Game/Effect2d.cpp
