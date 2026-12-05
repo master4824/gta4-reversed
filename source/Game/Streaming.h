@@ -67,7 +67,7 @@ public:
     static int32   __cdecl RequestModel(int32 localIndex, int32 moduleId, int32 flags);
     static int32   __cdecl RemoveModel(int32 localIndex, int32 moduleId);
     static uint16  __cdecl GetModelFlags(int32 localIndex, int32 moduleId);
-    static uint8   __cdecl GetModelArchiveIndex(int32 localIndex, int32 moduleId);
+    static uint32  __cdecl GetModelArchiveIndex(int32 localIndex, int32 moduleId);
     static uint8   __cdecl GetModelAndDependenciesSize(int32 globalIndex, uint32* outMainSize, uint32* outVramSize, const int32* visitedIndices, int32 numVisited);
     static int32   __cdecl HasModelLoaded(int32 localIndex, int32 moduleId);
     static bool    __cdecl IsModelRequested(int32 localIndex, int32 moduleId);

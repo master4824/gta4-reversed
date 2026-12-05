@@ -160,10 +160,10 @@ uint16 __cdecl CStreaming::GetModelFlags(int32 localIndex, int32 moduleId)
 }
 
 // 0x832CB0
-uint8 __cdecl CStreaming::GetModelArchiveIndex(int32 localIndex, int32 moduleId)
+uint32 __cdecl CStreaming::GetModelArchiveIndex(int32 localIndex, int32 moduleId)
 {
     const int32 globalIndex = GetGlobalIndex(localIndex, moduleId);
-    return ms_pStreamingInfo[globalIndex].m_nArchiveIndex;
+    return static_cast<uint32>(ms_pStreamingInfo[globalIndex].m_nArchiveIndex);
 }
 
 // 0x832CD0
