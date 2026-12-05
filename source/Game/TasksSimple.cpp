@@ -27,7 +27,7 @@ bool CTaskSimpleTriggerLookAt::ProcessPed_Impl(CPed* pPed) {
     if (!m_bHasEntity || m_pTargetEntity != nullptr) {
         // 0x00959CC0 [r28] -> __thiscall CPedIK::LookAt
         Core::Hook::CallMethod<void>(
-            0x00959CC0, pPed,
+            0x00959CC0, reinterpret_cast<uint8_t*>(pPed) + 0xBC0,
             "TaskTriggerLookAt", 0, m_pTargetEntity, m_nDurationMs, m_nBoneTag,
             &m_vecOffset, m_nLookFlags, m_nBlendTimeMs, m_nBlendTimeMs, static_cast<int32_t>(m_nPriority));
     }

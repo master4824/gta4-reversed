@@ -9,12 +9,7 @@ class CPed;
 class CVehicle;
 class CEvent;
 
-struct CTaskVec4 {
-    float x;
-    float y;
-    float z;
-    float w;
-};
+using CTaskVec4 = TaskVec4;
 VALIDATE_SIZE(CTaskVec4, 0x10);
 
 // ============================================================================

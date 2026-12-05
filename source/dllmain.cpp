@@ -48,6 +48,7 @@
 #include "Game/TasksSimple.h"
 #include "Game/TasksMove.h"
 #include "Game/TasksVehicle.h"
+#include "Game/TasksVehicleDrive.h"
 #include "Game/TasksCombat.h"
 #include "Game/TasksCombatArrest.h"
 #include "Game/TasksComplex.h"
@@ -1151,6 +1152,7 @@ static void InitPlugin() {
     InstallTasksSimpleHooks();
     InstallTasksMoveHooks();
     InstallTasksVehicleHooks();
+    InstallTasksVehicleDriveHooks();
     InstallTasksCombatHooks();
     InstallTasksCombatArrestHooks();
     InstallTasksComplexHooks();

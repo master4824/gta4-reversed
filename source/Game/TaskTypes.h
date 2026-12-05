@@ -179,7 +179,7 @@ enum eTaskType : int32_t {
     TASK_SIMPLE_CAR_GET_OUT                                     = 813,
     TASK_SIMPLE_CAR_JUMP_OUT                                    = 814,
     TASK_SIMPLE_CAR_SET_PED_OUT                                 = 816,
-    TASK_SIMPLE_START_CAR                                       = 832,
+    TASK_SIMPLE_START_CAR                                       = 835,
     TASK_SIMPLE_SMASH_CAR_WINDOW                                = 838,
     TASK_SIMPLE_THROW_GRENADE_FROM_VEHICLE                      = 839,
 
@@ -295,6 +295,22 @@ enum eTaskType : int32_t {
     TASK_SIMPLE_COMBAT_ROLL                                     = 1053,
     TASK_SIMPLE_PLAY_ANIM_AND_SLIDE_OUT_OF_COVER                = 1057,
     TASK_SIMPLE_TOGGLE_PED_THREAT_SCANNER                       = 1301,
+
+    // Additional Vehicle / Drive / Door / Boat / NM Tasks
+    TASK_SIMPLE_OPEN_DOOR                                       = 317,
+    TASK_SIMPLE_CAR_ALIGN                                       = 801,
+    TASK_SIMPLE_CAR_OPEN_DOOR_FROM_OUTSIDE                      = 802,
+    TASK_SIMPLE_CAR_OPEN_LOCKED_DOOR_FROM_OUTSIDE               = 803,
+    TASK_SIMPLE_CAR_CLOSE_DOOR_FROM_INSIDE                      = 805,
+    TASK_SIMPLE_CAR_CLOSE_DOOR_FROM_OUTSIDE                     = 806,
+    TASK_SIMPLE_CAR_GET_IN                                      = 807,
+    TASK_SIMPLE_CAR_SHUFFLE                                     = 808,
+    TASK_SIMPLE_CAR_SLOW_DRAG_PED_OUT                           = 820,
+    TASK_SIMPLE_CAR_SLOW_BE_DRAGGED_OUT                         = 821,
+    TASK_SIMPLE_SET_PED_AS_AUTO_DRIVER                          = 827,
+    TASK_SIMPLE_WAIT_UNTIL_PED_IS_OUT_CAR                       = 829,
+    TASK_SIMPLE_CREATE_CAR_AND_GET_IN                           = 832,
+    TASK_SIMPLE_NM_JUMP_ROLL_FROM_ROAD_VEHICLE                  = 2113,
 };
 
 // ============================================================================
