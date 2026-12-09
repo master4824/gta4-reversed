@@ -63,6 +63,7 @@ set(CORE_AND_GAME_SOURCES
     source/Game/Task.cpp
     source/Game/TaskMove.cpp
     source/Game/TasksSimple.cpp
+    source/Game/TasksSimpleMisc.cpp
     source/Game/TasksMove.cpp
     source/Game/TasksMoveNav.cpp
     source/Game/TasksVehicle.cpp
