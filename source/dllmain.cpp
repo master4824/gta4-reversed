@@ -54,6 +54,7 @@
 #include "Game/TasksCombat.h"
 #include "Game/TasksCombatArrest.h"
 #include "Game/TasksComplex.h"
+#include "Game/TasksComplexMiscA.h"
 #include "Game/Fire.h"
 #include "Game/Hud.h"
 #include "Game/Effect2d.h"
@@ -1160,6 +1161,7 @@ static void InitPlugin() {
     InstallTasksCombatHooks();
     InstallTasksCombatArrestHooks();
     InstallTasksComplexHooks();
+    Game::InstallTasksComplexMiscAHooks();
     CFireManager::InstallHooks();
     CHud::InstallHooks();
     C2dEffect::InjectHooks();
