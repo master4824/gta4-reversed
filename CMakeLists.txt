@@ -72,6 +72,7 @@ set(CORE_AND_GAME_SOURCES
     source/Game/TasksCombatArrest.cpp
     source/Game/TasksComplex.cpp
     source/Game/TasksComplexMiscA.cpp
+    source/Game/TasksComplexMiscB.cpp
     source/Game/Fire.cpp
     source/Game/Hud.cpp
     source/Game/Effect2d.cpp
