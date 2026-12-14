@@ -5,14 +5,13 @@
 #include "Core/Log.h"
 
 namespace {
-    template <typename T>
-    T& Ref(uintptr_t addr) {
-        return *reinterpret_cast<T*>(Core::Rebase(addr));
+    const uint8* GetDaysInMonthTable() {
+        return reinterpret_cast<const uint8*>(Core::Rebase(0xF1CD94));
     }
 
     // 0x794330
     bool IsNetworkSessionBlocked() {
-        const int32  netState = Core::StaticRef<int32>(0x10D0170);
+        const int32  netState  = Core::StaticRef<int32>(0x10D0170);
         const HANDLE netHandle = Core::StaticRef<HANDLE>(0x10E1984);
         const int32  gameState = Core::StaticRef<int32>(0xF0E4A0);
         const int32  netActive = Core::StaticRef<int32>(0x10D01A4);
@@ -38,6 +37,12 @@ namespace {
             && state2 != 13
             && state2 != 6
             && state2 != 14;
+    }
+
+    int ReleaseRefCountedSlot(void* refSlot) {
+        // 0x8523E0 locks un-dumped rage::sysCriticalSection (0x5BC2A0/0x5BC2D0 on 0x11DE844)
+        // before decrementing refcount and invoking DeletingDtor(1) if type is 2 or 4.
+        return Core::Hook::CallMethod<int>(0x008523E0, refSlot);
     }
 }
 
@@ -113,7 +118,7 @@ void __cdecl CClock::SetGameClockExact(int32 day, int32 hours, int32 minutes, in
 
 // 0x8210B0
 void __cdecl CClock::StepDay(bool forward) {
-    const auto* daysInMonth = reinterpret_cast<const uint8*>(Core::Rebase(0xF1CD94));
+    const uint8* daysInMonth = GetDaysInMonthTable();
 
     if (forward) {
         if (++ms_nGameClockDays > daysInMonth[ms_nGameClockMonths - 1]) {
@@ -123,6 +128,7 @@ void __cdecl CClock::StepDay(bool forward) {
             }
         }
         CurrentDay = (CurrentDay + 1) % 7;
+        // CStats::IncrementStat(0x104, 1.0f): calls un-dumped CStats/CPed helpers (0xB52620, 0x447610, 0x440BE0)
         Core::Hook::Call<void>(0x962B90, 0x104, 1.0f);
     } else {
         if (--ms_nGameClockDays == 0) {
@@ -134,6 +140,7 @@ void __cdecl CClock::StepDay(bool forward) {
         if (--CurrentDay < 0) {
             CurrentDay = 6;
         }
+        // CStats::IncrementStat(0x104, -1.0f)
         Core::Hook::Call<void>(0x962B90, 0x104, -1.0f);
     }
 }
@@ -166,8 +173,8 @@ void __cdecl CClock::SetGameClock(int32 hours, int32 minutes, int32 seconds, int
         ms_nGameClockHours %= 24;
     }
 
-    const auto* daysInMonth = reinterpret_cast<const uint8*>(Core::Rebase(0xF1CD94));
-    int32       month       = ms_nGameClockMonths;
+    const uint8* daysInMonth = GetDaysInMonthTable();
+    int32        month       = ms_nGameClockMonths;
     if (ms_nGameClockDays > daysInMonth[month - 1]) {
         ms_nGameClockDays = 1;
         do {
@@ -207,9 +214,9 @@ void __cdecl CClock::Update() {
         return;
     }
 
-    uint32       now  = CTimer::m_snTimeInMilliseconds;
-    uint32       last = ms_nLastClockTick;
-    const int32  step = ms_nMillisecondsPerGameMinute;
+    uint32      now  = CTimer::m_snTimeInMilliseconds;
+    uint32      last = ms_nLastClockTick;
+    const int32 step = ms_nMillisecondsPerGameMinute;
 
     if (static_cast<int32>(now - last) > step) {
         do {
@@ -236,11 +243,11 @@ void __cdecl CClock::Update() {
         static_cast<double>(now - last) * 60.0 / static_cast<double>(static_cast<uint32>(step))
     );
 
-    const int32  h         = GetGameClockHours();
-    const int32  m         = GetGameClockMinutes();
-    const float  totalSecs = static_cast<float>(m) * 60.0f + static_cast<float>(h) * 3600.0f + static_cast<float>(ms_nGameClockSeconds);
-    const int32  ep        = Core::StaticRef<int32>(0x10F9AC0);
-    auto*        birdCycle = reinterpret_cast<float*>(Core::Rebase(0xF1CDA0));
+    const int32 h         = GetGameClockHours();
+    const int32 m         = GetGameClockMinutes();
+    const float totalSecs = static_cast<float>(m) * 60.0f + static_cast<float>(h) * 3600.0f + static_cast<float>(ms_nGameClockSeconds);
+    const int32 ep        = Core::StaticRef<int32>(0x10F9AC0);
+    auto*       birdCycle = reinterpret_cast<float*>(Core::Rebase(0xF1CDA0));
 
     constexpr float kInvHalfDay = 1.0f / 43200.0f;
     if (totalSecs >= 43200.0f) {
@@ -250,18 +257,20 @@ void __cdecl CClock::Update() {
     }
 }
 
-// --- Merged from part_1_answer.txt ---
-int __cdecl CClock::ApplyCurrentTimeFactor() {
-    const int idx = Ref<int>(0x010F9AC4);
+// 0x00821090
+int32 __cdecl CClock::ApplyCurrentTimeFactor() {
+    const int32 idx = Core::StaticRef<int32>(0x010F9AC4);
     const auto* factors = reinterpret_cast<const float*>(Core::Rebase(0x00F1CDA0));
-    return Core::Hook::Call<int>(0x0098FEC0, factors[idx]);
+    // rage::grcEffect time-factor uniform update (calls un-dumped grcEffect setter 0x629F60)
+    return Core::Hook::Call<int32>(0x0098FEC0, factors[idx]);
 }
 
-int __cdecl CClock::GetDayOfYear(int month, int day) {
-    int prevMonths = month - 1;
-    int totalDays = 0;
+// 0x00821190
+int32 __cdecl CClock::GetDayOfYear(int32 month, int32 day) {
+    int32 prevMonths = month - 1;
+    int32 totalDays  = 0;
     if (prevMonths > 0) {
-        const auto* daysInMonth = reinterpret_cast<const uint8_t*>(Core::Rebase(0x00F1CD94));
+        const uint8* daysInMonth = GetDaysInMonthTable();
         while (prevMonths > 0) {
             totalDays += daysInMonth[--prevMonths];
         }
@@ -269,8 +278,9 @@ int __cdecl CClock::GetDayOfYear(int month, int day) {
     return totalDays + day;
 }
 
-const char* __cdecl CClock::GetDayOfWeekGxtKey(int dayIndex) {
-    if (Ref<uint8_t>(0x010C7F6F) != 0) {
+// 0x008211D0
+const char* __cdecl CClock::GetDayOfWeekGxtKey(int32 dayIndex) {
+    if (Core::StaticRef<uint8>(0x010C7F6F) != 0) {
         const auto* table = reinterpret_cast<const char* const*>(Core::Rebase(0x00F1CDA8));
         return table[dayIndex];
     }
@@ -278,51 +288,52 @@ const char* __cdecl CClock::GetDayOfWeekGxtKey(int dayIndex) {
     return table[dayIndex];
 }
 
-
 namespace CClockAux {
 
 void* __fastcall ResetStruct10A(void* self, void* /*edx*/) {
-    auto* p = static_cast<uint8_t*>(self);
-    *reinterpret_cast<uint32_t*>(p + 0x000) = 0;
-    *reinterpret_cast<uint32_t*>(p + 0x104) = 0;
-    p[0x108] = 0;
-    p[0x109] = 0;
-    p[0x004] = 0;
-    return p;
+    auto* data = static_cast<Struct10A*>(self);
+    data->m_nUnk00  = 0;
+    data->m_nUnk104 = 0;
+    data->m_nUnk108 = 0;
+    data->m_nUnk109 = 0;
+    data->m_nUnk04  = 0;
+    return data;
 }
 
 void* __fastcall ResetStruct314(void* self, void* /*edx*/) {
-    auto* p = static_cast<uint8_t*>(self);
-    *reinterpret_cast<uint32_t*>(p + 0x000) = 0;
-    *reinterpret_cast<uint32_t*>(p + 0x004) = 0;
-    *reinterpret_cast<uint32_t*>(p + 0x008) = 0;
-    *reinterpret_cast<uint32_t*>(p + 0x00C) = 0;
-    p[0x30D] = 0;
-    *reinterpret_cast<float*>(p + 0x310) = 0.0f;
-    p[0x010] = 0;
-    p[0x10F] = 0;
-    return p;
+    auto* data = static_cast<Struct314*>(self);
+    data->m_nUnk00  = 0;
+    data->m_nUnk04  = 0;
+    data->m_nUnk08  = 0;
+    data->m_nUnk0C  = 0;
+    data->m_nUnk30D = 0;
+    data->m_fUnk310 = 0.0f;
+    data->m_nUnk10  = 0;
+    data->m_nUnk10F = 0;
+    return data;
 }
 
 uint32_t __fastcall GetSubField0A(void* self, void* /*edx*/) {
-    auto* sub = *reinterpret_cast<uint8_t**>(static_cast<uint8_t*>(self) + 0x17D0);
-    if (sub == nullptr) {
+    const auto* owner = static_cast<const SubFieldOwner*>(self);
+    if (!owner->m_pSubObj) {
         return 0;
     }
-    return *reinterpret_cast<uint32_t*>(sub + 0x0A);
+    return owner->m_pSubObj->m_nField0A;
 }
 
 bool __fastcall IsStateTwo(void* self, void* /*edx*/) {
-    const auto* p = static_cast<const uint32_t*>(self);
-    return p[27] == 2u || p[28] == 2u;
+    const auto* obj = static_cast<const StateTwoObj*>(self);
+    return obj->m_nStateA == 2u || obj->m_nStateB == 2u;
 }
 
 int __fastcall ForwardOffset4(void* self, void* /*edx*/) {
-    return Core::Hook::CallMethod<int>(0x008523E0, static_cast<uint8_t*>(self) + 4);
+    auto* pair = static_cast<ForwardRefPair*>(self);
+    return ReleaseRefCountedSlot(&pair->m_pRefA);
 }
 
 int __fastcall ForwardOffset8(void* self, void* /*edx*/) {
-    return Core::Hook::CallMethod<int>(0x008523E0, static_cast<uint8_t*>(self) + 8);
+    auto* pair = static_cast<ForwardRefPair*>(self);
+    return ReleaseRefCountedSlot(&pair->m_pRefB);
 }
 
 void InstallHooks() {

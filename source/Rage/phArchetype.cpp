@@ -1,10 +1,28 @@
 #include "StdInc.h"
 #include "Rage/phArchetype.h"
+#include "Rage/phBound.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
+#include <cstring>
+#include <intrin.h>
+#include <numbers>
 
 namespace
 {
+    // 0x5B1C10: rage::sysMemAllocator::Free
+    void RageFree(void* ptr)
+    {
+        if (!ptr)
+            return;
+
+        auto* tlsArray = reinterpret_cast<uintptr_t*>(__readfsdword(0x2C));
+        auto* tlsBlock = reinterpret_cast<void**>(tlsArray[0]);
+        void* allocator = tlsBlock[2];
+        void** vtable = *reinterpret_cast<void***>(allocator);
+        using FreeFn = void(__thiscall*)(void*, void*);
+        reinterpret_cast<FreeFn>(vtable[3])(allocator, ptr);
+    }
+
     inline void ReleaseBoundRef(rage::phBound* bound)
     {
         if (!bound)
@@ -14,13 +32,10 @@ namespace
         if (!refCountEnabled)
             return;
 
-        auto* pRefCount = reinterpret_cast<int32*>(reinterpret_cast<uint8*>(bound) + 0x7C);
-        --(*pRefCount);
-        if (refCountEnabled && *pRefCount == 0)
+        if (--bound->m_nRefCount == 0)
         {
-            void** vftable = *reinterpret_cast<void***>(bound);
             using DeletingDtorFn = void* (__thiscall*)(rage::phBound*, uint8);
-            reinterpret_cast<DeletingDtorFn>(vftable[0])(bound, 1);
+            reinterpret_cast<DeletingDtorFn>(bound->m_vftable[0])(bound, 1);
         }
     }
 
@@ -29,11 +44,9 @@ namespace
         if (!bound)
             return;
 
-        auto& refCountEnabled = Core::StaticRef<uint8>(0x18A87F6);
-        if (refCountEnabled)
+        if (Core::StaticRef<uint8>(0x18A87F6))
         {
-            auto* pRefCount = reinterpret_cast<int32*>(reinterpret_cast<uint8*>(bound) + 0x7C);
-            ++(*pRefCount);
+            ++bound->m_nRefCount;
         }
     }
 
@@ -43,7 +56,7 @@ namespace
         self->m_fInvMass       = 1.0f;
         self->m_fGravityFactor = 1.0f;
         self->m_fMaxSpeed      = 80.0f;
-        self->m_fMaxAngSpeed   = 6.2831854820251465f;
+        self->m_fMaxAngSpeed   = 2.0f * std::numbers::pi_v<float>;
         self->m_vAngInertia    = CVector(1.0f, 1.0f, 1.0f);
         self->m_vInvAngInertia = CVector(1.0f, 1.0f, 1.0f);
     }
@@ -81,11 +94,18 @@ namespace rage
     phArchetypeBase* __thiscall phArchetypeBase::DeletingDtor(uint8 flags)
     {
         m_vftable = reinterpret_cast<void**>(Core::Rebase(0xEBC190));
-        if (flags & 1)
+        if ((flags & 1) != 0)
         {
-            Core::Hook::Call<void>(0x5B1C10, this);
+            RageFree(this);
         }
         return this;
+    }
+
+    // 0x6BF360 (retn; helper, not hooked)
+    phArchetype* __thiscall phArchetype::Ctor()
+    {
+        // Calls un-dumped datOwner<phBound> fixup (0x5535D0) and datResource fixup (0x43B540)
+        return Core::Hook::CallMethod<phArchetype*>(0x6BF360, this);
     }
 
     // 0x6BF430 (retn)
@@ -101,9 +121,9 @@ namespace rage
     phArchetype* __thiscall phArchetype::DeletingDtor(uint8 flags)
     {
         Dtor();
-        if ((flags & 1) && this)
+        if ((flags & 1) != 0)
         {
-            Core::Hook::Call<void>(0x5B1C10, this);
+            RageFree(this);
         }
         return this;
     }
@@ -129,7 +149,7 @@ namespace rage
     // 0x6BF810 (retn)
     phArchetypePhys* __thiscall phArchetypePhys::Ctor()
     {
-        Core::Hook::CallMethod<phArchetype*>(0x6BF360, this);
+        phArchetype::Ctor();
 
         m_vftable = reinterpret_cast<void**>(Core::Rebase(0xEBC1F4));
         m_nType   = ARCHETYPE_PHYS;
@@ -177,7 +197,7 @@ namespace rage
     // 0x6BFDC0 (retn)
     phArchetypeDamp* __thiscall phArchetypeDamp::Ctor()
     {
-        Core::Hook::CallMethod<phArchetype*>(0x6BF360, this);
+        phArchetype::Ctor();
 
         m_vftable = reinterpret_cast<void**>(Core::Rebase(0xEBC24C));
         m_nType   = ARCHETYPE_DAMP;
@@ -194,7 +214,7 @@ namespace rage
 // 0xCA7BE0 (retn)
 phArchetypeGta* __thiscall phArchetypeGta::Ctor()
 {
-    Core::Hook::CallMethod<rage::phArchetypeDamp*>(0x6BFDC0, this);
+    rage::phArchetypeDamp::Ctor();
     m_vftable = reinterpret_cast<void**>(Core::Rebase(0xDC9EBC));
     m_nType   = ARCHETYPE_GTA;
     return this;
@@ -211,9 +231,9 @@ void __thiscall phArchetypeGta::Dtor()
 phArchetypeGta* __thiscall phArchetypeGta::DeletingDtor(uint8 flags)
 {
     phArchetypeGta::Dtor();
-    if (flags & 1)
+    if ((flags & 1) != 0)
     {
-        Core::Hook::Call<void>(0x5B1C10, this);
+        RageFree(this);
     }
     return this;
 }

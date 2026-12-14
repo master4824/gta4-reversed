@@ -6,24 +6,70 @@
 
 namespace
 {
-    inline void* GetFloatStatSlot(int32 index)
+    inline uint32* GetFloatStatSlot(int32 index)
     {
-        return reinterpret_cast<uint8*>(Core::Rebase(0x15C3EB0)) + 4 * index;
+        return reinterpret_cast<uint32*>(Core::Rebase(0x15C3EB0)) + index;
     }
 
-    inline void* GetIntStatSlot(int32 index)
+    inline uint32* GetIntStatSlot(int32 index)
     {
-        return reinterpret_cast<uint8*>(Core::Rebase(0x15C4460)) + 4 * index;
+        return reinterpret_cast<uint32*>(Core::Rebase(0x15C4460)) + index;
     }
 
-    inline float ReadFloatStat(void* slot)
+    inline float ReadFloatStat(uint32* slot)
     {
-        return static_cast<float>(Core::Hook::CallMethod<double>(0x447640, slot));
+        // Calls XLive obfuscated stat reader wrapper (0x447640 -> xlive_5020 ordinal import)
+        return Core::Hook::CallMethod<float>(0x447640, slot);
     }
 
-    inline int32 ReadIntStat(void* slot)
+    inline int32 ReadIntStat(uint32* slot)
     {
+        // Calls XLive obfuscated stat reader wrapper (0x447370 -> xlive_5020 ordinal import)
         return Core::Hook::CallMethod<int32>(0x447370, slot);
+    }
+
+    inline int32 SetStatValueRaw(int32 statId, float value)
+    {
+        // 0x963D00 calls un-dumped validation (0xB52620), notification (0x440BE0),
+        // and XLive obfuscated stat writers (0x447610 / 0x447350).
+        return Core::Hook::Call<int32>(0x963D00, statId, value);
+    }
+
+    // 0x468E40: rage::safecpy
+    char* SafeStrCopy(char* dst, const char* src, int32 maxSize)
+    {
+        char* const origDst = dst;
+        int32 remaining = maxSize - 1;
+        if (remaining > 0)
+        {
+            while (*src != '\0' && remaining > 0)
+            {
+                *dst++ = *src++;
+                --remaining;
+            }
+        }
+        *dst = '\0';
+        return origDst;
+    }
+
+    // 0xB525D0
+    bool IsStatPopupAllowed(int32 statId)
+    {
+        switch (statId)
+        {
+        case 115: // 0x73
+        case 422: // 0x1A6
+        case 434: // 0x1B2
+        case 435: // 0x1B3
+        case 436: // 0x1B4
+        case 437: // 0x1B5
+        case 438: // 0x1B6
+        case 439: // 0x1B7
+        case 440: // 0x1B8
+            return true;
+        default:
+            return false;
+        }
     }
 }
 
@@ -138,10 +184,10 @@ double __cdecl CStats::GetStatValue(int32 statId)
     {
         if (statId == 682)
         {
-            const int32 s0 = ReadIntStat(reinterpret_cast<void*>(Core::Rebase(0x15C4510)));
-            const int32 s1 = ReadIntStat(reinterpret_cast<void*>(Core::Rebase(0x15C450C)));
-            const int32 s2 = ReadIntStat(reinterpret_cast<void*>(Core::Rebase(0x15C4508)));
-            const int32 s3 = ReadIntStat(reinterpret_cast<void*>(Core::Rebase(0x15C4504)));
+            const int32 s0 = ReadIntStat(GetIntStatSlot(44)); // 0x15C4510
+            const int32 s1 = ReadIntStat(GetIntStatSlot(43)); // 0x15C450C
+            const int32 s2 = ReadIntStat(GetIntStatSlot(42)); // 0x15C4508
+            const int32 s3 = ReadIntStat(GetIntStatSlot(41)); // 0x15C4504
             return static_cast<float>(s0 + s1 + s2 + s3);
         }
         return 1.0;
@@ -174,7 +220,7 @@ double __cdecl CStats::GetGameProgress()
 double __cdecl CStats::GetShootingAccuracy()
 {
     const float shotsFired = static_cast<float>(GetStatValue(291));
-    const float shotsHit = static_cast<float>(GetStatValue(41));
+    const float shotsHit   = static_cast<float>(GetStatValue(41));
     if (shotsFired == 0.0f || shotsHit == 0.0f)
         return 0.0;
 
@@ -208,7 +254,7 @@ void __cdecl CStats::CheckStatPopup(int32 /*unused*/, int32 statId)
         return;
     }
 
-    if (Core::Hook::Call<uint8>(0xB525D0, statId) != 0)
+    if (IsStatPopupAllowed(statId))
         GetStatValue(statId);
 }
 
@@ -220,7 +266,7 @@ void __cdecl CStats::UpdateAverageSpeedStat()
     {
         const float timeF = static_cast<float>(timeMs);
         const float hours = ((timeF * 0.001f) * (1.0f / 60.0f)) * (1.0f / 60.0f);
-        Core::Hook::Call<int32>(0x963D00, 42, dist / hours);
+        SetStatValueRaw(42, dist / hours);
     }
 }
 
@@ -231,16 +277,17 @@ int32 __cdecl CStats::SetStatString(int32 statId, const char* str)
         return str ? reinterpret_cast<int32>(str) : rel;
 
     char** table = reinterpret_cast<char**>(Core::Rebase(0x15C2304));
-    Core::Hook::Call<char*>(0x468E40, table[statId], str, 128);
+    SafeStrCopy(table[statId], str, 128);
+    // 0x963AF0 (CStats::OnStatChanged) uses switch jump tables and tail-jumps to un-dumped 0x962AE0
     return Core::Hook::Call<int32>(0x963AF0, statId);
 }
 
 int32 __cdecl CStats::SetStatMinValue(int32 statId, int32 value)
 {
     if (GetStatValue(statId) == 0.0)
-        return Core::Hook::Call<int32>(0x963D00, statId, static_cast<float>(value));
+        return SetStatValueRaw(statId, static_cast<float>(value));
 
     const float current = static_cast<float>(GetStatValue(statId));
     const float target = (static_cast<float>(value) <= current) ? static_cast<float>(value) : current;
-    return Core::Hook::Call<int32>(0x963D00, statId, target);
+    return SetStatValueRaw(statId, target);
 }

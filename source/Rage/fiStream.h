@@ -34,6 +34,12 @@ namespace rage
             using Fn = int32(__thiscall*)(fiDevice*, void*);
             return reinterpret_cast<Fn>((*reinterpret_cast<void***>(this))[12])(this, handle);
         }
+
+        int32 Flush(void* handle)
+        {
+            using Fn = int32(__thiscall*)(fiDevice*, void*);
+            return reinterpret_cast<Fn>((*reinterpret_cast<void***>(this))[13])(this, handle);
+        }
     };
 
     class fiStream
@@ -49,6 +55,7 @@ namespace rage
 
         static void InjectHooks();
 
+        int32 __thiscall Flush();
         int32 __thiscall Read(void* dst, int32 size);
         int32 __thiscall Write(const void* src, int32 size);
         int32 __thiscall Seek(int32 offset);
@@ -59,6 +66,7 @@ namespace rage
         static int32 __cdecl ReadLineTrimmed(char* dst, int32 maxChars, fiStream* stream);
     };
 
+    VALIDATE_SIZE(fiStream, 0x1C);
     VALIDATE_OFFSET(fiStream, m_pDevice, 0x00);
     VALIDATE_OFFSET(fiStream, m_hHandle, 0x04);
     VALIDATE_OFFSET(fiStream, m_pBuffer, 0x08);

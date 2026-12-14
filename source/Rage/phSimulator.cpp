@@ -8,6 +8,9 @@ namespace
 {
     void RageFree(void* ptr)
     {
+        if (!ptr)
+            return;
+
         auto* tlsArray = reinterpret_cast<uintptr_t*>(__readfsdword(0x2C));
         auto* tlsBlock = reinterpret_cast<void**>(tlsArray[0]);
         void* allocator = tlsBlock[2];
@@ -38,8 +41,10 @@ namespace rage
     // 0x697780 (retn 4)
     phSimulator* __thiscall phSimulator::DeletingDtor(uint8 flags)
     {
+        // 0x6977B0 (phSimulator::Dtor) has missing vftable address, truncated tail (64 bytes),
+        // and calls un-dumped __usercall sub-destructors (0x738BF0, 0x6B0AD0).
         Core::Hook::CallMethod<void>(0x6977B0, this);
-        if ((flags & 1) && this != nullptr)
+        if ((flags & 1) != 0)
         {
             RageFree(this);
         }

@@ -14,7 +14,7 @@ namespace rage
         void*       m_pManifoldMgr = nullptr;   // +0x08
         void*       m_pUnk0C = nullptr;         // +0x0C
         void*       m_pUnk10 = nullptr;         // +0x10
-        void*       m_pUnk14 = nullptr;         // +0x14
+        void**      m_pUnk14 = nullptr;         // +0x14 (owns inner buffer at +0x00)
         uint32      m_nMaxColliders = 0;        // +0x18
         uint32      m_nUnk1C = 0;               // +0x1C
         phCollider* m_pColliders = nullptr;     // +0x20

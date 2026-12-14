@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Vector.h"
+#include <numbers>
 
 namespace rage
 {
@@ -38,6 +39,7 @@ namespace rage
 
         static void InjectHooks();
 
+        phArchetype* __thiscall Ctor();
         void         __thiscall Dtor();
         phArchetype* __thiscall DeletingDtor(uint8 flags);
         void         __thiscall Shutdown();
@@ -58,15 +60,15 @@ namespace rage
     class phArchetypePhys : public phArchetype
     {
     public:
-        float   m_fMass          = 1.0f;                 // +0x1C
-        float   m_fInvMass       = 1.0f;                 // +0x20
-        float   m_fGravityFactor = 1.0f;                 // +0x24
-        float   m_fMaxSpeed      = 80.0f;                // +0x28
-        float   m_fMaxAngSpeed   = 6.2831855f;           // +0x2C (2 * PI)
-        CVector m_vAngInertia{ 1.0f, 1.0f, 1.0f };       // +0x30..+0x3B
-        float   m_fPad3C         = 0.0f;                 // +0x3C
-        CVector m_vInvAngInertia{ 1.0f, 1.0f, 1.0f };    // +0x40..+0x4B
-        float   m_fPad4C         = 0.0f;                 // +0x4C
+        float   m_fMass          = 1.0f;                                 // +0x1C
+        float   m_fInvMass       = 1.0f;                                 // +0x20
+        float   m_fGravityFactor = 1.0f;                                 // +0x24
+        float   m_fMaxSpeed      = 80.0f;                                // +0x28
+        float   m_fMaxAngSpeed   = 2.0f * std::numbers::pi_v<float>;     // +0x2C
+        CVector m_vAngInertia{ 1.0f, 1.0f, 1.0f };                       // +0x30..+0x3B
+        float   m_fPad3C         = 0.0f;                                 // +0x3C
+        CVector m_vInvAngInertia{ 1.0f, 1.0f, 1.0f };                    // +0x40..+0x4B
+        float   m_fPad4C         = 0.0f;                                 // +0x4C
 
         phArchetypePhys* __thiscall Ctor();
         float            __thiscall GetMass() const;

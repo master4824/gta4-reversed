@@ -17,7 +17,7 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 - **Hooked Functions:** `4,437` implemented (`~10.14%`, across `80` `Game`/`Rage` modules + `Core`)
 - **Pure C++ Modules (`0` `Core::Hook::Call` fallbacks):**
   - `Core`: `Matrix.cpp`, `Pool.cpp`, `Vector.cpp`
-  - `Game`: `General.cpp`
+  - `Game`: `Building.cpp`, `General.cpp`
   - `Rage`: `phBound.cpp`, `phBoundComposite.cpp`, `phConstraint.cpp`, `phLevelNew.cpp`
 
 ### Module Breakdown
@@ -32,14 +32,14 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/Automobile.cpp` | 46 | 349 | |
 | Game | `source/Game/Bike.cpp` | 45 | 158 | |
 | Game | `source/Game/Boat.cpp` | 24 | 64 | |
-| Game | `source/Game/Building.cpp` | 5 | 3 | |
+| Game | `source/Game/Building.cpp` | 5 | 0 | Pure C++ |
 | Game | `source/Game/Cam.cpp` | 47 | 33 | |
 | Game | `source/Game/Camera.cpp` | 61 | 67 | |
 | Game | `source/Game/Cheat.cpp` | 40 | 21 | |
-| Game | `source/Game/Clock.cpp` | 19 | 5 | |
-| Game | `source/Game/DummyObject.cpp` | 13 | 7 | |
+| Game | `source/Game/Clock.cpp` | 19 | 4 | |
+| Game | `source/Game/DummyObject.cpp` | 13 | 1 | |
 | Game | `source/Game/DynamicEntity.cpp` | 40 | 88 | |
-| Game | `source/Game/Effect2d.cpp` | 23 | 5 | |
+| Game | `source/Game/Effect2d.cpp` | 23 | 2 | |
 | Game | `source/Game/Entity.cpp` | 85 | 173 | |
 | Game | `source/Game/EventHandler.cpp` | 55 | 50 | |
 | Game | `source/Game/Events.cpp` | 300 | 120 | |
@@ -76,7 +76,7 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/PortalTracker.cpp` | 30 | 98 | |
 | Game | `source/Game/Radar.cpp` | 25 | 63 | |
 | Game | `source/Game/Scanners.cpp` | 37 | 121 | |
-| Game | `source/Game/Stats.cpp` | 19 | 8 | |
+| Game | `source/Game/Stats.cpp` | 19 | 4 | |
 | Game | `source/Game/Streaming.cpp` | 41 | 39 | |
 | Game | `source/Game/Task.cpp` | 21 | 47 | |
 | Game | `source/Game/TaskMove.cpp` | 16 | 8 | |
@@ -85,7 +85,7 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/TasksComplex.cpp` | 55 | 26 | |
 | Game | `source/Game/TasksComplexMiscA.cpp` | 141 | 587 | |
 | Game | `source/Game/TasksComplexMiscB.cpp` | 135 | 516 | |
-| Game | `source/Game/TasksMove.cpp` | 21 | 6 | |
+| Game | `source/Game/TasksMove.cpp` | 21 | 4 | |
 | Game | `source/Game/TasksMoveNav.cpp` | 245 | 857 | |
 | Game | `source/Game/TasksSimple.cpp` | 31 | 26 | |
 | Game | `source/Game/TasksSimpleMisc.cpp` | 232 | 490 | |
@@ -98,13 +98,13 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/Wanted.cpp` | 33 | 97 | |
 | Game | `source/Game/WeaponInfo.cpp` | 70 | 139 | |
 | Game | `source/Game/Weather.cpp` | 10 | 12 | |
-| Game | `source/Game/World.cpp` | 5 | 4 | `CPhysicsWorld::InjectHooks()` currently disabled in `CWorld::InjectHooks()` |
+| Game | `source/Game/World.cpp` | 5 | 1 | `CPhysicsWorld::InjectHooks()` currently disabled in `CWorld::InjectHooks()` |
 | Game | `source/Game/Zones.cpp` | 28 | 19 | |
-| Rage | `source/Rage/fiStream.cpp` | 7 | 6 | |
-| Rage | `source/Rage/phArchetype.cpp` | 15 | 6 | |
+| Rage | `source/Rage/fiStream.cpp` | 7 | 1 | |
+| Rage | `source/Rage/phArchetype.cpp` | 15 | 1 | |
 | Rage | `source/Rage/phArticulatedCollider.cpp` | 40 | 34 | |
 | Rage | `source/Rage/phBound.cpp` | 4 | 0 | Pure C++ |
-| Rage | `source/Rage/phBoundBVH.cpp` | 8 | 5 | |
+| Rage | `source/Rage/phBoundBVH.cpp` | 8 | 1 | |
 | Rage | `source/Rage/phBoundComposite.cpp` | 10 | 0 | Pure C++ |
 | Rage | `source/Rage/phCollider.cpp` | 49 | 10 | |
 | Rage | `source/Rage/phConstraint.cpp` | 5 | 0 | Pure C++ |

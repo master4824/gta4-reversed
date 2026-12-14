@@ -215,4 +215,3 @@ VALIDATE_OFFSET(CTaskComplexMove_StepAwayFromCollisionObjects, m_vecTargetPos, 0
 VALIDATE_OFFSET(CTaskComplexMove_StepAwayFromCollisionObjects, m_timer,        0x30);
 
 void InstallTasksMoveHooks();
-

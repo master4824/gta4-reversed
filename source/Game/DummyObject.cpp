@@ -1,14 +1,53 @@
 #include "StdInc.h"
 #include "Game/DummyObject.h"
+#include "Game/Object.h"
 #include "Game/Pools.h"
+#include "Core/Pool.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
-#include <intrin.h>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <intrin.h>
 
 namespace
 {
+    struct SectorNode
+    {
+        CEntity*    m_pEntity; // +0x00
+        SectorNode* m_pNext;   // +0x04
+        SectorNode* m_pPrev;   // +0x08
+    };
+    static_assert(offsetof(SectorNode, m_pNext) == 0x04);
+    static_assert(offsetof(SectorNode, m_pPrev) == 0x08);
+
+    struct SectorEntry
+    {
+        uint32      m_nUnk00;  // +0x00
+        SectorNode* m_pHead;   // +0x04
+        uint32      m_nUnk08;  // +0x08
+    };
+    static_assert(sizeof(SectorEntry) == 12);
+    static_assert(offsetof(SectorEntry, m_pHead) == 0x04);
+
+    struct EntitySectorLink
+    {
+        SectorNode**      m_ppHead;  // +0x00
+        SectorNode*       m_pNode;   // +0x04
+        SectorEntry*      m_pSector; // +0x08
+        EntitySectorLink* m_pPrev;   // +0x0C
+        EntitySectorLink* m_pNext;   // +0x10
+    };
+    static_assert(offsetof(EntitySectorLink, m_pPrev) == 0x0C);
+    static_assert(offsetof(EntitySectorLink, m_pNext) == 0x10);
+
+    struct IplDefEntry
+    {
+        uint8 m_pad00[0x54];   // +0x00..+0x53
+        uint8 m_bFlag54;       // +0x54
+    };
+    static_assert(offsetof(IplDefEntry, m_bFlag54) == 0x54);
+
     void* RageAlloc(size_t size)
     {
         auto* tlsArray = reinterpret_cast<uintptr_t*>(__readfsdword(0x2C));
@@ -62,13 +101,23 @@ void CDummyObject::InjectHooks()
 void* __thiscall CDummyObject::CreateObject()
 {
     m_nFlags |= 0x800u;
-    void* obj = Core::Hook::Call<void*>(0x008E5AB0, this);
+    void* obj = CObject::CreateFromDummy(this);
     m_nFlags &= ~0x800u;
-    if (!obj) return nullptr;
+    if (!obj)
+        return nullptr;
+
+    // Interior/portal object registration (calls un-dumped 0xA00370 / 0xA00A60 on 0x118D820)
     Core::Hook::CallMethod<void>(0x00A00E00, reinterpret_cast<void*>(Core::Rebase(0x0118D820)), obj, 1);
-    void* lod = m_pLod;
+
+    auto* lod = m_pLod;
     m_nFlags &= ~0x21u;
-    Core::Hook::CallMethod<void>(0x008033A0, obj, lod);
+
+    // Implements 0x8033A0 (CEntity::SetLod)
+    auto* createdEntity = reinterpret_cast<CEntity*>(obj);
+    createdEntity->m_pLod = lod;
+    if (lod)
+        createdEntity->m_nFlags |= 0x40000000u;
+
     m_pLod = nullptr;
     return obj;
 }
@@ -88,10 +137,9 @@ void __thiscall CDummyObject::UpdateFromObject(CEntity* obj)
     const uint16 iplIdx = obj->m_nUnk5C & 0x1FFFu;
     if (iplIdx != 0)
     {
-        auto* iplPool = Core::StaticRef<uint32*>(0x0168FF98);
-        auto* flags   = reinterpret_cast<int8*>(iplPool[1]);
-        uint8* def    = (flags[iplIdx] >= 0) ? (reinterpret_cast<uint8*>(iplPool[0]) + iplIdx * iplPool[3]) : nullptr;
-        if (def && def[0x54])
+        auto* iplPool = Core::StaticRef<CPoolBase*>(0x0168FF98);
+        const auto* def = static_cast<const IplDefEntry*>(iplPool->GetAtRaw(iplIdx));
+        if (def && def->m_bFlag54)
         {
             m_nFlags ^= (m_nFlags ^ obj->m_nFlags) & 0x100u;
             m_nFlags ^= (m_nFlags ^ obj->m_nFlags) & 0x20u;
@@ -99,7 +147,7 @@ void __thiscall CDummyObject::UpdateFromObject(CEntity* obj)
         }
     }
 
-    *reinterpret_cast<float*>(&m_nUnk50) = *reinterpret_cast<float*>(&obj->m_nUnk50);
+    m_nUnk50 = obj->m_nUnk50;
     m_pLod = obj->m_pLod;
     const uint32 hasLod = m_pLod ? 1u : ((m_nFlags >> 30) & 1u);
     m_nFlags ^= (m_nFlags ^ (hasLod << 30)) & 0x40000000u;
@@ -109,7 +157,7 @@ void __thiscall CDummyObject::UpdateFromObject(CEntity* obj)
 // 0xB25790
 int32 __fastcall CDummyObject::PoolGetIndex(void* pool, void* /*edx*/, void* elem)
 {
-    return Core::Hook::CallMethod<int32>(0x0096C730, pool, elem);
+    return static_cast<CPoolBase*>(pool)->GetIndex(elem);
 }
 
 // 0xB257E0
@@ -120,15 +168,16 @@ void __thiscall CDummyObject::AddToSectors(const float* rect)
     const int32 maxX = static_cast<int32>(std::floor(rect[2] * 0.02f + 60.0f));
     const int32 maxY = static_cast<int32>(std::floor(rect[1] * 0.02f + 60.0f));
 
+    // CEntity packed sector coordinates at +0x04
     *reinterpret_cast<uint32*>(reinterpret_cast<uint8*>(this) + 4) =
         (static_cast<uint32>(minX - 1024) & 0x7FFu)
         | (((static_cast<uint32>(minY) << 11) - 0x1FF801u) & 0x3FF800u)
         | ((static_cast<uint32>(maxX - minX) << 22) & 0x7C00000u)
         | (static_cast<uint32>(maxY - minY) << 27);
 
-    auto* gridBase = reinterpret_cast<uint8*>(Core::Rebase(0x011A8568));
-    void* linkPool = Core::StaticRef<void*>(0x01706E98);
-    void* nodePool = Core::StaticRef<void*>(0x016B775C);
+    auto* sectors  = reinterpret_cast<SectorEntry*>(Core::Rebase(0x011A8568));
+    auto* linkPool = Core::StaticRef<CPoolBase*>(0x01706E98);
+    auto* nodePool = Core::StaticRef<CPoolBase*>(0x016B775C);
 
     for (int32 y = minY; y <= maxY; ++y)
     {
@@ -136,27 +185,29 @@ void __thiscall CDummyObject::AddToSectors(const float* rect)
         for (int32 x = minX; x <= maxX; ++x)
         {
             const int32 cx = std::clamp(x, 0, 119);
-            uint8* sector  = gridBase + static_cast<size_t>(cy) * 1440 + static_cast<size_t>(cx) * 12;
-            auto** headPtr = reinterpret_cast<void**>(sector + 4);
+            SectorEntry* sector = &sectors[cy * 120 + cx];
 
-            auto** link = Core::Hook::CallMethod<void**>(0x0096D520, linkPool);
+            auto* link = static_cast<EntitySectorLink*>(linkPool->New());
             if (link)
             {
-                auto** node = Core::Hook::CallMethod<void**>(0x0096D520, nodePool);
-                if (node) node[0] = this;
-                node[2] = nullptr;
-                node[1] = *headPtr;
-                if (*headPtr)
-                    reinterpret_cast<void**>(*headPtr)[2] = node;
-                *headPtr = node;
-                link[0] = headPtr;
-                link[1] = node;
-                link[2] = sector;
+                auto* node = static_cast<SectorNode*>(nodePool->New());
+                if (node)
+                    node->m_pEntity = this;
+
+                node->m_pPrev = nullptr;
+                node->m_pNext = sector->m_pHead;
+                if (sector->m_pHead)
+                    sector->m_pHead->m_pPrev = node;
+                sector->m_pHead = node;
+
+                link->m_ppHead  = &sector->m_pHead;
+                link->m_pNode   = node;
+                link->m_pSector = sector;
             }
-            link[3] = nullptr;
-            link[4] = m_pFragLink;
+            link->m_pPrev = nullptr;
+            link->m_pNext = static_cast<EntitySectorLink*>(m_pFragLink);
             if (m_pFragLink)
-                reinterpret_cast<void**>(m_pFragLink)[3] = link;
+                static_cast<EntitySectorLink*>(m_pFragLink)->m_pPrev = link;
             m_pFragLink = link;
         }
     }
@@ -183,11 +234,11 @@ CDummyObject* __thiscall CDummyObject::Ctor()
 }
 
 // 0xB255C0
-int32 __thiscall CDummyObject::Dtor()
+void __thiscall CDummyObject::Dtor()
 {
     m_vftable = reinterpret_cast<void**>(Core::Rebase(0xDA5994));
     CleanupLinks();
-    return Core::Hook::CallMethod<int32>(0x9EA4E0, this);
+    CEntity::Dtor();
 }
 
 // 0xB25A60
@@ -202,41 +253,36 @@ CDummyObject* __thiscall CDummyObject::DeletingDtor(uint8 flags)
 // 0xB25AC0
 void __thiscall CDummyObject::CleanupLinks()
 {
-    auto*& poolA = Core::StaticRef<CPoolBase*>(0x16B775C);
-    auto*& poolB = Core::StaticRef<CPoolBase*>(0x1706E98);
+    auto*& nodePool = Core::StaticRef<CPoolBase*>(0x16B775C);
+    auto*& linkPool = Core::StaticRef<CPoolBase*>(0x1706E98);
 
-    uint32* node = static_cast<uint32*>(m_pFragLink);
-    while (node)
+    auto* link = static_cast<EntitySectorLink*>(m_pFragLink);
+    while (link)
     {
-        uint32* inner = reinterpret_cast<uint32*>(node[1]);
-        uint32** headPtr = reinterpret_cast<uint32**>(node[0]);
-        if (*headPtr == inner)
-            *headPtr = reinterpret_cast<uint32*>(inner[1]);
+        SectorNode* node = link->m_pNode;
+        if (*link->m_ppHead == node)
+            *link->m_ppHead = node->m_pNext;
 
-        uint32* prevInner = reinterpret_cast<uint32*>(inner[2]);
-        if (prevInner)
-            prevInner[1] = inner[1];
+        if (node->m_pPrev)
+            node->m_pPrev->m_pNext = node->m_pNext;
+        if (node->m_pNext)
+            node->m_pNext->m_pPrev = node->m_pPrev;
 
-        uint32* nextInner = reinterpret_cast<uint32*>(inner[1]);
-        if (nextInner)
-            nextInner[2] = inner[2];
+        nodePool->Delete(node);
 
-        poolA->Delete(inner);
+        EntitySectorLink* curLink  = link;
+        EntitySectorLink* nextLink = curLink->m_pNext;
+        link = nextLink;
 
-        uint32* curNode = node;
-        const bool isHead = (m_pFragLink == curNode);
-        uint32* nextNode = reinterpret_cast<uint32*>(curNode[4]);
-        node = nextNode;
-        if (isHead)
-            m_pFragLink = nextNode;
+        if (m_pFragLink == curLink)
+            m_pFragLink = nextLink;
 
-        uint32* prevNode = reinterpret_cast<uint32*>(curNode[3]);
-        if (prevNode)
-            prevNode[4] = reinterpret_cast<uint32>(nextNode);
-        if (nextNode)
-            nextNode[3] = curNode[3];
+        if (curLink->m_pPrev)
+            curLink->m_pPrev->m_pNext = nextLink;
+        if (nextLink)
+            nextLink->m_pPrev = curLink->m_pPrev;
 
-        poolB->Delete(curNode);
+        linkPool->Delete(curLink);
     }
 }
 

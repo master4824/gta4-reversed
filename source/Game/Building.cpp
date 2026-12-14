@@ -43,8 +43,8 @@ CBuilding* __thiscall CBuilding::Ctor()
 void __thiscall CBuilding::Dtor()
 {
     m_vftable = reinterpret_cast<void**>(Core::Rebase(0xDA3A3C));
-    Core::Hook::CallMethod<void>(0x9E69D0, this);
-    Core::Hook::CallMethod<void>(0x9EA4E0, this);
+    Remove2dEffects();
+    CEntity::Dtor();
 }
 
 // 0xB1B4B0
@@ -66,7 +66,7 @@ int16 __thiscall CBuilding::ReplaceWithNewModel(int16 modelIndex)
     if (m_pPhysicsInst)
     {
         reinterpret_cast<Fn44>(m_vftable[44])(this);
-        Core::Hook::CallMethod<void>(0x9E6FF0, this, 0);
+        DeletePhysicsInst(0);
         result = modelIndex;
     }
     m_nModelIndex = modelIndex;

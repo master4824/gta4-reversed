@@ -4,6 +4,18 @@
 
 namespace rage
 {
+    struct phBVH
+    {
+        void*  m_pNodes = nullptr;     // +0x00
+        uint8  m_pad04[0x4C]{};        // +0x04..+0x4F
+        void*  m_pTrees = nullptr;     // +0x50
+        uint16 m_nTreeCount = 0;       // +0x54
+        uint8  m_pad56[0x02]{};        // +0x56..+0x57
+    };
+    VALIDATE_OFFSET(phBVH, m_pNodes, 0x00);
+    VALIDATE_OFFSET(phBVH, m_pTrees, 0x50);
+    VALIDATE_OFFSET(phBVH, m_nTreeCount, 0x54);
+
     class phBoundGeometry : public phBound
     {
     public:
@@ -22,8 +34,8 @@ namespace rage
         uint16  m_nUnkBE = 0;          // +0xBE
         uint32  m_nUnkC0 = 0;          // +0xC0
         uint32  m_nUnkC4 = 0;          // +0xC4
-        uint32  m_nUnkC8 = 0;          // +0xC8 (num verts)
-        uint32  m_nUnkCC = 0;          // +0xCC (num polys)
+        uint32  m_nNumVertices = 0;    // +0xC8
+        uint32  m_nNumPolygons = 0;    // +0xCC
         void*   m_pUnkD0 = nullptr;    // +0xD0 (this[52], freed in Dtor)
         uint32  m_nUnkD4 = 0;          // +0xD4
         uint8   m_nUnkD8 = 0;          // +0xD8 (this[216])
@@ -54,14 +66,15 @@ namespace rage
     VALIDATE_OFFSET(phBoundGeometry, m_nUnkB8, 0xB8);
     VALIDATE_OFFSET(phBoundGeometry, m_nUnkBC, 0xBC);
     VALIDATE_OFFSET(phBoundGeometry, m_nUnkC0, 0xC0);
-    VALIDATE_OFFSET(phBoundGeometry, m_nUnkC8, 0xC8);
+    VALIDATE_OFFSET(phBoundGeometry, m_nNumVertices, 0xC8);
+    VALIDATE_OFFSET(phBoundGeometry, m_nNumPolygons, 0xCC);
     VALIDATE_OFFSET(phBoundGeometry, m_pUnkD0, 0xD0);
     VALIDATE_OFFSET(phBoundGeometry, m_nUnkD8, 0xD8);
 
     class phBoundBVH : public phBoundGeometry
     {
     public:
-        void*  m_pBVH = nullptr;       // +0xE0 (this[56])
+        phBVH* m_pBVH = nullptr;       // +0xE0 (this[56])
         uint32 m_nUnkE4[2]{};          // +0xE4..+0xEB (64-bit zeroed in Ctor)
         uint32 m_nUnkEC = 0;           // +0xEC (this[59])
 

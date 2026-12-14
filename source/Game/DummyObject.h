@@ -11,7 +11,7 @@ public:
     static void InjectHooks();
 
     CDummyObject* __thiscall Ctor();
-    int32         __thiscall Dtor();
+    void          __thiscall Dtor();
     CDummyObject* __thiscall DeletingDtor(uint8 flags);
     void          __thiscall CleanupLinks();
     bool          __thiscall SaveVisibleFlag();

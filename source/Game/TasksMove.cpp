@@ -3,6 +3,23 @@
 
 namespace {
 
+int32_t GetEventType(const CEvent* pEvent) {
+    auto* const* vftable = *reinterpret_cast<void* const* const*>(pEvent);
+    using GetTypeFn = int32_t(__thiscall*)(const CEvent*);
+    return reinterpret_cast<GetTypeFn>(vftable[1])(pEvent);
+}
+
+bool CanEventInterruptTask(const CEvent* pEvent) {
+    auto* const* vftable = *reinterpret_cast<void* const* const*>(pEvent);
+    using CanInterruptFn = bool(__thiscall*)(const CEvent*);
+    return reinterpret_cast<CanInterruptFn>(vftable[19])(pEvent);
+}
+
+void CancelPathRequest(void* handle) {
+    // 0x93C280 searches 5 CPathServer request pools under un-dumped sysCriticalSection (0x5BC2A0/0x5BC2D0/0x5BC310)
+    Core::Hook::Call<bool>(0x0093C280, handle);
+}
+
 // --- Multiple-Inheritance Safe Detours (__fastcall / __cdecl) ---
 eTaskType __cdecl Hook_MoveMeleeMovement_GetTaskType() {
     return TASK_SIMPLE_MOVE_MELEE_MOVEMENT;
@@ -12,6 +29,7 @@ CTask* __fastcall Hook_MoveMeleeMovement_Clone(CTaskSimpleMoveMeleeMovement* pSe
     auto* pClone = TaskPoolAlloc<CTaskSimpleMoveMeleeMovement>();
     if (!pClone)
         return nullptr;
+    // CTaskSimpleMoveMeleeMovement::Ctor (0x891D70 not present in dump)
     return Core::Hook::CallMethod<CTask*>(
         0x00891D70, pClone, pSelf->m_pTargetPed, (pSelf->m_nTargetFlags & 1u) != 0);
 }
@@ -19,6 +37,7 @@ CTask* __fastcall Hook_MoveMeleeMovement_Clone(CTaskSimpleMoveMeleeMovement* pSe
 CTaskSimpleMoveMeleeMovement* __fastcall Hook_MoveMeleeMovement_ScalarDtor(
     CTaskSimpleMoveMeleeMovement* pSelf, void* /*edx*/, uint8_t flags)
 {
+    // CTaskSimpleMoveMeleeMovement::Dtor (0x88FE70 references missing vtable addresses and tail-jumps to un-dumped 0xA28BC0)
     Core::Hook::CallMethod<void>(0x0088FE70, pSelf);
     if ((flags & 1u) != 0)
         TaskPoolFree(pSelf);
@@ -30,9 +49,7 @@ void __fastcall Hook_GoToPointTimed_StopTimer(
 {
     if (!pEvent)
         return;
-    auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
-    auto  fn76  = reinterpret_cast<bool(__thiscall*)(const CEvent*)>(pVtbl[19]);
-    if (!fn76(pEvent))
+    if (!CanEventInterruptTask(pEvent))
         pSelf->m_timer.Stop();
 }
 
@@ -44,12 +61,7 @@ bool __fastcall Hook_GoToPointTimed_MakeAbortable(
         return false;
 
     if (priority == 1) {
-        bool shouldStop = (pEvent == nullptr);
-        if (!shouldStop) {
-            auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
-            auto  fn76  = reinterpret_cast<bool(__thiscall*)(const CEvent*)>(pVtbl[19]);
-            shouldStop  = !fn76(pEvent);
-        }
+        const bool shouldStop = (!pEvent) || !CanEventInterruptTask(pEvent);
         if (shouldStop)
             pSelf->m_timer.Stop();
     }
@@ -68,12 +80,8 @@ bool __fastcall Hook_MoveStandStillHeading_MakeAbortable(
     CTaskComplexMoveGoToPointStandStillAchieveHeading* pSelf, void* /*edx*/,
     CPed* pPed, int32_t priority, const CEvent* pEvent)
 {
-    if (pEvent) {
-        auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
-        auto  getType = reinterpret_cast<int32_t(__thiscall*)(const CEvent*)>(pVtbl[1]);
-        if (getType(pEvent) == 128)
-            return false;
-    }
+    if (pEvent && GetEventType(pEvent) == 128)
+        return false;
     return AbortSubTaskIfActive(pSelf->m_pSubTask, pPed, priority, pEvent);
 }
 
@@ -93,11 +101,11 @@ bool __fastcall Hook_MoveGetOntoMainNavMesh_MakeAbortable(
         return false;
 
     if (pSelf->m_pPathHandle) {
-        Core::Hook::Call<void>(0x0093C280, pSelf->m_pPathHandle);
+        CancelPathRequest(pSelf->m_pPathHandle);
         pSelf->m_pPathHandle = nullptr;
     }
     if (pSelf->m_pSearchHandle) {
-        Core::Hook::Call<void>(0x0093C280, pSelf->m_pSearchHandle);
+        CancelPathRequest(pSelf->m_pSearchHandle);
         pSelf->m_pSearchHandle = nullptr;
     }
     return true;
@@ -112,9 +120,7 @@ void __fastcall Hook_MoveFollowNavMesh_StopTimer(
 {
     if (!pEvent)
         return;
-    auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
-    auto  fn76  = reinterpret_cast<bool(__thiscall*)(const CEvent*)>(pVtbl[19]);
-    if (!fn76(pEvent))
+    if (!CanEventInterruptTask(pEvent))
         pSelf->m_mainTimer.Stop();
 }
 
@@ -135,6 +141,7 @@ CTask* __fastcall Hook_MoveWaitForTraffic_ControlSubTask(
     }
 
     if (!pSelf->m_recheckTimer.m_bStarted || pSelf->m_recheckTimer.IsOutOfTime()) {
+        // 0xA0FD80 (CheckRoadClear): submits async world probe via un-dumped 0x81B4A0 with callback 0xA0FBC0
         if (Core::Hook::CallMethod<bool>(0x00A0FD80, pSelf, pPed)) {
             if (AbortSubTaskIfActive(pSelf->m_pSubTask, pPed, 1, nullptr)) {
                 pSelf->m_bRoadClear = true;
@@ -158,7 +165,7 @@ bool __fastcall Hook_MoveGoToShelter_MakeAbortable(
     if (!AbortSubTaskIfActive(pSelf->m_pSubTask, pPed, priority, pEvent))
         return false;
     if (pSelf->m_pShelterHandle)
-        Core::Hook::Call<void>(0x0093C280, pSelf->m_pShelterHandle);
+        CancelPathRequest(pSelf->m_pShelterHandle);
     return true;
 }
 
@@ -171,9 +178,7 @@ bool __fastcall Hook_StepAwayFromCollision_MakeAbortable(
     CPed* pPed, int32_t priority, const CEvent* pEvent)
 {
     if (pEvent) {
-        auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
-        auto  getType = reinterpret_cast<int32_t(__thiscall*)(const CEvent*)>(pVtbl[1]);
-        const int32_t evtType = getType(pEvent);
+        const int32_t evtType = GetEventType(pEvent);
         if (evtType == 5 || evtType == 1)
             return false;
     }

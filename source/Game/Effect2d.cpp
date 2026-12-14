@@ -3,6 +3,8 @@
 #include "Game/ModelInfo.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
+#include <cstddef>
+#include <intrin.h>
 
 namespace
 {
@@ -20,10 +22,53 @@ constexpr uintptr_t kVTable_CLightShaftAttr   = 0x00D7CFC4;
 constexpr uintptr_t kVTable_CSwayableAttr     = 0x00D7D0C4;
 constexpr uintptr_t kVTable_CWalkDontWalkAttr = 0x00D7D2C4;
 
-constexpr uintptr_t kAddr_OperatorDelete      = 0x005B1C10;
 constexpr uintptr_t kAddr_MaterialManager     = 0x018A87B8;
 constexpr uintptr_t kAddr_ParticleSys         = 0x0170F670;
 constexpr uintptr_t kAddr_SpawnParticleAttr   = 0x00C85E50;
+
+struct BulletImpactData
+{
+    void*   m_pEntity;     // +0x00
+    uint8   m_pad04[0x0C]; // +0x04..+0x0F
+    CVector m_vPos;        // +0x10
+    float   m_fPad1C;      // +0x1C
+    CVector m_vDir;        // +0x20
+    float   m_fPad2C;      // +0x2C
+    uint8   m_pad30[0x10]; // +0x30..+0x3F
+    uint8   m_nMaterialId; // +0x40
+};
+static_assert(offsetof(BulletImpactData, m_pEntity) == 0x00);
+static_assert(offsetof(BulletImpactData, m_vPos) == 0x10);
+static_assert(offsetof(BulletImpactData, m_vDir) == 0x20);
+static_assert(offsetof(BulletImpactData, m_nMaterialId) == 0x40);
+
+struct MaterialImpactEffectIds
+{
+    uint8  m_pad00[0x8C];        // +0x00..+0x8B
+    uint32 m_nGasPipeMatId;      // +0x8C
+    uint32 m_nWaterPipeMatId;    // +0x90
+    uint32 m_nSteamPipeMatId;    // +0x94
+    uint32 m_nOilBarrelMatId;    // +0x98
+    uint32 m_nWaterBarrelMatId;  // +0x9C
+    uint32 m_nWaterPipeAltMatId; // +0xA0
+    uint32 m_nElectricalMatId;   // +0xA4
+};
+static_assert(offsetof(MaterialImpactEffectIds, m_nGasPipeMatId) == 0x8C);
+static_assert(offsetof(MaterialImpactEffectIds, m_nElectricalMatId) == 0xA4);
+
+// 0x005B1C10: rage::sysMemAllocator::Free
+void RageFree(void* ptr)
+{
+    if (!ptr)
+        return;
+
+    auto* tlsArray = reinterpret_cast<uintptr_t*>(__readfsdword(0x2C));
+    auto* tlsBlock = reinterpret_cast<void**>(tlsArray[0]);
+    void* allocator = tlsBlock[2];
+    void** vtable = *reinterpret_cast<void***>(allocator);
+    using FreeFn = void(__thiscall*)(void*, void*);
+    reinterpret_cast<FreeFn>(vtable[3])(allocator, ptr);
+}
 
 inline void SetVTable(void* obj, uintptr_t gameVTableAddr)
 {
@@ -45,7 +90,7 @@ void* ScalarDeletingDestructorHelper(void* self, uint8 flags)
 
     if ((flags & 2u) != 0)
     {
-        const int32 count = *reinterpret_cast<int32*>(base - 4);
+        const int32 count = *reinterpret_cast<int32*>(base - sizeof(int32));
         uint8* elem = base + static_cast<size_t>(count) * Stride;
         for (int32 i = count - 1; i >= 0; --i)
         {
@@ -54,15 +99,15 @@ void* ScalarDeletingDestructorHelper(void* self, uint8 flags)
         }
         if ((flags & 1u) != 0)
         {
-            Core::Hook::Call<void>(kAddr_OperatorDelete, base - 4);
+            RageFree(base - sizeof(int32));
         }
-        return base - 4;
+        return base - sizeof(int32);
     }
 
     *reinterpret_cast<uintptr_t*>(base) = baseVtbl;
     if ((flags & 1u) != 0)
     {
-        Core::Hook::Call<void>(kAddr_OperatorDelete, base);
+        RageFree(base);
     }
     return base;
 }
@@ -125,22 +170,23 @@ C2dEffect::~C2dEffect() = default;
 
 uint8 C2dEffect::GetType() const
 {
+    // __purecall fatal error stub (calls un-dumped 0x5A8CB0 with "RMN50")
     return Core::Hook::CallMethod<uint8>(0x00401210, const_cast<C2dEffect*>(this));
 }
 
-CLightAttr* C2dEffect::GetLight()                     { return nullptr; }
-const CLightAttr* C2dEffect::GetLightConst() const    { return nullptr; }
-CLightShaftAttr* C2dEffect::GetLightShaft()           { return nullptr; }
+CLightAttr* C2dEffect::GetLight()                           { return nullptr; }
+const CLightAttr* C2dEffect::GetLightConst() const          { return nullptr; }
+CLightShaftAttr* C2dEffect::GetLightShaft()                 { return nullptr; }
 const CLightShaftAttr* C2dEffect::GetLightShaftConst() const { return nullptr; }
-CParticleAttr* C2dEffect::GetParticle()               { return nullptr; }
-const CParticleAttr* C2dEffect::GetParticleConst() const { return nullptr; }
-void* C2dEffect::VFunc08()                            { return nullptr; }
-const void* C2dEffect::VFunc09() const                { return nullptr; }
-CEscalatorAttr* C2dEffect::GetEscalator()             { return nullptr; }
-const CEscalatorAttr* C2dEffect::GetEscalatorConst() const { return nullptr; }
-CProcObjAttr* C2dEffect::GetProcObj()                 { return nullptr; }
-const CProcObjAttr* C2dEffect::GetProcObjConst() const { return nullptr; }
-CWorldPointAttr* C2dEffect::GetWorldPoint()           { return nullptr; }
+CParticleAttr* C2dEffect::GetParticle()                     { return nullptr; }
+const CParticleAttr* C2dEffect::GetParticleConst() const    { return nullptr; }
+void* C2dEffect::VFunc08()                                  { return nullptr; }
+const void* C2dEffect::VFunc09() const                      { return nullptr; }
+CEscalatorAttr* C2dEffect::GetEscalator()                   { return nullptr; }
+const CEscalatorAttr* C2dEffect::GetEscalatorConst() const  { return nullptr; }
+CProcObjAttr* C2dEffect::GetProcObj()                       { return nullptr; }
+const CProcObjAttr* C2dEffect::GetProcObjConst() const      { return nullptr; }
+CWorldPointAttr* C2dEffect::GetWorldPoint()                 { return nullptr; }
 
 // 0x0092C610
 C2dEffect* C2dEffect::ScalarDeletingDestructor(uint8 flags)
@@ -148,7 +194,7 @@ C2dEffect* C2dEffect::ScalarDeletingDestructor(uint8 flags)
     SetVTable(this, kVTable_C2dEffect);
     if ((flags & 1u) != 0)
     {
-        Core::Hook::Call<void>(kAddr_OperatorDelete, this);
+        RageFree(this);
     }
     return this;
 }
@@ -170,28 +216,28 @@ void __stdcall C2dEffect::ProcessBulletImpactEffect(void* pImpactData)
 {
     struct MaterialEffectEntry
     {
-        uint32      matMgrOffset;
+        uint32 MaterialImpactEffectIds::* matIdMember;
         const char* effectName;
     };
 
     static constexpr MaterialEffectEntry kMaterialEffects[] = {
-        { 0x8Cu, "SHT_GAS_PIPE_FLAME"    },
-        { 0x90u, "SHT_WATER_PIPE"        },
-        { 0x94u, "SHT_STEAM_PIPE"        },
-        { 0x98u, "SHT_OIL_BARREL_GLUG"   },
-        { 0x9Cu, "SHT_WATER_BARREL_GLUG" },
-        { 0xA0u, "SHT_WATER_PIPE"        },
-        { 0xA4u, "SHT_ELECTRICAL"        },
+        { &MaterialImpactEffectIds::m_nGasPipeMatId,      "SHT_GAS_PIPE_FLAME"    },
+        { &MaterialImpactEffectIds::m_nWaterPipeMatId,    "SHT_WATER_PIPE"        },
+        { &MaterialImpactEffectIds::m_nSteamPipeMatId,    "SHT_STEAM_PIPE"        },
+        { &MaterialImpactEffectIds::m_nOilBarrelMatId,    "SHT_OIL_BARREL_GLUG"   },
+        { &MaterialImpactEffectIds::m_nWaterBarrelMatId,  "SHT_WATER_BARREL_GLUG" },
+        { &MaterialImpactEffectIds::m_nWaterPipeAltMatId, "SHT_WATER_PIPE"        },
+        { &MaterialImpactEffectIds::m_nElectricalMatId,   "SHT_ELECTRICAL"        },
     };
 
-    const auto* impactBytes = static_cast<const uint8*>(pImpactData);
-    const uint32 materialId = impactBytes[0x40];
-    const auto* matMgr = Core::StaticRef<const uint8*>(kAddr_MaterialManager);
+    const auto* impact = static_cast<const BulletImpactData*>(pImpactData);
+    const uint32 materialId = impact->m_nMaterialId;
+    const auto* matMgr = Core::StaticRef<const MaterialImpactEffectIds*>(kAddr_MaterialManager);
 
     const char* matchedEffect = nullptr;
     for (const auto& entry : kMaterialEffects)
     {
-        if (materialId == *reinterpret_cast<const uint32*>(matMgr + entry.matMgrOffset))
+        if (materialId == matMgr->*(entry.matIdMember))
         {
             matchedEffect = entry.effectName;
             break;
@@ -220,17 +266,14 @@ void __stdcall C2dEffect::ProcessBulletImpactEffect(void* pImpactData)
     attr.m_nFlags = 0;
     attr.m_nUnk39 = 0;
 
-    void* entity = *reinterpret_cast<void* const*>(impactBytes + 0x00);
-    const void* pos = impactBytes + 0x10;
-    const void* dir = impactBytes + 0x20;
-
+    // External particle system spawner (rage::ptxManager, 0xC85E50 not in disassembly dump)
     Core::Hook::CallMethod<void>(
         kAddr_SpawnParticleAttr,
         &Core::StaticRef<uint8>(kAddr_ParticleSys),
-        entity,
+        impact->m_pEntity,
         &attr,
-        pos,
-        dir,
+        &impact->m_vPos,
+        &impact->m_vDir,
         0);
 }
 
@@ -243,8 +286,8 @@ uint8 CLightAttr::GetType() const                   { return EFFECT_LIGHT; }
 CLightAttr* CLightAttr::GetLight()                  { return this; }
 const CLightAttr* CLightAttr::GetLightConst() const { return this; }
 
-CLightAttr* CLightAttr::Constructor()                   { return ConstructWithVTable(this, kVTable_CLightAttr); }
-CLightAttr* CLightAttr::ConstructorWithArg(int32)       { return ConstructWithVTable(this, kVTable_CLightAttr); }
+CLightAttr* CLightAttr::Constructor()             { return ConstructWithVTable(this, kVTable_CLightAttr); }
+CLightAttr* CLightAttr::ConstructorWithArg(int32) { return ConstructWithVTable(this, kVTable_CLightAttr); }
 CLightAttr* CLightAttr::ScalarDeletingDestructor(uint8 flags)
 {
     return static_cast<CLightAttr*>(ScalarDeletingDestructorHelper<sizeof(CLightAttr)>(this, flags));
@@ -255,8 +298,8 @@ CLightAttr* CLightAttr::ScalarDeletingDestructor(uint8 flags)
 // ============================================================================
 
 CParticleAttr::~CParticleAttr() = default;
-uint8 CParticleAttr::GetType() const                      { return EFFECT_PARTICLE; }
-CParticleAttr* CParticleAttr::GetParticle()               { return this; }
+uint8 CParticleAttr::GetType() const                       { return EFFECT_PARTICLE; }
+CParticleAttr* CParticleAttr::GetParticle()                { return this; }
 const CParticleAttr* CParticleAttr::GetParticleConst() const { return this; }
 
 CParticleAttr* CParticleAttr::ScalarDeletingDestructor(uint8 flags)
@@ -269,8 +312,8 @@ CParticleAttr* CParticleAttr::ScalarDeletingDestructor(uint8 flags)
 // ============================================================================
 
 CEscalatorAttr::~CEscalatorAttr() = default;
-uint8 CEscalatorAttr::GetType() const                       { return EFFECT_ESCALATOR; }
-CEscalatorAttr* CEscalatorAttr::GetEscalator()              { return this; }
+uint8 CEscalatorAttr::GetType() const                        { return EFFECT_ESCALATOR; }
+CEscalatorAttr* CEscalatorAttr::GetEscalator()               { return this; }
 const CEscalatorAttr* CEscalatorAttr::GetEscalatorConst() const { return this; }
 
 CEscalatorAttr* CEscalatorAttr::Constructor() { return ConstructWithVTable(this, kVTable_CEscalatorAttr); }
@@ -284,8 +327,8 @@ CEscalatorAttr* CEscalatorAttr::ScalarDeletingDestructor(uint8 flags)
 // ============================================================================
 
 CProcObjAttr::~CProcObjAttr() = default;
-uint8 CProcObjAttr::GetType() const                     { return EFFECT_PROC_OBJ; }
-CProcObjAttr* CProcObjAttr::GetProcObj()                { return this; }
+uint8 CProcObjAttr::GetType() const                      { return EFFECT_PROC_OBJ; }
+CProcObjAttr* CProcObjAttr::GetProcObj()                 { return this; }
 const CProcObjAttr* CProcObjAttr::GetProcObjConst() const { return this; }
 
 CProcObjAttr* CProcObjAttr::Constructor() { return ConstructWithVTable(this, kVTable_CProcObjAttr); }
@@ -299,7 +342,7 @@ CProcObjAttr* CProcObjAttr::ScalarDeletingDestructor(uint8 flags)
 // ============================================================================
 
 CWorldPointAttr::~CWorldPointAttr() = default;
-uint8 CWorldPointAttr::GetType() const          { return EFFECT_WORLD_POINT; }
+uint8 CWorldPointAttr::GetType() const            { return EFFECT_WORLD_POINT; }
 CWorldPointAttr* CWorldPointAttr::GetWorldPoint() { return this; }
 
 CWorldPointAttr* CWorldPointAttr::Constructor() { return ConstructWithVTable(this, kVTable_CWorldPointAttr); }
@@ -352,8 +395,8 @@ CSpawnPoint* CSpawnPoint::ScalarDeletingDestructor(uint8 flags)
 // ============================================================================
 
 CLightShaftAttr::~CLightShaftAttr() = default;
-uint8 CLightShaftAttr::GetType() const                        { return EFFECT_LIGHT_SHAFT; }
-CLightShaftAttr* CLightShaftAttr::GetLightShaft()             { return this; }
+uint8 CLightShaftAttr::GetType() const                         { return EFFECT_LIGHT_SHAFT; }
+CLightShaftAttr* CLightShaftAttr::GetLightShaft()              { return this; }
 const CLightShaftAttr* CLightShaftAttr::GetLightShaftConst() const { return this; }
 
 CLightShaftAttr* CLightShaftAttr::Constructor() { return ConstructWithVTable(this, kVTable_CLightShaftAttr); }

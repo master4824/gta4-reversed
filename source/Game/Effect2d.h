@@ -11,16 +11,16 @@ class CWorldPointAttr;
 
 enum e2dEffectType : uint8
 {
-    EFFECT_LIGHT         = 0,
-    EFFECT_PARTICLE      = 1,
-    EFFECT_ESCALATOR     = 10,
-    EFFECT_PROC_OBJ      = 12,
-    EFFECT_WORLD_POINT   = 13,
-    EFFECT_LADDER        = 14,
-    EFFECT_AUDIO         = 15,
-    EFFECT_SPAWN_POINT   = 17,
-    EFFECT_LIGHT_SHAFT   = 18,
-    EFFECT_SWAYABLE      = 21,
+    EFFECT_LIGHT          = 0,
+    EFFECT_PARTICLE       = 1,
+    EFFECT_ESCALATOR      = 10,
+    EFFECT_PROC_OBJ       = 12,
+    EFFECT_WORLD_POINT    = 13,
+    EFFECT_LADDER         = 14,
+    EFFECT_AUDIO          = 15,
+    EFFECT_SPAWN_POINT    = 17,
+    EFFECT_LIGHT_SHAFT    = 18,
+    EFFECT_SWAYABLE       = 21,
     EFFECT_WALK_DONT_WALK = 23,
 };
 

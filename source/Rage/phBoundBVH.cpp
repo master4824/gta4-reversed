@@ -2,13 +2,59 @@
 #include "Rage/phBoundBVH.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
+#include <cstddef>
 #include <cstring>
 #include <intrin.h>
 
 namespace
 {
+    struct datResourceChunk
+    {
+        uintptr_t m_nSrcAddr;  // +0x00
+        uintptr_t m_nDestAddr; // +0x04
+        uint32    m_nSize;     // +0x08
+    };
+    static_assert(sizeof(datResourceChunk) == 0x0C);
+
+    struct datResourceMap
+    {
+        uint16           m_nVirtualCount;  // +0x00
+        uint16           m_nPhysicalCount; // +0x02
+        datResourceChunk m_aChunks[1];     // +0x04
+
+        // 0x43B4C0 (__thiscall, retn 4)
+        int32 FindDestChunkIndex(const void* addr) const
+        {
+            const int32 totalChunks = static_cast<int32>(m_nVirtualCount) + static_cast<int32>(m_nPhysicalCount);
+            const uintptr_t target = reinterpret_cast<uintptr_t>(addr);
+            for (int32 i = 0; i < totalChunks; ++i)
+            {
+                const uintptr_t start = m_aChunks[i].m_nDestAddr;
+                if (target >= start && target < start + m_aChunks[i].m_nSize)
+                    return i;
+            }
+            return -1;
+        }
+    };
+    static_assert(offsetof(datResourceMap, m_aChunks) == 0x04);
+
+    struct datResource
+    {
+        datResourceMap* m_pMap; // +0x00
+
+        int32 GetFixupDelta(const void* ptr)
+        {
+            // 0x43B540 calls un-dumped datResourceMap::FindSrcChunkIndex (0x43B470)
+            // and fatal error handler 0x5A8CB0 ("RC20") when a chunk lookup fails.
+            return Core::Hook::CallMethod<int32>(0x43B540, this, reinterpret_cast<int32>(ptr));
+        }
+    };
+
     void RageFree(void* ptr)
     {
+        if (!ptr)
+            return;
+
         auto* tlsArray = reinterpret_cast<uintptr_t*>(__readfsdword(0x2C));
         auto* tlsBlock = reinterpret_cast<void**>(tlsArray[0]);
         void* allocator = tlsBlock[2];
@@ -17,19 +63,20 @@ namespace
         reinterpret_cast<FreeFn>(vtable[3])(allocator, ptr);
     }
 
-    void* GetRageFixupTable()
+    datResource* GetRageFixupTable()
     {
         auto* tlsArray = reinterpret_cast<uintptr_t*>(__readfsdword(0x2C));
         auto* tlsBlock = reinterpret_cast<void**>(tlsArray[0]);
-        return tlsBlock[1];
+        return static_cast<datResource*>(tlsBlock[1]);
     }
 
-    void FixupPtr(void* fixupTable, void*& ptr)
+    template <typename T>
+    void FixupPtr(datResource* fixupTable, T*& ptr)
     {
         if (ptr)
         {
-            const int32 delta = Core::Hook::CallMethod<int32>(0x43B540, fixupTable, reinterpret_cast<int32>(ptr));
-            ptr = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(ptr) + delta);
+            const int32 delta = fixupTable->GetFixupDelta(ptr);
+            ptr = reinterpret_cast<T*>(reinterpret_cast<uintptr_t>(ptr) + delta);
         }
     }
 
@@ -44,7 +91,7 @@ namespace
     }
 
     // 0x6C2110: phBoundPolyhedron::Fixup
-    void FixupPolyhedron(rage::phBoundGeometry* self, void* fixupTable)
+    void FixupPolyhedron(rage::phBoundGeometry* self, datResource* fixupTable)
     {
         self->m_vftable = reinterpret_cast<void**>(Core::Rebase(0x00EBC3A4));
         self->m_nUnkBC = 0xFFFF;
@@ -86,8 +133,8 @@ namespace
         self->m_vftable = reinterpret_cast<void**>(Core::Rebase(0x00EBC09C));
         self->m_nType = static_cast<uint8>(rage::eBoundType::BOUND_GEOMETRY);
         self->m_nUnkD8 = 0;
-        self->m_nUnkC8 = 0;
-        self->m_nUnkCC = 0;
+        self->m_nNumVertices = 0;
+        self->m_nNumPolygons = 0;
         self->m_pUnk8C = nullptr;
         self->m_pUnkB0 = nullptr;
         self->m_pUnkD0 = nullptr;
@@ -98,26 +145,20 @@ namespace
     }
 
     // 0x6C1720: datOwner<phBVH> fixup
-    void FixupBVHData(void** bvhSlot)
+    void FixupBVHData(rage::phBVH** bvhSlot)
     {
-        void* fixupTable = GetRageFixupTable();
+        datResource* fixupTable = GetRageFixupTable();
         if (fixupTable && *bvhSlot != nullptr &&
-            Core::Hook::CallMethod<int32>(0x43B4C0, *reinterpret_cast<void**>(fixupTable), bvhSlot) != -1)
+            fixupTable->m_pMap->FindDestChunkIndex(bvhSlot) != -1)
         {
-            const int32 delta = Core::Hook::CallMethod<int32>(0x43B540, fixupTable, reinterpret_cast<int32>(*bvhSlot));
-            auto* bvh = reinterpret_cast<int32*>(reinterpret_cast<uintptr_t>(*bvhSlot) + delta);
+            const int32 delta = fixupTable->GetFixupDelta(*bvhSlot);
+            auto* bvh = reinterpret_cast<rage::phBVH*>(reinterpret_cast<uintptr_t>(*bvhSlot) + delta);
             *bvhSlot = bvh;
             if (bvh)
             {
-                void* fixupTable2 = GetRageFixupTable();
-                if (bvh[0])
-                {
-                    bvh[0] += Core::Hook::CallMethod<int32>(0x43B540, fixupTable2, bvh[0]);
-                }
-                if (bvh[20])
-                {
-                    bvh[20] += Core::Hook::CallMethod<int32>(0x43B540, fixupTable2, bvh[20]);
-                }
+                datResource* fixupTable2 = GetRageFixupTable();
+                FixupPtr(fixupTable2, bvh->m_pNodes);
+                FixupPtr(fixupTable2, bvh->m_pTrees);
             }
         }
         else
@@ -127,20 +168,21 @@ namespace
     }
 
     // 0x748EE0: phBVH::Dtor
-    void DestroyBVHData(int32* bvh)
+    void DestroyBVHData(rage::phBVH* bvh)
     {
-        if (bvh[20])
+        if (bvh->m_pTrees)
         {
-            RageFree(reinterpret_cast<void*>(bvh[20]));
-            bvh[20] = 0;
-            reinterpret_cast<uint16*>(bvh)[42] = 0;
+            RageFree(bvh->m_pTrees);
+            bvh->m_pTrees = nullptr;
+            bvh->m_nTreeCount = 0;
         }
-        if (bvh[0])
+        if (bvh->m_pNodes)
         {
-            RageFree(reinterpret_cast<void*>(bvh[0]));
+            RageFree(bvh->m_pNodes);
         }
     }
-    rage::phBoundGeometry* __fastcall PhBoundGeometryFixupImpl(rage::phBoundGeometry* self, void* fixupTable)
+
+    rage::phBoundGeometry* __fastcall PhBoundGeometryFixupImpl(rage::phBoundGeometry* self, datResource* fixupTable)
     {
         FixupPolyhedron(self, fixupTable);
         self->m_vftable = reinterpret_cast<void**>(Core::Rebase(0x00EBC09C));
@@ -176,18 +218,12 @@ namespace rage
     {
         m_vftable = reinterpret_cast<void**>(Core::Rebase(0x00EBC09C));
 
-        if (m_pUnk8C)
-            RageFree(m_pUnk8C);
-        if (m_pUnkB0)
-            RageFree(m_pUnkB0);
-        if (m_pUnkD0)
-            RageFree(m_pUnkD0);
-        if (m_pUnk88)
-            RageFree(m_pUnk88);
-        if (m_pUnkB4)
-            RageFree(m_pUnkB4);
-        if (m_pUnk84)
-            RageFree(m_pUnk84);
+        RageFree(m_pUnk8C);
+        RageFree(m_pUnkB0);
+        RageFree(m_pUnkD0);
+        RageFree(m_pUnk88);
+        RageFree(m_pUnkB4);
+        RageFree(m_pUnk84);
 
         m_vftable = reinterpret_cast<void**>(Core::Rebase(0x00EBB998));
     }
@@ -275,7 +311,7 @@ namespace rage
         m_vftable = reinterpret_cast<void**>(Core::Rebase(0x00EBC2A4));
         if (m_pBVH)
         {
-            DestroyBVHData(reinterpret_cast<int32*>(m_pBVH));
+            DestroyBVHData(m_pBVH);
             RageFree(m_pBVH);
             m_pBVH = nullptr;
         }

@@ -4,10 +4,27 @@
 #include "Game/Streaming.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
+#include <cstddef>
 #include <intrin.h>
 
 namespace
 {
+    struct RageTlsBlock
+    {
+        uint8  m_pad00[0x10];     // +0x00..+0x0F
+        uint32 m_nCleanupDepth;   // +0x10
+    };
+    static_assert(offsetof(RageTlsBlock, m_nCleanupDepth) == 0x10);
+
+    struct StreamingModuleDesc
+    {
+        uint8 m_pad00[0x58];     // +0x00..+0x57
+        int32 m_nBaseModelIndex; // +0x58
+        uint8 m_pad5C[0x08];     // +0x5C..+0x63
+    };
+    static_assert(sizeof(StreamingModuleDesc) == 100);
+    static_assert(offsetof(StreamingModuleDesc, m_nBaseModelIndex) == 0x58);
+
     void* RageAlloc(size_t size)
     {
         auto* tlsArray = reinterpret_cast<uintptr_t*>(__readfsdword(0x2C));
@@ -163,14 +180,14 @@ int32 __cdecl CTxdStore::RemoveTxd(int32 slot)
 {
     TxdDef* def = ms_pTxdPool->GetAt(slot);
     const uint32 tlsIdx = Core::StaticRef<uint32>(0x17237B0);
-    auto** tlsArray = reinterpret_cast<uint32**>(__readfsdword(0x2C));
-    uint32* tlsBlock = tlsArray[tlsIdx];
+    auto** tlsArray = reinterpret_cast<RageTlsBlock**>(__readfsdword(0x2C));
+    RageTlsBlock* tlsBlock = tlsArray[tlsIdx];
 
-    ++tlsBlock[4];
+    ++tlsBlock->m_nCleanupDepth;
     pgDictionaryBase* dict = def->m_pDictionary;
     if (--dict->m_nRefCount == 0)
         dict->DeletingDtor(1);
-    --tlsBlock[4];
+    --tlsBlock->m_nCleanupDepth;
 
     def->m_pDictionary = nullptr;
     return 0;
@@ -324,9 +341,8 @@ int32 __cdecl CTxdStore::GetDependencies(int32 slot, int32* outDeps)
     TxdDef* def = ms_pTxdPool->GetAt(slot);
     if (def->m_nParent != -1)
     {
-        auto* streamingMgr = static_cast<uint8*>(CStreaming::GetModuleManager());
-        const int32 baseIdx = *reinterpret_cast<int32*>(streamingMgr + 100 * ms_nStreamingModuleId + 88);
-        *outDeps = def->m_nParent + baseIdx;
+        const auto* modules = static_cast<const StreamingModuleDesc*>(CStreaming::GetModuleManager());
+        *outDeps = def->m_nParent + modules[ms_nStreamingModuleId].m_nBaseModelIndex;
         return 1;
     }
     return 0;
@@ -336,8 +352,11 @@ int32 __cdecl CTxdStore::GetDependencies(int32 slot, int32* outDeps)
 int32 __cdecl CTxdStore::LoadTxd(int32 slot, const char* filename)
 {
     TxdDef* def = ms_pTxdPool->GetAt(slot);
+
+    // Acquire rage::pgRscBuilder streaming lock (references un-addressed globals lReleaseCount/hHandle)
     Core::Hook::Call<void>(0x5BBB60);
 
+    // rage::fiAssetManager / resource existence check (not present in dump)
     const uint8 loaded = Core::Hook::CallMethod<uint8>(
         0xAC2130,
         reinterpret_cast<void*>(Core::Rebase(0x11DC448)),
@@ -347,7 +366,9 @@ int32 __cdecl CTxdStore::LoadTxd(int32 slot, const char* filename)
 
     if (loaded)
     {
-        Core::Hook::Call<void>(0x636300, def, filename, reinterpret_cast<const void*>(Core::Rebase(0xD5B3D4)), 8, 0);
+        // rage::pgRscBuilder::LoadDictionary<grcTexture>: calls un-dumped 0x5BBA20, 0x5B4D80,
+        // 0x4403F0, 0x45D5D0 and uses pgDictionary<grcTexture>::vftable missing from dump.
+        Core::Hook::Call<void>(0x636300, &def->m_pDictionary, filename, reinterpret_cast<const void*>(Core::Rebase(0xD5B3D4)), 8, 0);
         if (def->m_pDictionary)
             SetupTxdParent(slot);
     }

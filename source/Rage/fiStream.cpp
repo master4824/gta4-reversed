@@ -37,13 +37,20 @@ namespace rage
         Core::Log::Info("rage::fiStream hooks installed (7 functions)");
     }
 
+    // 0x5B52F0 (helper; not hooked)
+    int32 __thiscall fiStream::Flush()
+    {
+        // Calls un-dumped LTCG __userpurge fiDevice::SafeWrite (0x5AC2D0, count in EDI) on dirty write buffer
+        return Core::Hook::CallMethod<int32>(0x5B52F0, this);
+    }
+
     // 0x5B5080
     int32 __thiscall fiStream::Read(void* dst, int32 size)
     {
         int32 totalFromBuf = 0;
         if (m_nBufferSize == 0 && m_nBufferOffset != 0)
         {
-            if (Core::Hook::CallMethod<int32>(0x5B52F0, this) < 0)
+            if (Flush() < 0)
                 return -1;
         }
 
@@ -99,13 +106,13 @@ namespace rage
         const int32 origSize = size;
         if (m_nBufferSize != 0)
         {
-            if (Core::Hook::CallMethod<int32>(0x5B52F0, this) < 0)
+            if (Flush() < 0)
                 return -1;
         }
 
         if (size >= m_nBufferCapacity)
         {
-            if (Core::Hook::CallMethod<int32>(0x5B52F0, this) < 0)
+            if (Flush() < 0)
                 return -1;
 
             const int32 written = m_pDevice->Write(m_hHandle, src, size);
@@ -123,7 +130,7 @@ namespace rage
             m_nBufferOffset = m_nBufferCapacity;
             src = static_cast<const uint8*>(src) + space;
             size -= space;
-            if (Core::Hook::CallMethod<int32>(0x5B52F0, this) < 0)
+            if (Flush() < 0)
                 return -1;
         }
 
@@ -135,7 +142,7 @@ namespace rage
     // 0x5B5260
     int32 __thiscall fiStream::Seek(int32 offset)
     {
-        if (Core::Hook::CallMethod<int32>(0x5B52F0, this) < 0)
+        if (Flush() < 0)
             return -1;
 
         m_nFileOffset = offset;
@@ -152,7 +159,7 @@ namespace rage
     int32 __thiscall fiStream::Close()
     {
         if (m_nBufferSize == 0 && m_nBufferOffset != 0)
-            Core::Hook::CallMethod<int32>(0x5B52F0, this);
+            Flush();
 
         m_pDevice->Close(m_hHandle);
         m_hHandle = reinterpret_cast<void*>(-1);
