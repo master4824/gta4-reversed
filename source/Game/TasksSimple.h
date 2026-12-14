@@ -5,9 +5,6 @@
 
 #include <cstdint>
 
-// ============================================================================
-// CTaskSimpleNone (VTable: 0x00D810AC, Size: 0x14)
-// ============================================================================
 class CTaskSimpleNone : public CTaskSimple {
 public:
     CTaskSimpleNone* Ctor_Impl();                       // 0x004484D0
@@ -17,9 +14,6 @@ public:
 };
 VALIDATE_SIZE(CTaskSimpleNone, 0x14);
 
-// ============================================================================
-// CTaskSimpleDoNothing (VTable: 0x00D6F104, Size: 0x20)
-// ============================================================================
 class CTaskSimpleDoNothing : public CTaskSimple {
 public:
     int32_t m_nDurationMs; // +0x14
@@ -34,9 +28,6 @@ VALIDATE_OFFSET(CTaskSimpleDoNothing, m_nDurationMs, 0x14);
 VALIDATE_OFFSET(CTaskSimpleDoNothing, m_bFinished,   0x18);
 VALIDATE_OFFSET(CTaskSimpleDoNothing, m_nSubState,   0x1C);
 
-// ============================================================================
-// CTaskSimplePause (VTable: 0x00D808DC, Size: 0x24)
-// ============================================================================
 class CTaskSimplePause : public CTaskSimple {
 public:
     CTaskTimer m_timer;       // +0x14
@@ -48,9 +39,6 @@ VALIDATE_SIZE(CTaskSimplePause, 0x24);
 VALIDATE_OFFSET(CTaskSimplePause, m_timer,       0x14);
 VALIDATE_OFFSET(CTaskSimplePause, m_nDurationMs, 0x20);
 
-// ============================================================================
-// CTaskSimplePauseSystemTimer (VTable: 0x00D80934, Size: 0x24)
-// ============================================================================
 class CTaskSimplePauseSystemTimer : public CTaskSimple {
 public:
     CTaskTimer m_timer;       // +0x14
@@ -61,9 +49,6 @@ public:
 VALIDATE_SIZE(CTaskSimplePauseSystemTimer, 0x24);
 VALIDATE_OFFSET(CTaskSimplePauseSystemTimer, m_nDurationMs, 0x20);
 
-// ============================================================================
-// CTaskSimpleStandStill (VTable: 0x00D8659C, Size: 0x48)
-// ============================================================================
 class CTaskSimpleStandStill : public CTaskSimple {
 public:
     uint8_t    m_pad14[0x1C]; // +0x14
@@ -80,13 +65,10 @@ VALIDATE_OFFSET(CTaskSimpleStandStill, m_fBlendDelta, 0x34);
 VALIDATE_OFFSET(CTaskSimpleStandStill, m_timer,       0x38);
 VALIDATE_OFFSET(CTaskSimpleStandStill, m_bLooped,     0x44);
 
-// ============================================================================
-// CTaskSimpleAnim Hierarchy (VTable: 0x00D8C64C, Size: 0x1C)
-// ============================================================================
 class CTaskSimpleAnim : public CTaskSimple {
 public:
     void*   m_pAnimBlend;  // +0x14
-    uint8_t m_nAnimFlags;  // +0x18 (bit 0: finished, bit 1: holdLastFrame, bit 2: interruptible, bit 3: hasBlend, bit 4: fastBlendOut)
+    uint8_t m_nAnimFlags;  // +0x18
     uint8_t m_nAnimFlags2; // +0x19
     uint8_t m_pad1A[2];    // +0x1A
 };
@@ -125,9 +107,6 @@ VALIDATE_OFFSET(CTaskSimpleRunTimedAnim, m_nDurationMs, 0x2C);
 VALIDATE_OFFSET(CTaskSimpleRunTimedAnim, m_timer,       0x30);
 VALIDATE_OFFSET(CTaskSimpleRunTimedAnim, m_eTaskType,   0x3C);
 
-// ============================================================================
-// CTaskSimpleTriggerLookAt (VTable: 0x00D86A2C, Size: 0x50)
-// ============================================================================
 class CTaskSimpleTriggerLookAt : public CTaskSimple {
 public:
     uint8_t  m_pad14[0x0C];   // +0x14
@@ -151,9 +130,6 @@ VALIDATE_OFFSET(CTaskSimpleTriggerLookAt, m_vecOffset,     0x20);
 VALIDATE_OFFSET(CTaskSimpleTriggerLookAt, m_pTargetEntity, 0x30);
 VALIDATE_OFFSET(CTaskSimpleTriggerLookAt, m_bHasEntity,    0x4C);
 
-// ============================================================================
-// CTaskSimpleSwapWeapon (VTable: 0x00D8FD0C, Size: 0x28)
-// ============================================================================
 class CTaskSimpleSwapWeapon : public CTaskSimple {
 public:
     uint32_t m_nSwapFlags;     // +0x14
@@ -172,9 +148,6 @@ VALIDATE_OFFSET(CTaskSimpleSwapWeapon, m_nSwapFlags,     0x14);
 VALIDATE_OFFSET(CTaskSimpleSwapWeapon, m_nNewWeaponType, 0x1C);
 VALIDATE_OFFSET(CTaskSimpleSwapWeapon, m_fHidePhase,     0x24);
 
-// ============================================================================
-// CTaskSimpleFall (VTable: 0x00DC27A4, Size: 0x2C)
-// ============================================================================
 class CTaskSimpleFall : public CTaskSimple {
 public:
     int32_t  m_nState;            // +0x14
@@ -194,9 +167,6 @@ VALIDATE_OFFSET(CTaskSimpleFall, m_nState,           0x14);
 VALIDATE_OFFSET(CTaskSimpleFall, m_pAnimBlend,       0x20);
 VALIDATE_OFFSET(CTaskSimpleFall, m_nRemainGroundMs,  0x28);
 
-// ============================================================================
-// CTaskSimpleGetUp (VTable: 0x00DC27FC, Size: 0x28)
-// ============================================================================
 class CTaskSimpleGetUp : public CTaskSimple {
 public:
     int32_t m_nState;              // +0x14
@@ -218,9 +188,6 @@ VALIDATE_OFFSET(CTaskSimpleGetUp, m_nState,              0x14);
 VALIDATE_OFFSET(CTaskSimpleGetUp, m_bCheckRagdollBlend,  0x20);
 VALIDATE_OFFSET(CTaskSimpleGetUp, m_fEarlyBlendOutPhase, 0x24);
 
-// ============================================================================
-// CTaskSimpleJumpLaunch (VTable: 0x00D9265C, Size: 0x94)
-// ============================================================================
 class CTaskSimpleJumpLaunch : public CTaskSimple {
 public:
     int32_t  m_nState;             // +0x14
@@ -246,9 +213,6 @@ VALIDATE_OFFSET(CTaskSimpleJumpLaunch, m_pClimbEntity, 0x34);
 VALIDATE_OFFSET(CTaskSimpleJumpLaunch, m_nJumpFlags,   0x90);
 VALIDATE_OFFSET(CTaskSimpleJumpLaunch, m_nLaunchFlags, 0x92);
 
-// ============================================================================
-// CTaskSimpleClimb (VTable: 0x00DCB45C, Size: 0x90)
-// ============================================================================
 class CTaskSimpleClimb : public CTaskSimple {
 public:
     int32_t  m_nState;        // +0x14
@@ -279,9 +243,6 @@ VALIDATE_OFFSET(CTaskSimpleClimb, m_vecTargetPos, 0x20);
 VALIDATE_OFFSET(CTaskSimpleClimb, m_pClimbEntity, 0x64);
 VALIDATE_OFFSET(CTaskSimpleClimb, m_nClimbFlags,  0x89);
 
-// ============================================================================
-// CTaskSimpleClimbLadder (VTable: 0x00DCB244, Size: 0xD0)
-// ============================================================================
 class CTaskSimpleClimbLadder : public CTaskSimple {
 public:
     int32_t  m_nLadderFlags;      // +0x14
@@ -327,9 +288,6 @@ VALIDATE_OFFSET(CTaskSimpleClimbLadder, m_vecTop,        0x30);
 VALIDATE_OFFSET(CTaskSimpleClimbLadder, m_vecDesiredPos, 0x80);
 VALIDATE_OFFSET(CTaskSimpleClimbLadder, m_bNeedsInit,    0xC8);
 
-// ============================================================================
-// CTaskSimpleSlideToCoord (VTable: 0x00D8598C, Size: 0xF0)
-// ============================================================================
 class CTaskSimpleSlideToCoord : public CTaskSimpleAnim {
 public:
     uint8_t  m_pad1C[0x44];      // +0x1C (CTaskSimpleRunNamedAnim fields)
@@ -361,9 +319,6 @@ VALIDATE_OFFSET(CTaskSimpleSlideToCoord, m_vecTargetPos,  0xC0);
 VALIDATE_OFFSET(CTaskSimpleSlideToCoord, m_fTargetHeading,0xD8);
 VALIDATE_OFFSET(CTaskSimpleSlideToCoord, m_nSlideFlags,   0xEC);
 
-// ============================================================================
-// CTaskSimplePlayRandomAmbients (VTable: 0x00D7C5FC, Size: 0x90)
-// ============================================================================
 class CTaskSimplePlayRandomAmbients : public CTaskSimple {
 public:
     int32_t  m_nCurClipIndex;   // +0x14
@@ -398,4 +353,3 @@ VALIDATE_OFFSET(CTaskSimplePlayRandomAmbients, m_nAmbientFlags,   0x5C);
 VALIDATE_OFFSET(CTaskSimplePlayRandomAmbients, m_nAmbientState,   0x78);
 
 void InstallTasksSimpleHooks();
-

@@ -3,15 +3,22 @@
 #include "Game/Weather.h"
 #include "Game/PlayerInfo.h"
 #include "Game/Ped.h"
+#include "Game/Timer.h"
+#include "Game/WeaponInfo.h"
+#include "Game/Streaming.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
+
 #include <cstdio>
+#include <iterator>
 
 namespace
 {
     constexpr uint32 kCheatCount = 32;
     constexpr uint32 kCheatBufLen = 30;
     constexpr int32 kStatTimesCheated = 0x103;
+    constexpr size_t kWeaponInfoStride = 0x110;
+    constexpr int32 kMaxWeaponInfos = 60;
 
     using CheatFn = int32(__cdecl*)();
 
@@ -20,11 +27,6 @@ namespace
         int32 weaponType;
         int32 ammo;
     };
-
-    inline uint16* GetCheatStringBuf()
-    {
-        return reinterpret_cast<uint16*>(Core::Rebase(0x15E35A8));
-    }
 
     inline uint8* GetCheatsActiveArray()
     {
@@ -61,14 +63,19 @@ namespace
         return reinterpret_cast<uint32*>(Core::Rebase(0x110A230));
     }
 
-    inline uint32 GetFrameCounter()
+    // 0x00924E80 (sub_924E80): CWeaponInfo tablosundan silah bilgisi getir (stride 0x110)
+    inline void* GetWeaponInfoPtr(int32 weaponType)
     {
-        return Core::StaticRef<uint32>(0x11DDF38);
+        auto* base = reinterpret_cast<uint8*>(Core::Rebase(0x01540A20));
+        if (weaponType < kMaxWeaponInfos)
+            return base + static_cast<ptrdiff_t>(weaponType) * kWeaponInfoStride;
+        return base;
     }
 
-    inline uint32 GetTimeMs()
+    inline int32 GetWeaponModelIndex(void* weaponInfo)
     {
-        return static_cast<uint32>(Core::StaticRef<uint64>(0x11DDE74));
+        // 0x00925120: CModelInfo::GetModelInfo çağrısı (ModelInfo.h imzası pakette görülmediği için ABI korundu)
+        return Core::Hook::CallMethod<int32>(0x00925120, weaponInfo);
     }
 
     // 0x7E6F10
@@ -135,13 +142,11 @@ namespace
         return nullptr;
     }
 
-    // 0x8788D0 / 0x817F40
     CPed* FindPlayerPed()
     {
         return CPlayerInfo::FindPlayerPed(nullptr);
     }
 
-    // 0x878890
     CVehicle* FindPlayerVehicle()
     {
         return CPlayerInfo::FindPlayerVehicle(nullptr);
@@ -149,24 +154,28 @@ namespace
 
     const void* GetTextString(const char* key)
     {
-        return Core::Hook::CallMethod<const void*>(0x7B54C0, GetTextInstance(), key);
+        // 0x007B54C0: CText::Get (alt yordam sub_7B50B0 açılmamış)
+        return Core::Hook::CallMethod<const void*>(0x007B54C0, GetTextInstance(), key);
     }
 
     int32 ShowHelpText(const void* text)
     {
+        // 0x0085D1A0: CHud::SetHelpMessage (harici HUD alt sistemi)
         return Core::Hook::CallMethod<int32>(
-            0x85D1A0, GetHelpMsgInstance(),
+            0x0085D1A0, GetHelpMsgInstance(),
             text, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, -1);
     }
 
     bool IsNetworkGame()
     {
-        return Core::Hook::Call<uint8>(0x462F90) != 0;
+        // 0x00462F90: sub_4833D0 özel eax register ABI'si kullanıp pakette açılmadığından korundu
+        return Core::Hook::Call<uint8>(0x00462F90) != 0;
     }
 
-    void SendCheatTelemetry(const char* value)
+    inline bool IsVehicleTypeHeliOrBoatBlocked(const void* veh)
     {
-        Core::Hook::Call<void>(0x81E610, value);
+        // CVehicle + 0x1354 (4948): araç türü (3 = tekne/özel durum)
+        return veh && *reinterpret_cast<const int32*>(static_cast<const uint8*>(veh) + 4948) == 3;
     }
 
     void GiveWeaponPack(const WeaponPackEntry* entries, size_t count)
@@ -175,32 +184,34 @@ namespace
 
         for (size_t i = 0; i < count; ++i)
         {
-            void* weaponInfo = Core::Hook::Call<void*>(0x924E80, entries[i].weaponType);
-            const int32 modelIdx = Core::Hook::CallMethod<int32>(0x925120, weaponInfo);
-            Core::Hook::Call<void>(0x832C40, modelIdx, streamingFlags, 2);
+            void* weaponInfo = GetWeaponInfoPtr(entries[i].weaponType);
+            const int32 modelIdx = GetWeaponModelIndex(weaponInfo);
+            CStreaming::RequestModel(modelIdx, streamingFlags, 2);
         }
 
-        Core::Hook::Call<void>(0x832C20, 0);
+        CStreaming::LoadAllRequestedModels(false);
+
+        auto* pedWeapons = reinterpret_cast<uint8*>(FindPlayerPed()) + 0x2B0;
+        for (size_t i = 0; i < count; ++i)
+        {
+            // 0x009AB750: CPedWeapons::GiveWeapon (derin envanter alt yordamları sub_9AA210/sub_9AB450/sub_9AA330 açılmamış)
+            Core::Hook::CallMethod<void>(0x009AB750, pedWeapons, entries[i].weaponType, entries[i].ammo, 0, 0, 0);
+        }
 
         for (size_t i = 0; i < count; ++i)
         {
-            auto* ped = reinterpret_cast<uint8*>(FindPlayerPed());
-            Core::Hook::CallMethod<void>(0x9AB750, ped + 0x2B0, entries[i].weaponType, entries[i].ammo, 0, 0, 0);
-        }
-
-        for (size_t i = 0; i < count; ++i)
-        {
-            void* weaponInfo = Core::Hook::Call<void*>(0x924E80, entries[i].weaponType);
-            const int32 modelIdx = Core::Hook::CallMethod<int32>(0x925120, weaponInfo);
-            Core::Hook::Call<void>(0x832AF0, modelIdx, streamingFlags);
+            void* weaponInfo = GetWeaponInfoPtr(entries[i].weaponType);
+            const int32 modelIdx = GetWeaponModelIndex(weaponInfo);
+            CStreaming::SetFlag2(modelIdx, streamingFlags);
         }
     }
 
     int32 SpawnVehicleCheat(uint32 modelIndexAddress, int32 cheatId)
     {
         const int32 modelIndex = Core::StaticRef<int32>(modelIndexAddress);
-        Core::Hook::Call<void*>(0x96E6F0, modelIndex);
-        GetCheatActivationTimes()[cheatId] = GetTimeMs();
+        // 0x0096E6F0: araç spawn yöneticisi (2.3KB+ fonksiyon, dump kesik)
+        Core::Hook::Call<void*>(0x0096E6F0, modelIndex);
+        GetCheatActivationTimes()[cheatId] = CTimer::ms_nTimeMs;
         return CCheat::ShowCheatNotification(cheatId);
     }
 }
@@ -269,13 +280,13 @@ void __cdecl CCheat::ResetCheats()
     for (uint32 i = 0; i < kCheatCount; ++i)
         active[i] = 0;
 
-    GetCheatStringBuf()[0] = 0;
+    GetCheatString()[0] = 0;
     m_bHasPlayerCheated = false;
 }
 
 void __cdecl CCheat::AddToCheatString(uint16 ch)
 {
-    uint16* buf = GetCheatStringBuf();
+    uint16* buf = GetCheatString();
     for (int32 i = kCheatBufLen - 1; i >= 1; --i)
         buf[i] = buf[i - 1];
 
@@ -320,16 +331,17 @@ void __cdecl CCheat::AddToCheatString(uint16 ch)
 bool __cdecl CCheat::WasCheatActivatedRecently(int32 cheatId, uint32 timeWindowMs)
 {
     const uint32 activatedAt = GetCheatActivationTimes()[cheatId];
-    return activatedAt != 0 && GetTimeMs() <= activatedAt + timeWindowMs;
+    return activatedAt != 0 && CTimer::ms_nTimeMs <= activatedAt + timeWindowMs;
 }
 
 void __cdecl CCheat::RecordCheatStat()
 {
-    const uint32 frame = GetFrameCounter();
+    const uint32 frame = CTimer::m_FrameCounter;
     if (frame != m_LastStatFrame)
     {
-        Core::Hook::Call<void>(0x962B90, kStatTimesCheated, 1.0f);
-        m_LastStatFrame = GetFrameCounter();
+        // 0x00962B90: CStats::IncrementStat (derin CStats alt yordamları pakette açılmamış)
+        Core::Hook::Call<void>(0x00962B90, kStatTimesCheated, 1.0f);
+        m_LastStatFrame = CTimer::m_FrameCounter;
     }
 }
 
@@ -355,14 +367,14 @@ int32 __cdecl CCheat::ShowCheatNotification(int32 cheatId)
         case 0:
         case 1:
         case 22:
-            if (m_LastBlockedMsgTime == GetTimeMs())
+            if (m_LastBlockedMsgTime == CTimer::ms_nTimeMs)
                 return cheatId;
             if (!IsAchievementUnlocked(19))
                 msg = GetTextString("ACHBLOCKED1D");
             break;
 
         case 2:
-            m_LastBlockedMsgTime = GetTimeMs();
+            m_LastBlockedMsgTime = CTimer::ms_nTimeMs;
             if (!IsAchievementUnlocked(5) && !IsAchievementUnlocked(15) && !IsAchievementUnlocked(11))
                 msg = GetTextString("ACHBLOCKED1B");
             else if (!IsAchievementUnlocked(15) && !IsAchievementUnlocked(11))
@@ -432,9 +444,9 @@ int32 __cdecl CCheat::WeaponSet1Cheat()
         { 16, 200 },
         { 18, 20 },
     };
-    GiveWeaponPack(kWeapons, sizeof(kWeapons) / sizeof(kWeapons[0]));
+    GiveWeaponPack(kWeapons, std::size(kWeapons));
 
-    GetCheatActivationTimes()[0] = GetTimeMs();
+    GetCheatActivationTimes()[0] = CTimer::ms_nTimeMs;
     return ShowCheatNotification(0);
 }
 
@@ -455,9 +467,9 @@ int32 __cdecl CCheat::WeaponSet2Cheat()
         { 16, 200 },
         { 18, 20 },
     };
-    GiveWeaponPack(weapons, sizeof(weapons) / sizeof(weapons[0]));
+    GiveWeaponPack(weapons, std::size(weapons));
 
-    GetCheatActivationTimes()[1] = GetTimeMs();
+    GetCheatActivationTimes()[1] = CTimer::ms_nTimeMs;
     return ShowCheatNotification(1);
 }
 
@@ -475,9 +487,9 @@ int32 __cdecl CCheat::WeaponSet3Cheat()
         { 35, 200 },
         { 21, 20 },
     };
-    GiveWeaponPack(kWeapons, sizeof(kWeapons) / sizeof(kWeapons[0]));
+    GiveWeaponPack(kWeapons, std::size(kWeapons));
 
-    GetCheatActivationTimes()[22] = GetTimeMs();
+    GetCheatActivationTimes()[22] = CTimer::ms_nTimeMs;
     return ShowCheatNotification(22);
 }
 
@@ -494,7 +506,8 @@ int32 __cdecl CCheat::HealthArmourAmmoCheat()
     reinterpret_cast<SetHealthFn>(pedVtable[61])(ped, maxHealth, 0);
 
     const float maxArmour = static_cast<float>(playerInfo->m_nMaxArmour);
-    Core::Hook::CallMethod<void>(0x89E640, ped, maxArmour);
+    // 0x0089E640: CPed::SetArmour (şifreli float yazıcı sub_447610 çağrısı içerir)
+    Core::Hook::CallMethod<void>(0x0089E640, ped, maxArmour);
 
     auto* veh = reinterpret_cast<uint8*>(FindPlayerVehicle());
     if (veh)
@@ -511,8 +524,8 @@ int32 __cdecl CCheat::HealthArmourAmmoCheat()
         }
     }
 
-    SendCheatTelemetry("H");
-    GetCheatActivationTimes()[2] = GetTimeMs();
+    CWeaponInfo::RecordEvent31("H");
+    GetCheatActivationTimes()[2] = CTimer::ms_nTimeMs;
     return ShowCheatNotification(2);
 }
 
@@ -526,54 +539,57 @@ int32 __cdecl CCheat::WantedLevelUpCheat()
     const int32 currentWanted = wanted ? wanted->GetWantedLevel() : 0;
     const int32 targetWanted = (currentWanted + 1 >= 6) ? 6 : (currentWanted + 1);
 
-    Core::Hook::CallMethod<void>(0x9BEF50, ped, targetWanted);
-    GetCheatActivationTimes()[3] = GetTimeMs();
+    // 0x009BEF50: CWanted::SetWantedLevel sarmalayıcısı (harici CWanted::SetWantedLevel sembolü pakette yok)
+    Core::Hook::CallMethod<void>(0x009BEF50, ped, targetWanted);
+    GetCheatActivationTimes()[3] = CTimer::ms_nTimeMs;
     return ShowCheatNotification(3);
 }
 
 void __cdecl CCheat::WantedLevelDownCheat()
 {
-    GetCheatActivationTimes()[4] = GetTimeMs();
+    GetCheatActivationTimes()[4] = CTimer::ms_nTimeMs;
     ShowCheatNotification(4);
     RecordCheatStat();
 
     CPed* ped = FindPlayerPed();
-    Core::Hook::CallMethod<void>(0x9BEF50, ped, 0);
+    // 0x009BEF50: CWanted::SetWantedLevel sarmalayıcısı
+    Core::Hook::CallMethod<void>(0x009BEF50, ped, 0);
 }
 
 void __cdecl CCheat::ChangeWeatherCheat()
 {
     RecordCheatStat();
     CWeather::AdvanceWeather();
-    GetCheatActivationTimes()[6] = GetTimeMs();
+    GetCheatActivationTimes()[6] = CTimer::ms_nTimeMs;
     ShowCheatNotification(6);
 }
 
 int32 __cdecl CCheat::ParachuteCheat()
 {
-    auto* ped = reinterpret_cast<uint8*>(FindPlayerPed());
-    Core::Hook::CallMethod<void>(0x9AB750, ped + 0x2B0, 41, 1, 0, 0, 0);
+    auto* pedWeapons = reinterpret_cast<uint8*>(FindPlayerPed()) + 0x2B0;
+    // 0x009AB750: CPedWeapons::GiveWeapon
+    Core::Hook::CallMethod<void>(0x009AB750, pedWeapons, 41, 1, 0, 0, 0);
 
     const int32 streamingFlags = Core::StaticRef<int32>(0x15F73A0);
-    void* weaponInfo = Core::Hook::Call<void*>(0x924E80, 41);
-    const int32 modelIdx = Core::Hook::CallMethod<int32>(0x925120, weaponInfo);
-    Core::Hook::Call<void>(0x832AF0, modelIdx, streamingFlags);
+    void* weaponInfo = GetWeaponInfoPtr(41);
+    const int32 modelIdx = GetWeaponModelIndex(weaponInfo);
+    CStreaming::SetFlag2(modelIdx, streamingFlags);
 
-    GetCheatActivationTimes()[29] = GetTimeMs();
+    GetCheatActivationTimes()[29] = CTimer::ms_nTimeMs;
     return ShowCheatNotification(29);
 }
 
 int32 __cdecl CCheat::ToggleSlowMoCheat()
 {
     m_bSlowMo = !m_bSlowMo;
-    GetCheatActivationTimes()[30] = GetTimeMs();
+    GetCheatActivationTimes()[30] = CTimer::ms_nTimeMs;
     return ShowCheatNotification(30);
 }
 
 int32 __cdecl CCheat::ToggleExtraCheat()
 {
     m_bExtraCheatToggle = !m_bExtraCheatToggle;
-    GetCheatActivationTimes()[31] = GetTimeMs();
+    GetCheatActivationTimes()[31] = CTimer::ms_nTimeMs;
     return ShowCheatNotification(31);
 }
 
@@ -583,7 +599,7 @@ int32 __cdecl CCheat::ActivateCheat(int32 cheatId)
 
     char buf[32]{};
     std::snprintf(buf, sizeof(buf), "%d", static_cast<int32>(GetCheatHashes()[cheatId]));
-    SendCheatTelemetry(buf);
+    CWeaponInfo::RecordEvent31(buf);
 
     return ShowCheatNotification(cheatId);
 }
@@ -594,12 +610,8 @@ void __cdecl CCheat::SpawnAnnihilatorCheat()
         return;
 
     const CPed* ped = FindPlayerPed();
-    if (ped && (ped->m_nPedFlags2 & 4u) != 0)
-    {
-        const auto* veh = reinterpret_cast<const uint8*>(ped->m_pMyVehicle);
-        if (veh && *reinterpret_cast<const int32*>(veh + 4948) == 3)
-            return;
-    }
+    if (ped && (ped->m_nPedFlags2 & 4u) != 0 && IsVehicleTypeHeliOrBoatBlocked(ped->m_pMyVehicle))
+        return;
 
     SpawnVehicleCheat(0x12309DC, 7);
 }
@@ -613,12 +625,8 @@ void __cdecl CCheat::SpawnJetmaxCheat()
         return;
 
     const CPed* ped = FindPlayerPed();
-    if (ped && (ped->m_nPedFlags2 & 4u) != 0)
-    {
-        const auto* veh = reinterpret_cast<const uint8*>(ped->m_pMyVehicle);
-        if (veh && *reinterpret_cast<const int32*>(veh + 4948) == 3)
-            return;
-    }
+    if (ped && (ped->m_nPedFlags2 & 4u) != 0 && IsVehicleTypeHeliOrBoatBlocked(ped->m_pMyVehicle))
+        return;
 
     SpawnVehicleCheat(0x1230568, 10);
 }

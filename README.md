@@ -28,14 +28,14 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Core | `source/Core/Pool.cpp` | 9 | 0 | Pure C++ |
 | Core | `source/Core/Vector.cpp` | 2 | 0 | Pure C++ |
 | Game | `source/Game/AnimPlayer.cpp` | 60 | 54 | |
-| Game | `source/Game/AnimScriptMisc.cpp` | 8 | 10 | |
+| Game | `source/Game/AnimScriptMisc.cpp` | 8 | 7 | |
 | Game | `source/Game/Automobile.cpp` | 46 | 349 | |
 | Game | `source/Game/Bike.cpp` | 45 | 158 | |
 | Game | `source/Game/Boat.cpp` | 24 | 64 | |
 | Game | `source/Game/Building.cpp` | 5 | 0 | Pure C++ |
 | Game | `source/Game/Cam.cpp` | 47 | 33 | |
 | Game | `source/Game/Camera.cpp` | 61 | 67 | |
-| Game | `source/Game/Cheat.cpp` | 40 | 21 | |
+| Game | `source/Game/Cheat.cpp` | 40 | 11 | |
 | Game | `source/Game/Clock.cpp` | 19 | 4 | |
 | Game | `source/Game/DummyObject.cpp` | 13 | 1 | |
 | Game | `source/Game/DynamicEntity.cpp` | 40 | 88 | |
@@ -48,7 +48,7 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/FactoriesMisc.cpp` | 60 | 159 | |
 | Game | `source/Game/FileMgr.cpp` | 19 | 39 | |
 | Game | `source/Game/Fire.cpp` | 41 | 79 | |
-| Game | `source/Game/Font.cpp` | 71 | 26 | |
+| Game | `source/Game/Font.cpp` | 71 | 20 | |
 | Game | `source/Game/Game.cpp` | 23 | 198 | |
 | Game | `source/Game/Garages.cpp` | 50 | 95 | |
 | Game | `source/Game/General.cpp` | 4 | 0 | Pure C++ |
@@ -57,15 +57,15 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/IkManager.cpp` | 45 | 104 | |
 | Game | `source/Game/InteriorPortal.cpp` | 41 | 106 | |
 | Game | `source/Game/IplStore.cpp` | 33 | 54 | |
-| Game | `source/Game/LoadingScreens.cpp` | 7 | 11 | Intro skip enabled |
+| Game | `source/Game/LoadingScreens.cpp` | 7 | 10 | Intro skip enabled |
 | Game | `source/Game/ModelInfo.cpp` | 124 | 57 | |
 | Game | `source/Game/Object.cpp` | 55 | 197 | |
-| Game | `source/Game/Pad.cpp` | 22 | 22 | |
+| Game | `source/Game/Pad.cpp` | 22 | 13 | |
 | Game | `source/Game/Ped.cpp` | 159 | 534 | |
 | Game | `source/Game/PedAttractor.cpp` | 19 | 32 | |
 | Game | `source/Game/PedAudio.cpp` | 79 | 371 | |
 | Game | `source/Game/PedData.cpp` | 29 | 36 | |
-| Game | `source/Game/PedFormation.cpp` | 11 | 15 | |
+| Game | `source/Game/PedFormation.cpp` | 11 | 7 | |
 | Game | `source/Game/PedIntelligence.cpp` | 78 | 197 | |
 | Game | `source/Game/PedMoveBlend.cpp` | 46 | 284 | `ProcessMovement` (`0xA3A200`) currently disabled |
 | Game | `source/Game/Physical.cpp` | 62 | 208 | |
@@ -79,27 +79,27 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/Stats.cpp` | 19 | 4 | |
 | Game | `source/Game/Streaming.cpp` | 41 | 39 | |
 | Game | `source/Game/Task.cpp` | 21 | 47 | |
-| Game | `source/Game/TaskMove.cpp` | 16 | 8 | |
+| Game | `source/Game/TaskMove.cpp` | 16 | 2 | |
 | Game | `source/Game/TasksCombat.cpp` | 36 | 31 | |
 | Game | `source/Game/TasksCombatArrest.cpp` | 312 | 1037 | |
-| Game | `source/Game/TasksComplex.cpp` | 55 | 26 | |
+| Game | `source/Game/TasksComplex.cpp` | 55 | 19 | |
 | Game | `source/Game/TasksComplexMiscA.cpp` | 141 | 587 | |
 | Game | `source/Game/TasksComplexMiscB.cpp` | 135 | 516 | |
 | Game | `source/Game/TasksMove.cpp` | 21 | 4 | |
 | Game | `source/Game/TasksMoveNav.cpp` | 245 | 857 | |
-| Game | `source/Game/TasksSimple.cpp` | 31 | 26 | |
+| Game | `source/Game/TasksSimple.cpp` | 31 | 24 | |
 | Game | `source/Game/TasksSimpleMisc.cpp` | 232 | 490 | |
 | Game | `source/Game/TasksVehicle.cpp` | 49 | 33 | |
 | Game | `source/Game/TasksVehicleDrive.cpp` | 239 | 671 | |
-| Game | `source/Game/Timer.cpp` | 10 | 16 | |
+| Game | `source/Game/Timer.cpp` | 10 | 6 | |
 | Game | `source/Game/Train.cpp` | 61 | 49 | |
 | Game | `source/Game/TxdStore.cpp` | 23 | 3 | |
 | Game | `source/Game/Vehicle.cpp` | 170 | 390 | |
 | Game | `source/Game/Wanted.cpp` | 33 | 97 | |
 | Game | `source/Game/WeaponInfo.cpp` | 70 | 139 | |
-| Game | `source/Game/Weather.cpp` | 10 | 12 | |
+| Game | `source/Game/Weather.cpp` | 10 | 4 | |
 | Game | `source/Game/World.cpp` | 5 | 1 | `CPhysicsWorld::InjectHooks()` currently disabled in `CWorld::InjectHooks()` |
-| Game | `source/Game/Zones.cpp` | 28 | 19 | |
+| Game | `source/Game/Zones.cpp` | 28 | 14 | |
 | Rage | `source/Rage/fiStream.cpp` | 7 | 1 | |
 | Rage | `source/Rage/phArchetype.cpp` | 15 | 1 | |
 | Rage | `source/Rage/phArticulatedCollider.cpp` | 40 | 34 | |

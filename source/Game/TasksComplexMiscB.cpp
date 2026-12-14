@@ -3219,7 +3219,7 @@ void* __fastcall Hook_CTaskComplexTreatAccident_CreateNextSubTask(void* self, vo
 
     if (subType == 0x6F) {
         void* ent14 = *reinterpret_cast<void**>(selfBytes + 0x14);
-        if (!ent14 || Core::Hook::Call<uint8_t>(0x00444410, ent14) != 0) {
+        if (!ent14 || Core::Hook::CallMethod<uint8_t>(0x00444410, ent14) != 0) {
             return nullptr;
         }
         return Invoke_EaxEcx_0Arg(&Core::StaticRef<uint8_t>(0x00448ED0), ped, 0x11Du);
@@ -3582,7 +3582,7 @@ void* __fastcall Hook_CTaskComplexUseMobilePhone_CreateFirstSubTask(void* self, 
     int32_t animSlot = useSlot11 ? 0x0B : 0x0A;
 
     if (pedBytes[0x219] != 0) {
-        Core::Hook::Call<void>(0x009BEE70, ped);
+        Core::Hook::CallMethod<void>(0x009BEE70, ped);
     }
 
     void* veh2DC = *reinterpret_cast<void**>(pedBytes + 0x2DC);
@@ -3759,7 +3759,7 @@ void* __fastcall Hook_CTaskComplexUseMobilePhone_ControlSubTask(void* self, void
     if (pedBytes[0x218] == 0 && pedBytes[0x219] != 0) {
         void* subTask = *reinterpret_cast<void**>(selfBytes + 0x08);
         if (subTask && CallVMethod<int32_t>(subTask, 3) == 0x643) {
-            void* p = Core::Hook::Call<void*>(0x009BE5D0, ped);
+            void* p = Core::Hook::CallMethod<void*>(0x009BE5D0, ped);
             if (p && Core::Hook::CallMethod<uint8_t>(0x00426780, reinterpret_cast<uint8_t*>(p) + 0x26C8) != 0) {
                 *reinterpret_cast<uint32_t*>(pedBytes + 0x270) |= 0x80000000u;
             }
@@ -3945,7 +3945,7 @@ void* __fastcall Hook_CTaskComplexWaitForBus_CreateNextSubTask(void* self, void*
         auto* busBytes = reinterpret_cast<uint8_t*>(*reinterpret_cast<void**>(selfBytes + 0x14));
         auto* driver = *reinterpret_cast<uint8_t**>(busBytes + 0xFA0);
         if (driver && driver[0x219] != 0) {
-            Core::Hook::Call<void>(0x00A1D690, driver);
+            Core::Hook::CallMethod<void>(0x00A1D690, driver);
         }
         return nullptr;
     }

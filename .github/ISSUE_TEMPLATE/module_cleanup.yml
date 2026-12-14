@@ -1,0 +1,20 @@
+name: Module Cleanup / Pure C++
+description: Claim or propose a module for Hook::Call / FieldAt struct cleanup
+title: "[Cleanup]: "
+labels: ["enhancement", "good first issue"]
+body:
+  - type: input
+    id: target_file
+    attributes:
+      label: Target Module
+      description: Which source/Game/*.cpp or source/Rage/*.cpp file?
+      placeholder: "source/Game/Stats.cpp"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Cleanup Scope
+      description: Overlap Hook::Call removals, helper reimplementations, or FieldAt -> typed struct fields.
+    validations:
+      required: true

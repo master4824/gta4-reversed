@@ -5,6 +5,8 @@
 #include "Core/Hook.h"
 #include "Core/Log.h"
 
+#include <cstddef>
+
 namespace
 {
     constexpr int32 kFlagNormal      = 0;
@@ -13,21 +15,85 @@ namespace
     constexpr int32 kFlagStartIntro  = 3;
     constexpr int32 kFlagEndIntro    = 4;
     constexpr int32 kFlagInitialMain = 6;
-    constexpr int32 kScreenStrideDwords = 100;
 
-    inline int32* GetScreenDurations()
+    // 0x18A8F78 + j * 0x60 blok yapısı (toplam 0x38 bayt: cur[-10] .. cur[3])
+    struct LoadingScreenAnim
     {
-        return reinterpret_cast<int32*>(Core::Rebase(0x18A8F40));
-    }
+        int32 m_nZero00;    // +0x00
+        int32 m_nZero04;    // +0x04
+        int32 m_nInitial0;  // +0x08
+        int32 m_nInitial1;  // +0x0C
+        int32 m_nUnk10;     // +0x10
+        int32 m_nUnk14;     // +0x14
+        int32 m_nInitial2;  // +0x18
+        int32 m_nInitial3;  // +0x1C
+        int32 m_nUnk20;     // +0x20
+        int32 m_nUnk24;     // +0x24
+        int32 m_nCurrent0;  // +0x28
+        int32 m_nCurrent1;  // +0x2C
+        int32 m_nCurrent2;  // +0x30
+        int32 m_nCurrent3;  // +0x34
+    };
+    VALIDATE_SIZE(LoadingScreenAnim, 0x38);
+    VALIDATE_OFFSET(LoadingScreenAnim, m_nZero00,   0x00);
+    VALIDATE_OFFSET(LoadingScreenAnim, m_nInitial0, 0x08);
+    VALIDATE_OFFSET(LoadingScreenAnim, m_nInitial2, 0x18);
+    VALIDATE_OFFSET(LoadingScreenAnim, m_nCurrent0, 0x28);
 
-    inline int32* GetScreenFlags()
+    struct LoadingScreenEntry
     {
-        return reinterpret_cast<int32*>(Core::Rebase(0x18A8F48));
-    }
+        int32             m_nDuration;   // +0x00 (0x18A8F40)
+        int32             m_nUnk04;      // +0x04
+        int32             m_nFlags;      // +0x08 (0x18A8F48)
+        uint8             m_pad0C[0x2C]; // +0x0C .. +0x37
+        LoadingScreenAnim m_anim0;       // +0x38 .. +0x6F
+        uint8             m_pad70[0x28]; // +0x70 .. +0x97
+        LoadingScreenAnim m_anim1;       // +0x98 .. +0xCF
+        uint8             m_padD0[0x28]; // +0xD0 .. +0xF7
+        LoadingScreenAnim m_anim2;       // +0xF8 .. +0x12F
+        uint8             m_pad130[0x28];// +0x130 .. +0x157
+        LoadingScreenAnim m_anim3;       // +0x158 .. +0x18F
 
-    inline int32* GetAnimBase()
+        LoadingScreenAnim* GetAnim(int32 index)
+        {
+            return reinterpret_cast<LoadingScreenAnim*>(
+                reinterpret_cast<uint8*>(this) + offsetof(LoadingScreenEntry, m_anim0) + static_cast<size_t>(index) * 0x60u);
+        }
+    };
+    VALIDATE_SIZE(LoadingScreenEntry, 0x190);
+    VALIDATE_OFFSET(LoadingScreenEntry, m_nDuration, 0x00);
+    VALIDATE_OFFSET(LoadingScreenEntry, m_nFlags,    0x08);
+    VALIDATE_OFFSET(LoadingScreenEntry, m_anim0,     0x38);
+    VALIDATE_OFFSET(LoadingScreenEntry, m_anim1,     0x98);
+    VALIDATE_OFFSET(LoadingScreenEntry, m_anim2,     0xF8);
+    VALIDATE_OFFSET(LoadingScreenEntry, m_anim3,     0x158);
+
+    struct EpisodeContentEntry
     {
-        return reinterpret_cast<int32*>(Core::Rebase(0x18A8FA0));
+        uint8 m_pad00[0xE4];            // +0x000
+        char  m_szInitialLoadingTxd[128];// +0x0E4 (228)
+        char  m_szIngameLoadingTxd[128]; // +0x164 (356)
+        uint8 m_pad1E4[0x41];           // +0x1E4
+        uint8 m_bEnabled;               // +0x225 (549)
+        uint8 m_pad226[0x06];           // +0x226
+    };
+    VALIDATE_SIZE(EpisodeContentEntry, 0x22C);
+    VALIDATE_OFFSET(EpisodeContentEntry, m_szInitialLoadingTxd, 0xE4);
+    VALIDATE_OFFSET(EpisodeContentEntry, m_szIngameLoadingTxd,  0x164);
+    VALIDATE_OFFSET(EpisodeContentEntry, m_bEnabled,            0x225);
+
+    struct EpisodeManager
+    {
+        uint8                      m_pad00[0x144]; // +0x000
+        const EpisodeContentEntry* m_pEntries;     // +0x144 (324)
+        uint16                     m_nCount;       // +0x148 (328)
+    };
+    VALIDATE_OFFSET(EpisodeManager, m_pEntries, 0x144);
+    VALIDATE_OFFSET(EpisodeManager, m_nCount,   0x148);
+
+    inline LoadingScreenEntry* GetScreenEntries()
+    {
+        return reinterpret_cast<LoadingScreenEntry*>(Core::Rebase(0x18A8F40));
     }
 }
 
@@ -48,47 +114,43 @@ int32* __cdecl CLoadingScreens::ResetScreenAnimations()
 {
     const int32 count = m_nNumScreens;
     int32* result = reinterpret_cast<int32*>(static_cast<intptr_t>(count));
+    LoadingScreenEntry* entries = GetScreenEntries();
 
     if (count > 0)
     {
-        int32* base = GetAnimBase();
         for (int32 i = 0; i < count; ++i)
         {
-            int32* cur = base;
             for (int32 j = 0; j < 4; ++j)
             {
-                cur[0] = cur[-8];
-                cur[1] = cur[-7];
-                cur[2] = cur[-4];
-                cur[3] = cur[-3];
-                cur[-10] = 0;
-                cur[-9] = 0;
-                cur += 24;
+                LoadingScreenAnim* anim = entries[i].GetAnim(j);
+                anim->m_nCurrent0 = anim->m_nInitial0;
+                anim->m_nCurrent1 = anim->m_nInitial1;
+                anim->m_nCurrent2 = anim->m_nInitial2;
+                anim->m_nCurrent3 = anim->m_nInitial3;
+                anim->m_nZero00   = 0;
+                anim->m_nZero04   = 0;
             }
-            result = cur;
-            base += kScreenStrideDwords;
+            // Orijinal döngü sonu cur (+0x60 * 4 = entry + 0x1E0) dönüş değeri ABI uyumu için korundu
+            result = reinterpret_cast<int32*>(reinterpret_cast<uint8*>(&entries[i]) + 0x1E0);
         }
     }
 
     if (ms_bSkipIntroLogos && m_bIsInitialLoad && count > 0)
     {
-        int32* flags = GetScreenFlags();
-        int32* durations = GetScreenDurations();
-
         const int32 curIdx = m_nCurrentScreen;
         if (curIdx >= 0 && curIdx < count)
         {
-            const int32 curFlag = flags[kScreenStrideDwords * curIdx];
+            const int32 curFlag = entries[curIdx].m_nFlags;
             if (curFlag == kFlagLegal || curFlag == kFlagLegal2 ||
                 curFlag == kFlagStartIntro || curFlag == kFlagEndIntro)
             {
                 for (int32 i = 0; i < count; ++i)
                 {
-                    const int32 f = flags[kScreenStrideDwords * i];
+                    const int32 f = entries[i].m_nFlags;
                     if (f == kFlagLegal || f == kFlagLegal2 ||
                         f == kFlagStartIntro || f == kFlagEndIntro)
                     {
-                        durations[kScreenStrideDwords * i] = 0;
+                        entries[i].m_nDuration = 0;
                     }
                     else if (f == kFlagInitialMain)
                     {
@@ -111,22 +173,20 @@ int32* __cdecl CLoadingScreens::AdvanceScreen(bool forceReset, bool randomScreen
     int32* result = reinterpret_cast<int32*>(static_cast<intptr_t>(m_nNumScreens - 1));
     if (forceReset || m_nCurrentScreen >= (m_nNumScreens - 1))
     {
-        int32 foundIdx = 0;
+        LoadingScreenEntry* entries = GetScreenEntries();
         m_nCurrentScreen = 0;
-        int32* flags = GetScreenFlags();
-        if (flags[0] != kFlagInitialMain)
+        if (entries[0].m_nFlags != kFlagInitialMain)
         {
-            int32* cur = flags;
+            int32 foundIdx = 0;
             while (true)
             {
                 ++foundIdx;
-                cur += kScreenStrideDwords;
                 if (foundIdx > m_nNumScreens)
                 {
                     m_nCurrentScreen = 0;
                     break;
                 }
-                if (*cur == kFlagInitialMain)
+                if (entries[foundIdx].m_nFlags == kFlagInitialMain)
                 {
                     m_nCurrentScreen = foundIdx;
                     break;
@@ -136,12 +196,14 @@ int32* __cdecl CLoadingScreens::AdvanceScreen(bool forceReset, bool randomScreen
 
         if (randomScreen)
         {
-            const uint32 seed = Core::Hook::Call<uint32>(0x5AFB70);
-            Core::Hook::Call<void>(0xD0D208, seed); // srand
+            // 0x005AFB70: QPC/timeGetTime zamanlayıcısı (dump kesik); 0x00D0D208: CRT srand (_getptd()->_holdrand)
+            const uint32 seed = Core::Hook::Call<uint32>(0x005AFB70);
+            Core::Hook::Call<void>(0x00D0D208, seed);
+
             const int32 minIdx = (m_nCurrentScreen <= 0) ? 0 : (m_nCurrentScreen - 1);
             const int32 maxIdx = m_nNumScreens - 1;
-            const uint16 rnd = static_cast<uint16>(Core::GameCRT::Rand()); // rand
-            m_nCurrentScreen = minIdx + static_cast<int32>(static_cast<float>(rnd) * 0.000030517578f * static_cast<float>(maxIdx - minIdx));
+            const uint16 rnd = static_cast<uint16>(Core::GameCRT::Rand());
+            m_nCurrentScreen = minIdx + static_cast<int32>(static_cast<float>(rnd) * (1.0f / 32768.0f) * static_cast<float>(maxIdx - minIdx));
             if (m_nCurrentScreen >= m_nNumScreens)
                 AdvanceScreen(true, false);
         }
@@ -160,8 +222,9 @@ int32* __cdecl CLoadingScreens::AdvanceScreen(bool forceReset, bool randomScreen
 // 0x423E40
 int32 __cdecl CLoadingScreens::LoadActiveScreenDat()
 {
-    const uint8 isEp = Core::Hook::CallMethod<uint8>(0x7B4270, reinterpret_cast<void*>(Core::Rebase(0x10F47E0)));
-    return Core::Hook::Call<int32>(0x424140, isEp);
+    // 0x007B4270: alt çağrı sub_7B4110 açılmamış; 0x00424140: loadingscreens.dat parser (dump kesik)
+    const uint8 isEp = Core::Hook::CallMethod<uint8>(0x007B4270, reinterpret_cast<void*>(Core::Rebase(0x10F47E0)));
+    return Core::Hook::Call<int32>(0x00424140, isEp);
 }
 
 // 0x423E60
@@ -171,19 +234,17 @@ bool __cdecl CLoadingScreens::LoadLoadingScreenTxds()
     const uint32 hash = CModelInfo::HashString("LOADINGSCREENS");
     const int32 txdSlot = CTxdStore::FindTxdSlotByHash(hash);
 
-    if (Core::StaticRef<uint8>(0x18A8260))
+    if (m_bUseEpisodeTxds)
     {
-        const uint8* epMgr = Core::StaticRef<const uint8*>(0x19AB8F0);
+        const auto* epMgr = Core::StaticRef<const EpisodeManager*>(0x19AB8F0);
         if (epMgr)
         {
-            const uint16 count = *reinterpret_cast<const uint16*>(epMgr + 328);
-            const uint8* entries = *reinterpret_cast<const uint8* const*>(epMgr + 324);
-            for (uint16 i = 0; i < count; ++i)
+            for (uint16 i = 0; i < epMgr->m_nCount; ++i)
             {
-                const uint8* entry = entries + static_cast<size_t>(i) * 556;
-                if (entry[549])
+                const EpisodeContentEntry& entry = epMgr->m_pEntries[i];
+                if (entry.m_bEnabled)
                 {
-                    const char* txdPath = reinterpret_cast<const char*>(m_bIsInitialLoad ? (entry + 228) : (entry + 356));
+                    const char* txdPath = m_bIsInitialLoad ? entry.m_szInitialLoadingTxd : entry.m_szIngameLoadingTxd;
                     if (*txdPath)
                     {
                         CTxdStore::LoadTxd(txdSlot, txdPath);
@@ -204,7 +265,7 @@ bool __cdecl CLoadingScreens::LoadLoadingScreenTxds()
         else
         {
             CTxdStore::LoadTxd(txdSlot, "platform:/textures/loadingscreens_ingame");
-            if (Core::StaticRef<uint8>(0x18A8260))
+            if (m_bUseEpisodeTxds)
                 ok = (Core::StaticRef<void*>(0x19AB8F0) == nullptr);
         }
     }
@@ -217,9 +278,9 @@ bool __cdecl CLoadingScreens::LoadLoadingScreenTxds()
     }
 
     if (TxdDef* def = pool->GetAt(txdSlot))
-        Core::StaticRef<pgDictionaryBase*>(0x17243D4) = def->m_pDictionary;
+        ms_pDictionary = def->m_pDictionary;
     else
-        Core::StaticRef<pgDictionaryBase*>(0x17243D4) = nullptr;
+        ms_pDictionary = nullptr;
 
     return ok;
 }
@@ -227,36 +288,41 @@ bool __cdecl CLoadingScreens::LoadLoadingScreenTxds()
 // 0x423FA0
 void __cdecl CLoadingScreens::Shutdown(bool force)
 {
-    if (!force && !Core::StaticRef<uint8>(0x18A823A))
+    if (!force && !m_bIsInitialized)
         return;
 
-    Core::StaticRef<uint8>(0x18A823B) = 0;
-    Core::Hook::CallMethod<void>(0x7BD9F0, reinterpret_cast<void*>(Core::Rebase(0x10F8B00)));
-    Core::Hook::CallMethod<void>(0x7BC2C0, reinterpret_cast<void*>(Core::Rebase(0x10F8B00)), 0);
+    m_bLoadingActive = 0;
+    // 0x007BD9F0 / 0x007BC2C0: yükleme/render thread ve semafor senkronizasyonu (derin alt sistem)
+    Core::Hook::CallMethod<void>(0x007BD9F0, reinterpret_cast<void*>(Core::Rebase(0x10F8B00)));
+    Core::Hook::CallMethod<void>(0x007BC2C0, reinterpret_cast<void*>(Core::Rebase(0x10F8B00)), 0);
     CTxdStore::SetCurrentTxd(-1);
     const uint32 hash = CModelInfo::HashString("LOADINGSCREENS");
     const int32 txdSlot = CTxdStore::FindTxdSlotByHash(hash);
     if (!m_bIsInitialLoad)
         CTxdStore::RemoveRef(txdSlot);
     CTxdStore::RemoveTxdSlot(txdSlot);
-    Core::StaticRef<void*>(0x17243D4) = nullptr;
+    ms_pDictionary = nullptr;
     if (m_bIsInitialLoad)
-        Core::Hook::Call<void>(0x850020);
-    Core::StaticRef<uint8>(0x18A823A) = 0;
+    {
+        // 0x00850020: alt çağrı sub_84F570 pakette açılmadığı için korundu
+        Core::Hook::Call<void>(0x00850020);
+    }
+    m_bIsInitialized = 0;
 }
 
 // 0x4240A0
 uint8 __cdecl CLoadingScreens::IsInitialized()
 {
-    return Core::StaticRef<uint8>(0x18A823A);
+    return m_bIsInitialized;
 }
 
 // 0x4240B0
 int32 __cdecl CLoadingScreens::StopLoading()
 {
-    Core::StaticRef<uint8>(0x18A825D) = 0;
-    Core::StaticRef<uint8>(0x18A825C) = 1;
-    Core::Hook::CallMethod<void>(0x7BC2C0, reinterpret_cast<void*>(Core::Rebase(0x10F8B00)), 0);
-    Core::Hook::CallMethod<void>(0x7B57B0, reinterpret_cast<void*>(Core::Rebase(0x10F4CE8)), 0);
-    return Core::Hook::Call<int32>(0x7FAD40);
+    m_bUnk25D = 0;
+    m_bUnk25C = 1;
+    // 0x007BC2C0 / 0x007B57B0 / 0x007FAD40: yükleme iş parçacığı, dil/kayıt defteri ve font yeniden yükleme (dump kesik)
+    Core::Hook::CallMethod<void>(0x007BC2C0, reinterpret_cast<void*>(Core::Rebase(0x10F8B00)), 0);
+    Core::Hook::CallMethod<void>(0x007B57B0, reinterpret_cast<void*>(Core::Rebase(0x10F4CE8)), 0);
+    return Core::Hook::Call<int32>(0x007FAD40);
 }

@@ -5,9 +5,6 @@
 
 #include <cstdint>
 
-// ============================================================================
-// CTaskList (VTable: 0x00D86A24, Size: 0x44)
-// ============================================================================
 class CTaskList {
 public:
     virtual ~CTaskList(); // slot[0] -> 0x00A23980
@@ -17,9 +14,6 @@ public:
 VALIDATE_SIZE(CTaskList, 0x44);
 VALIDATE_OFFSET(CTaskList, m_apTasks, 0x04);
 
-// ============================================================================
-// CTaskComplexSequence (VTable: 0x00D86E04, Size: 0x6C)
-// ============================================================================
 class CTaskComplexSequence : public CTaskComplex {
 public:
     CTaskList m_taskList;          // +0x14 .. +0x57
@@ -39,11 +33,11 @@ public:
 VALIDATE_SIZE(CTaskComplexSequence, 0x6C);
 VALIDATE_OFFSET(CTaskComplexSequence, m_taskList,          0x14);
 VALIDATE_OFFSET(CTaskComplexSequence, m_nCurrentTaskIndex, 0x58);
+VALIDATE_OFFSET(CTaskComplexSequence, m_nRepeatMode,       0x5C);
+VALIDATE_OFFSET(CTaskComplexSequence, m_nRepeatCounter,    0x60);
+VALIDATE_OFFSET(CTaskComplexSequence, m_bFlushOnFinish,    0x64);
 VALIDATE_OFFSET(CTaskComplexSequence, m_nRefCount,         0x68);
 
-// ============================================================================
-// CTaskComplexUseSequence (VTable: 0x00D86B94, Size: 0x28)
-// ============================================================================
 class CTaskComplexUseSequence : public CTaskComplex {
 public:
     int32_t m_nSequenceId;       // +0x14
@@ -62,10 +56,10 @@ public:
 VALIDATE_SIZE(CTaskComplexUseSequence, 0x28);
 VALIDATE_OFFSET(CTaskComplexUseSequence, m_nSequenceId,       0x14);
 VALIDATE_OFFSET(CTaskComplexUseSequence, m_nCurrentTaskIndex, 0x18);
+VALIDATE_OFFSET(CTaskComplexUseSequence, m_nSubSequenceIndex, 0x1C);
+VALIDATE_OFFSET(CTaskComplexUseSequence, m_nRepeatCounter,    0x20);
+VALIDATE_OFFSET(CTaskComplexUseSequence, m_bActive,           0x24);
 
-// ============================================================================
-// CTaskComplexControlMovement (VTable: 0x00D8664C, Size: 0x2C)
-// ============================================================================
 class CTaskComplexControlMovement : public CTaskComplex {
 public:
     CTask*   m_pMoveTask;        // +0x14
@@ -84,9 +78,6 @@ VALIDATE_OFFSET(CTaskComplexControlMovement, m_pMoveTask,     0x14);
 VALIDATE_OFFSET(CTaskComplexControlMovement, m_pMainSubTask,  0x18);
 VALIDATE_OFFSET(CTaskComplexControlMovement, m_nControlFlags, 0x28);
 
-// ============================================================================
-// CTaskComplexSearchWander (VTable: 0x00E9F594, Size: 0x1C)
-// ============================================================================
 class CTaskComplexSearchWander : public CTaskComplex {
 public:
     float m_fHeading;     // +0x14
@@ -101,9 +92,6 @@ VALIDATE_SIZE(CTaskComplexSearchWander, 0x1C);
 VALIDATE_OFFSET(CTaskComplexSearchWander, m_fHeading,     0x14);
 VALIDATE_OFFSET(CTaskComplexSearchWander, m_fElapsedTime, 0x18);
 
-// ============================================================================
-// CTaskComplexCop / CTaskComplexCopHelicopter
-// ============================================================================
 class CTaskComplexCop : public CTaskComplex {
 public:
     bool    m_bFlag14;       // +0x14
@@ -128,9 +116,6 @@ public:
 };
 VALIDATE_SIZE(CTaskComplexCopHelicopter, 0x1C);
 
-// ============================================================================
-// CTaskComplexFallAndGetUp / CTaskComplexGetUpAndStandStill
-// ============================================================================
 class CTaskComplexFallAndGetUp : public CTaskComplex {
 public:
     int32_t m_nFallType;      // +0x14
@@ -155,9 +140,6 @@ public:
 };
 VALIDATE_SIZE(CTaskComplexGetUpAndStandStill, 0x14);
 
-// ============================================================================
-// CTaskComplexWaitForCondition / MyCarToStop / DoorToBeOpen / Time / SteppingOut
-// ============================================================================
 class CTaskComplexWaitForMyCarToStop : public CTaskComplex {
 public:
     eTaskType GetTaskType_Impl() const; // 0x00438CF0
@@ -206,9 +188,6 @@ public:
 };
 VALIDATE_SIZE(CTaskComplexWaitForSteppingOut, 0x18);
 
-// ============================================================================
-// CTaskComplexUseMobilePhoneAndMovement (VTable: 0x00DAD804, Size: 0x18)
-// ============================================================================
 class CTaskComplexUseMobilePhoneAndMovement : public CTaskComplex {
 public:
     int32_t m_nDurationMs; // +0x14
@@ -219,9 +198,6 @@ public:
 };
 VALIDATE_SIZE(CTaskComplexUseMobilePhoneAndMovement, 0x18);
 
-// ============================================================================
-// CTaskComplexPlayer* Leaf Accessors
-// ============================================================================
 class CTaskComplexPlayerSettingsTask : public CTaskComplex {
 public:
     bool    m_bFinished;    // +0x14
@@ -264,4 +240,3 @@ VALIDATE_SIZE(CTaskComplexNM, 0x2C);
 VALIDATE_OFFSET(CTaskComplexNM, m_pPendingNMTask, 0x28);
 
 void InstallTasksComplexHooks();
-

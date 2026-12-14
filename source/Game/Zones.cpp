@@ -1,10 +1,15 @@
 #include "Game/Zones.h"
+#include "Game/Hud.h"
+#include "Game/Timer.h"
 
 #include "Core/Hook.h"
 
-#include <cmath>
+#include <algorithm>
 #include <cfloat>
+#include <cmath>
 #include <cstring>
+#include <intrin.h>
+#include <numbers>
 
 namespace {
 
@@ -18,15 +23,56 @@ struct IslandBox {
     float maxZ;
     float pad1C;
 };
-static_assert(sizeof(IslandBox) == 0x20, "IslandBox size mismatch");
+VALIDATE_SIZE(IslandBox, 0x20);
 
-template <typename T>
-T& Ref(uintptr_t addr) {
-    return *reinterpret_cast<T*>(Core::Rebase(addr));
-}
+struct ZonesHashNodeValue {
+    uint8_t  m_bValid;   // +0x00
+    uint8_t  m_pad01[3]; // +0x01
+    uint32_t m_nValue;   // +0x04
+};
+VALIDATE_SIZE(ZonesHashNodeValue, 0x08);
+VALIDATE_OFFSET(ZonesHashNodeValue, m_nValue, 0x04);
 
-CZone* GetZoneArray() {
-    return reinterpret_cast<CZone*>(Core::Rebase(0x01205D10));
+struct ZonesHashNode {
+    uint32_t           m_nKey;   // +0x00
+    ZonesHashNodeValue m_value;  // +0x04
+    ZonesHashNode*     m_pNext;  // +0x0C
+};
+VALIDATE_SIZE(ZonesHashNode, 0x10);
+VALIDATE_OFFSET(ZonesHashNode, m_value, 0x04);
+VALIDATE_OFFSET(ZonesHashNode, m_pNext, 0x0C);
+
+struct ZonesHashMap {
+    ZonesHashNode** m_ppBuckets; // +0x00
+    uint16_t        m_nCapacity; // +0x04
+    uint16_t        m_nCount;    // +0x06
+    uint8_t         m_pad08[3];  // +0x08
+    uint8_t         m_bFlag;     // +0x0B
+};
+VALIDATE_SIZE(ZonesHashMap, 0x0C);
+VALIDATE_OFFSET(ZonesHashMap, m_nCapacity, 0x04);
+VALIDATE_OFFSET(ZonesHashMap, m_nCount,    0x06);
+VALIDATE_OFFSET(ZonesHashMap, m_bFlag,     0x0B);
+
+struct ZonesPairOfMaps {
+    uint32_t     m_nUnk00;  // +0x00
+    ZonesHashMap m_map0;    // +0x04 .. +0x0F (CDrawListMap alt nesnesi)
+    ZonesHashMap m_map1;    // +0x10 .. +0x1B
+};
+VALIDATE_SIZE(ZonesPairOfMaps, 0x1C);
+VALIDATE_OFFSET(ZonesPairOfMaps, m_map0, 0x04);
+VALIDATE_OFFSET(ZonesPairOfMaps, m_map1, 0x10);
+
+// 0x005B1C10 (sub_5B1C10): RAGE TLS sysMemAllocator::Free(ptr) (vtable[3])
+inline void RageTlsFree(void* ptr) {
+    if (!ptr) {
+        return;
+    }
+    const uintptr_t tlsArray = __readfsdword(0x2C);
+    const uintptr_t tlsBlock = *reinterpret_cast<const uintptr_t*>(tlsArray);
+    void* allocator = *reinterpret_cast<void**>(tlsBlock + 8);
+    using FreeFn = void(__thiscall*)(void*, void*);
+    (*reinterpret_cast<FreeFn**>(allocator))[3](allocator, ptr);
 }
 
 uint32_t* GetIslandBoxCounts() {
@@ -59,13 +105,13 @@ uint8_t IsPointInIslandIndex(const CVector* pos, uint32_t islandIndex) {
 } // namespace
 
 int __cdecl CTheZones::ComputeZoneCentersAndFlags() {
-    const uint32_t numZones = Ref<uint32_t>(0x01205CA4);
+    const uint32_t numZones = ms_nTotalNumberOfMapZones;
     int result = static_cast<int>(numZones);
     if (numZones == 0u) {
         return result;
     }
 
-    CZone* zones = GetZoneArray();
+    CZone* zones = GetMapZoneArray();
     for (uint32_t i = 0; i < numZones; ++i) {
         int64_t sumX = 0;
         int64_t sumY = 0;
@@ -117,35 +163,37 @@ uint8_t __cdecl CTheZones::PointLiesWithinZone(const CVector* pos, const CZone* 
 }
 
 uint8_t __cdecl CTheZones::Save() {
-    Core::Hook::Call<void>(0x0082DEA0, reinterpret_cast<void*>(Core::Rebase(0x01205CA4)), 4);
-    CZone* zones = GetZoneArray();
-    for (int i = 0; i < 300; ++i) {
+    // 0x0082DEA0 (jmp sub_82BF60): Save tamponuna yazma alt sistemi (pakette açılmamış)
+    Core::Hook::Call<void>(0x0082DEA0, &ms_nTotalNumberOfMapZones, 4);
+    CZone* zones = GetMapZoneArray();
+    for (int i = 0; i < MAX_NUM_MAP_ZONES; ++i) {
         Core::Hook::Call<void>(0x0082DEA0, &zones[i], static_cast<int>(sizeof(CZone)));
     }
-    Core::Hook::Call<void>(0x0082DEA0, reinterpret_cast<void*>(Core::Rebase(0x01205CA8)), 100);
-    Core::Hook::Call<void>(0x0082DEA0, reinterpret_cast<void*>(Core::Rebase(0x01205C90)), 4);
+    Core::Hook::Call<void>(0x0082DEA0, GetZonesVisited(), MAX_ZONES_VISITED);
+    Core::Hook::Call<void>(0x0082DEA0, &ms_nZonesRevealed, 4);
     return 1;
 }
 
 uint8_t __cdecl CTheZones::Load() {
-    Core::Hook::Call<void>(0x0082DEB0, reinterpret_cast<void*>(Core::Rebase(0x01205CA4)), 4);
-    CZone* zones = GetZoneArray();
-    for (int i = 0; i < 300; ++i) {
+    // 0x0082DEB0 (jmp sub_82BFE0): Save tamponundan okuma alt sistemi (pakette açılmamış)
+    Core::Hook::Call<void>(0x0082DEB0, &ms_nTotalNumberOfMapZones, 4);
+    CZone* zones = GetMapZoneArray();
+    for (int i = 0; i < MAX_NUM_MAP_ZONES; ++i) {
         Core::Hook::Call<void>(0x0082DEB0, &zones[i], static_cast<int>(sizeof(CZone)));
     }
-    Core::Hook::Call<void>(0x0082DEB0, reinterpret_cast<void*>(Core::Rebase(0x01205CA8)), 100);
-    Core::Hook::Call<void>(0x0082DEB0, reinterpret_cast<void*>(Core::Rebase(0x01205C90)), 4);
+    Core::Hook::Call<void>(0x0082DEB0, GetZonesVisited(), MAX_ZONES_VISITED);
+    Core::Hook::Call<void>(0x0082DEB0, &ms_nZonesRevealed, 4);
     return 1;
 }
 
 CZone* __cdecl CTheZones::FindSmallestZoneForPosition(const CVector* pos) {
-    CZone* zones = GetZoneArray();
+    CZone* zones = GetMapZoneArray();
     uint32_t bestSpan = static_cast<uint32_t>(
         (static_cast<int32_t>(zones[0].m_nMaxX) - static_cast<int32_t>(zones[0].m_nMinX)) +
         (static_cast<int32_t>(zones[0].m_nMaxY) - static_cast<int32_t>(zones[0].m_nMinY)));
     CZone* bestZone = &zones[0];
 
-    const uint32_t numZones = Ref<uint32_t>(0x01205CA4);
+    const uint32_t numZones = ms_nTotalNumberOfMapZones;
     for (uint32_t i = 1; i < numZones; ++i) {
         if (PointLiesWithinZone(pos, &zones[i]) != 0) {
             const uint32_t span = static_cast<uint32_t>(
@@ -162,7 +210,7 @@ CZone* __cdecl CTheZones::FindSmallestZoneForPosition(const CVector* pos) {
 }
 
 CZone* __cdecl CTheZones::GetMapZone(int index) {
-    return &GetZoneArray()[index];
+    return &GetMapZoneArray()[index];
 }
 
 int __cdecl CTheZones::GetIslandForPosition(const CVector* pos) {
@@ -204,6 +252,7 @@ uint8_t __cdecl CTheZones::IsPointInIsland1(const CVector* pos) {
 }
 
 int __cdecl CTheZones::Init() {
+    // 0x00B3CC50: CSaveGames::RegisterSaveHandler (harici alt sistem)
     return Core::Hook::CallMethod<int>(
         0x00B3CC50,
         reinterpret_cast<void*>(Core::Rebase(0x01692078)),
@@ -214,6 +263,7 @@ int __cdecl CTheZones::Init() {
 
 int __cdecl CTheZones::PostZonesInit() {
     ComputeZoneCentersAndFlags();
+    // 0x0088BB90 (loc_88BB90): pakette açılmamış post-init kuyruk atlaması
     return Core::Hook::Call<int>(0x0088BB90);
 }
 
@@ -226,19 +276,13 @@ void __cdecl CTheZones::AddIslandBounds(
     float maxZ,
     uint32_t islandIndex) {
     if (minX > maxX) {
-        const float tmp = minX;
-        minX = maxX;
-        maxX = tmp;
+        std::swap(minX, maxX);
     }
     if (minY > maxY) {
-        const float tmp = minY;
-        minY = maxY;
-        maxY = tmp;
+        std::swap(minY, maxY);
     }
     if (minZ > maxZ) {
-        const float tmp = minZ;
-        minZ = maxZ;
-        maxZ = tmp;
+        std::swap(minZ, maxZ);
     }
 
     if (islandIndex <= 3u) {
@@ -259,7 +303,7 @@ void __cdecl CTheZones::AddIslandBounds(
 }
 
 uint8_t __cdecl CTheZones::IsPointInZone(const CVector* pos, uint32_t textLabelPart1, uint32_t textLabelPart2) {
-    const uint32_t numZones = Ref<uint32_t>(0x01205CA4);
+    const uint32_t numZones = ms_nTotalNumberOfMapZones;
     for (uint32_t i = 0; i < numZones; ++i) {
         const CZone* zone = GetMapZone(static_cast<int>(i));
         if (*reinterpret_cast<const uint32_t*>(zone->m_szTextLabel) == textLabelPart1 &&
@@ -272,8 +316,8 @@ uint8_t __cdecl CTheZones::IsPointInZone(const CVector* pos, uint32_t textLabelP
 }
 
 void* __cdecl CTheZones::Initialise() {
-    CZone* zones = GetZoneArray();
-    for (int i = 0; i < 300; ++i) {
+    CZone* zones = GetMapZoneArray();
+    for (int i = 0; i < MAX_NUM_MAP_ZONES; ++i) {
         *reinterpret_cast<uint32_t*>(zones[i].m_szInfoLabel) = 0;
         *reinterpret_cast<uint32_t*>(zones[i].m_szInfoLabel + 4) = 0;
         *reinterpret_cast<uint32_t*>(zones[i].m_szTextLabel) = 0;
@@ -302,7 +346,7 @@ void* __cdecl CTheZones::Initialise() {
     counts[1] = 0;
     counts[2] = 0;
     counts[3] = 0;
-    Ref<uint32_t>(0x01205CA4) = 1;
+    ms_nTotalNumberOfMapZones = 1;
 
     IslandBox (*boxes)[10] = GetIslandBoxes();
     for (int island = 0; island < 4; ++island) {
@@ -346,60 +390,54 @@ void CTheZones::InjectHooks() {
 namespace CTheZonesAux {
 
 void __fastcall ClearHashNodeValue(void* self, void* /*edx*/) {
-    auto* p = static_cast<uint8_t*>(self);
-    p[0] = 0;
-    *reinterpret_cast<uint32_t*>(p + 4) = 0;
+    auto* val = static_cast<ZonesHashNodeValue*>(self);
+    val->m_bValid = 0;
+    val->m_nValue = 0;
 }
 
 int __fastcall HashMapClear(void* self, void* /*edx*/) {
-    struct HashMap {
-        void** m_ppBuckets;
-        uint16_t m_nCapacity;
-        uint16_t m_nCount;
-    };
-
-    auto* map = static_cast<HashMap*>(self);
+    auto* map = static_cast<ZonesHashMap*>(self);
     for (uint32_t i = 0; i < map->m_nCapacity; ++i) {
-        auto* node = static_cast<uint8_t*>(map->m_ppBuckets[i]);
+        ZonesHashNode* node = map->m_ppBuckets[i];
         while (node != nullptr) {
-            auto* next = *reinterpret_cast<uint8_t**>(node + 0x0C);
-            ClearHashNodeValue(node + 4, nullptr);
-            Core::Hook::Call<void>(0x005B1C10, node);
+            ZonesHashNode* next = node->m_pNext;
+            ClearHashNodeValue(&node->m_value, nullptr);
+            RageTlsFree(node);
             node = next;
         }
     }
 
-    const int result = Core::Hook::Call<int>(0x005B1C10, map->m_ppBuckets);
+    RageTlsFree(map->m_ppBuckets);
     map->m_ppBuckets = nullptr;
     map->m_nCount = 0;
     map->m_nCapacity = 0;
-    return result;
+    return 0;
 }
 
 int __fastcall ClearPairOfMaps(void* self, void* /*edx*/) {
-    auto* p = static_cast<uint8_t*>(self);
-    Core::Hook::CallMethod<void>(0x007C14E0, p + 4);
-    return HashMapClear(p + 0x10, nullptr);
+    auto* pair = static_cast<ZonesPairOfMaps*>(self);
+    reinterpret_cast<CDrawListMap*>(&pair->m_map0)->Kill();
+    return HashMapClear(&pair->m_map1, nullptr);
 }
 
 void* __fastcall CtorPairOfMaps(void* self, void* /*edx*/) {
-    auto* p = static_cast<uint8_t*>(self);
-    *reinterpret_cast<uint32_t*>(p + 0x00) = 0;
-    *reinterpret_cast<uint16_t*>(p + 0x0A) = 0;
-    *reinterpret_cast<uint16_t*>(p + 0x08) = 0;
-    *reinterpret_cast<uint32_t*>(p + 0x04) = 0;
-    p[0x0F] = 0;
-    *reinterpret_cast<uint16_t*>(p + 0x16) = 0;
-    *reinterpret_cast<uint16_t*>(p + 0x14) = 0;
-    *reinterpret_cast<uint32_t*>(p + 0x10) = 0;
-    p[0x1B] = 0;
-    Core::Hook::CallMethod<void>(0x007C14E0, p + 4);
-    HashMapClear(p + 0x10, nullptr);
-    return p;
+    auto* pair = static_cast<ZonesPairOfMaps*>(self);
+    pair->m_nUnk00 = 0;
+    pair->m_map0.m_nCapacity = 0;
+    pair->m_map0.m_nCount = 0;
+    pair->m_map0.m_ppBuckets = nullptr;
+    pair->m_map0.m_bFlag = 0;
+    pair->m_map1.m_nCount = 0;
+    pair->m_map1.m_nCapacity = 0;
+    pair->m_map1.m_ppBuckets = nullptr;
+    pair->m_map1.m_bFlag = 0;
+    reinterpret_cast<CDrawListMap*>(&pair->m_map0)->Kill();
+    HashMapClear(&pair->m_map1, nullptr);
+    return pair;
 }
 
 int __cdecl GetTrafficLightStateNS(uint8_t isLongCycle, int timeOffset) {
-    const uint32_t gameTime = Ref<uint32_t>(0x011DDF3C) + static_cast<uint32_t>(timeOffset);
+    const uint32_t gameTime = CTimer::m_snTimeInMilliseconds + static_cast<uint32_t>(timeOffset);
     if (isLongCycle != 0) {
         const uint32_t phase = gameTime % 40000u;
         if (phase < 25000u) {
@@ -416,7 +454,7 @@ int __cdecl GetTrafficLightStateNS(uint8_t isLongCycle, int timeOffset) {
 }
 
 int __cdecl GetTrafficLightStateEW(uint8_t isLongCycle, int timeOffset) {
-    const uint32_t gameTime = Ref<uint32_t>(0x011DDF3C) + static_cast<uint32_t>(timeOffset);
+    const uint32_t gameTime = CTimer::m_snTimeInMilliseconds + static_cast<uint32_t>(timeOffset);
     if (isLongCycle != 0) {
         const uint32_t phase = gameTime % 40000u;
         if (phase < 27500u) {
@@ -448,7 +486,8 @@ int __cdecl GetTrafficLightOrientationFromDeg(float angleDeg) {
 }
 
 int __cdecl GetTrafficLightOrientationFromDir(float dirX, float dirY) {
-    float deg = static_cast<float>(std::atan2(-static_cast<double>(dirX), static_cast<double>(dirY))) * 57.2957763671875f;
+    constexpr float kRadToDeg = 180.0f / std::numbers::pi_v<float>;
+    float deg = static_cast<float>(std::atan2(-static_cast<double>(dirX), static_cast<double>(dirY))) * kRadToDeg;
     while (deg < 0.0f) {
         deg += 360.0f;
     }
@@ -456,6 +495,7 @@ int __cdecl GetTrafficLightOrientationFromDir(float dirX, float dirY) {
 }
 
 float* __cdecl InitTrafficLightColors() {
+    // 0x0088A3E0 / 0x0088A230: görsel ayarlar/trafik ışığı renk yapılandırma okuyucusu (harici)
     Core::Hook::CallMethod<void>(
         0x0088A3E0,
         reinterpret_cast<void*>(Core::Rebase(0x01209140)),
@@ -489,6 +529,7 @@ float* __cdecl InitTrafficLightColors() {
 }
 
 uint8_t __cdecl ShouldVehicleStopForTrafficLight(void* vehicle, float* outSpeed, int nodeIdx, int linkIdx) {
+    // CVehicle alanları: +0x20 m_pMatrix, +0xE24 nodeAddr[], +0xE5C linkSlot[], +0xFA0 driverPed
     auto* veh = static_cast<uint8_t*>(vehicle);
     const uint32_t curNodeAddr = *reinterpret_cast<const uint32_t*>(veh + 0xE24 + nodeIdx * 4);
     const uint16_t areaId = static_cast<uint16_t>(curNodeAddr & 0xFFFFu);
@@ -519,6 +560,7 @@ uint8_t __cdecl ShouldVehicleStopForTrafficLight(void* vehicle, float* outSpeed,
         if (lightState != 1) {
             return 0;
         }
+        // 0x00BE6140: alt yordam sub_BE6020 pakette açılmamış (sürücü hız/agresiflik kontrolü)
         if (Core::Hook::Call<uint8_t>(0x00BE6140, *reinterpret_cast<void**>(veh + 0xFA0)) != 0) {
             return 0;
         }
@@ -555,7 +597,7 @@ uint8_t __cdecl ShouldVehicleStopForTrafficLight(void* vehicle, float* outSpeed,
         dir.z * stopRatio + curZ
     };
 
-    Core::Hook::CallMethod<void>(0x0042F5D0, &dir);
+    dir.Normalise();
 
     const auto* mat = *reinterpret_cast<const float* const*>(veh + 0x20);
     const float proj =

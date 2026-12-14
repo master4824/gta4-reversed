@@ -19,20 +19,62 @@ struct scrNativeCallContext
     }
 };
 
+struct CFontSlot
+{
+    uint32 m_nUnk00;           // +0x00
+    float  m_fScaleX;          // +0x04
+    float  m_fScaleY;          // +0x08
+    uint32 m_nUnk0C;           // +0x0C
+    uint8  m_nFontStyle;       // +0x10
+    uint8  m_nUnk11;           // +0x11
+    uint8  m_pad12[2];         // +0x12
+    uint32 m_nColor;           // +0x14
+    uint8  m_bCentre;          // +0x18
+    uint8  m_pad19[4];         // +0x19
+    uint8  m_bBackground;      // +0x1D
+    uint8  m_pad1E[2];         // +0x1E
+    float  m_fWrapStart;       // +0x20
+    float  m_fWrapEnd;         // +0x24
+    int32  m_nDropShadowCount; // +0x28
+    uint8  m_pad2C[8];         // +0x2C
+    uint32 m_nDropColor;       // +0x34
+    uint8  m_nDropCount;       // +0x38
+    uint8  m_nEdgeSize;        // +0x39
+    uint8  m_pad3A[0x42];      // +0x3A .. +0x7B
+};
+VALIDATE_SIZE(CFontSlot, 0x7C);
+VALIDATE_OFFSET(CFontSlot, m_fScaleX,          0x04);
+VALIDATE_OFFSET(CFontSlot, m_fScaleY,          0x08);
+VALIDATE_OFFSET(CFontSlot, m_nFontStyle,       0x10);
+VALIDATE_OFFSET(CFontSlot, m_nUnk11,           0x11);
+VALIDATE_OFFSET(CFontSlot, m_nColor,           0x14);
+VALIDATE_OFFSET(CFontSlot, m_bCentre,          0x18);
+VALIDATE_OFFSET(CFontSlot, m_bBackground,      0x1D);
+VALIDATE_OFFSET(CFontSlot, m_fWrapStart,       0x20);
+VALIDATE_OFFSET(CFontSlot, m_fWrapEnd,         0x24);
+VALIDATE_OFFSET(CFontSlot, m_nDropShadowCount, 0x28);
+VALIDATE_OFFSET(CFontSlot, m_nDropColor,       0x34);
+VALIDATE_OFFSET(CFontSlot, m_nDropCount,       0x38);
+VALIDATE_OFFSET(CFontSlot, m_nEdgeSize,        0x39);
+
 class CFont
 {
 public:
     static inline int32& ms_nCurrentSlot = Core::StaticRef<int32>(0x118D5A0);
     static inline int32& ms_nRenderIndex = Core::StaticRef<int32>(0x118F0CC);
 
+    static CFontSlot* GetSlot()
+    {
+        return &reinterpret_cast<CFontSlot*>(Core::Rebase(0x1196F00))[ms_nCurrentSlot];
+    }
+
     static uint8* GetSlotBase()
     {
-        return reinterpret_cast<uint8*>(Core::Rebase(0x1196F00)) + 124 * ms_nCurrentSlot;
+        return reinterpret_cast<uint8*>(GetSlot());
     }
 
     static void InjectHooks();
 
-    // Core CFont state & helpers (19)
     static uint32 __cdecl SafeStrlen(const char* str);
     static bool   __cdecl IsWideScreen();
     static bool   __cdecl IsHiDef();
@@ -53,7 +95,6 @@ public:
     static int32  __cdecl Thunk7E7190(int32 a1);
     static int32  __cdecl Thunk7E71B0(int32 a1);
 
-    // Native wrappers 0xBB4530..0xBB4FE0 (52)
     static int32  __cdecl Native_BB4530(scrNativeCallContext* ctx);
     static int32  __cdecl Native_BB4580(scrNativeCallContext* ctx);
     static int32  __cdecl Native_IsWideScreen(scrNativeCallContext* ctx);

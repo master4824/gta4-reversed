@@ -3,14 +3,40 @@
 #include "Game/Radar.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
+
 #include <cstring>
 
 namespace
 {
-    bool  (__cdecl* const kIsWideScreen)()           = &CFont::IsWideScreen;
-    bool  (__cdecl* const kIsHiDef)()                = &CFont::IsHiDef;
-    uint8 (__cdecl* const kIsHudPrefEnabled)()       = &CFont::IsHudPreferenceEnabled;
-    int32 (__cdecl* const kSetRenderIndex)(int32)    = &CFont::SetRenderIndex;
+    struct ScriptThreadFontState
+    {
+        uint8 m_pad00[152];   // +0x00 .. +0x97
+        uint8 m_bFlag98;      // +0x98 (152)
+        uint8 m_bFlag99;      // +0x99 (153)
+        uint8 m_bFlag9A;      // +0x9A (154)
+    };
+    VALIDATE_OFFSET(ScriptThreadFontState, m_bFlag98, 152);
+    VALIDATE_OFFSET(ScriptThreadFontState, m_bFlag99, 153);
+    VALIDATE_OFFSET(ScriptThreadFontState, m_bFlag9A, 154);
+
+    inline uint32 PackRGBA(uint8 r, uint8 g, uint8 b, uint8 a)
+    {
+        return (static_cast<uint32>(a) << 24)
+             | (static_cast<uint32>(r) << 16)
+             | (static_cast<uint32>(g) << 8)
+             | static_cast<uint32>(b);
+    }
+
+    inline ScriptThreadFontState* GetCurrentScriptThread()
+    {
+        // 0x00804230 (jmp sub_5A4CA0): aktif rage::scrThread işaretçisi (sub_5A4CA0 pakette açılmamış)
+        return Core::Hook::Call<ScriptThreadFontState*>(0x00804230);
+    }
+
+    bool  (__cdecl* const kIsWideScreen)()        = &CFont::IsWideScreen;
+    bool  (__cdecl* const kIsHiDef)()             = &CFont::IsHiDef;
+    uint8 (__cdecl* const kIsHudPrefEnabled)()    = &CFont::IsHudPreferenceEnabled;
+    int32 (__cdecl* const kSetRenderIndex)(int32) = &CFont::SetRenderIndex;
 
     void __declspec(naked) HookedIsWideScreen()
     {
@@ -185,8 +211,10 @@ bool __cdecl CFont::SetSubtitles(uint8 enable, int16 a2, int16 a3)
 // 0xBB03D0
 int32 __cdecl CFont::PrintStringAscii(float x, float y, const char* text)
 {
-    const int32 wide = Core::Hook::Call<int32>(0xBAF1C0, text, 0);
-    return Core::Hook::Call<int32>(0xBB02A0, x, y, wide);
+    // 0x00BAF1C0: metin anahtarı çözümleyici (sub_D0ECA0 / sub_7B54C0)
+    // 0x00BB02A0: CFont iç render hattı (sub_7F91F0..sub_7FEE50 render çağrıları)
+    const int32 wide = Core::Hook::Call<int32>(0x00BAF1C0, text, 0);
+    return Core::Hook::Call<int32>(0x00BB02A0, x, y, wide);
 }
 
 // 0xBB06A0
@@ -199,99 +227,96 @@ int32 __cdecl CFont::SetRenderIndex(int32 idx)
 // 0xBB06B0
 int32 __cdecl CFont::SetScale(float x, float y)
 {
-    uint8* slot = GetSlotBase();
-    *reinterpret_cast<float*>(slot + 0x04) = x;
-    *reinterpret_cast<float*>(slot + 0x08) = y;
-    return 124 * ms_nCurrentSlot;
+    CFontSlot* slot = GetSlot();
+    slot->m_fScaleX = x;
+    slot->m_fScaleY = y;
+    return static_cast<int32>(sizeof(CFontSlot)) * ms_nCurrentSlot;
 }
 
 // 0xBB06E0
 int32 __cdecl CFont::SetFontStyle(uint8 style, uint8 unk)
 {
-    const int32 off = 124 * ms_nCurrentSlot;
-    uint8* slot = GetSlotBase();
-    slot[0x10] = style;
-    slot[0x11] = unk;
-    return off;
+    CFontSlot* slot = GetSlot();
+    slot->m_nFontStyle = style;
+    slot->m_nUnk11     = unk;
+    return static_cast<int32>(sizeof(CFontSlot)) * ms_nCurrentSlot;
 }
 
 // 0xBB0780
 int32 __cdecl CFont::SetDropShadowCount(int32 count)
 {
-    const int32 off = 124 * ms_nCurrentSlot;
-    *reinterpret_cast<int32*>(GetSlotBase() + 0x28) = count;
-    return off;
+    GetSlot()->m_nDropShadowCount = count;
+    return static_cast<int32>(sizeof(CFontSlot)) * ms_nCurrentSlot;
 }
 
 // 0xBB07A0
 int32 __cdecl CFont::SetWrapEnd(float endX)
 {
-    const int32 off = 124 * ms_nCurrentSlot;
-    *reinterpret_cast<float*>(GetSlotBase() + 0x24) = endX;
-    return off;
+    GetSlot()->m_fWrapEnd = endX;
+    return static_cast<int32>(sizeof(CFontSlot)) * ms_nCurrentSlot;
 }
 
 // 0xBB07C0
 int32 __cdecl CFont::SetWrap(float startX, float endX)
 {
-    uint8* slot = GetSlotBase();
-    *reinterpret_cast<float*>(slot + 0x20) = startX;
-    *reinterpret_cast<float*>(slot + 0x24) = endX;
-    return 124 * ms_nCurrentSlot;
+    CFontSlot* slot = GetSlot();
+    slot->m_fWrapStart = startX;
+    slot->m_fWrapEnd   = endX;
+    return static_cast<int32>(sizeof(CFontSlot)) * ms_nCurrentSlot;
 }
 
 // 0xBB3F60
 uint32 __cdecl CFont::SetColor(uint8 r, uint8 g, uint8 b, uint8 a)
 {
-    const uint32 packed = (static_cast<uint32>(a) << 24)
-        | (static_cast<uint32>(r) << 16)
-        | (static_cast<uint32>(g) << 8)
-        | static_cast<uint32>(b);
-    *reinterpret_cast<uint32*>(GetSlotBase() + 0x14) = packed;
+    const uint32 packed = PackRGBA(r, g, b, a);
+    GetSlot()->m_nColor = packed;
     return packed;
 }
 
 // 0xBB3F90
 uint32 __cdecl CFont::SetDropColor(uint8 count, uint8 r, uint8 g, uint8 b, uint8 a)
 {
-    const int32 off = 124 * ms_nCurrentSlot;
-    const uint32 packed = (static_cast<uint32>(a) << 24)
-        | (static_cast<uint32>(r) << 16)
-        | (static_cast<uint32>(g) << 8)
-        | static_cast<uint32>(b);
-    uint8* slot = GetSlotBase();
-    *reinterpret_cast<uint32*>(slot + 0x34) = packed;
-    slot[0x38] = count;
-    return static_cast<uint32>(off);
+    CFontSlot* slot = GetSlot();
+    slot->m_nDropColor = PackRGBA(r, g, b, a);
+    slot->m_nDropCount = count;
+    return static_cast<uint32>(static_cast<int32>(sizeof(CFontSlot)) * ms_nCurrentSlot);
 }
 
 // 0xBB3FD0
 uint32 __cdecl CFont::SetEdge(uint8 size, uint8 r, uint8 g, uint8 b, uint8 a)
 {
-    const int32 off = 124 * ms_nCurrentSlot;
-    const uint32 packed = (static_cast<uint32>(a) << 24)
-        | (static_cast<uint32>(r) << 16)
-        | (static_cast<uint32>(g) << 8)
-        | static_cast<uint32>(b);
-    uint8* slot = GetSlotBase();
-    *reinterpret_cast<uint32*>(slot + 0x34) = packed;
-    slot[0x39] = size;
-    return static_cast<uint32>(off);
+    CFontSlot* slot = GetSlot();
+    slot->m_nDropColor = PackRGBA(r, g, b, a);
+    slot->m_nEdgeSize  = size;
+    return static_cast<uint32>(static_cast<int32>(sizeof(CFontSlot)) * ms_nCurrentSlot);
 }
 
-// 0xBB0880
-int32 __cdecl CFont::Thunk7FA570(int32 a1) { return Core::Hook::Call<int32>(0x7FA570, a1); }
-// 0xBB0890
-int32 __cdecl CFont::Thunk7F9260()         { return Core::Hook::Call<int32>(0x7F9260); }
-// 0xBB08A0
-int32 __cdecl CFont::Thunk7E7190(int32 a1) { return Core::Hook::Call<int32>(0x7E7190, a1); }
-// 0xBB08B0
-int32 __cdecl CFont::Thunk7E71B0(int32 a1) { return Core::Hook::Call<int32>(0x7E71B0, a1); }
+// 0xBB0880 -> 0x007FA570: akış font TXD yükleyicisi (sub_424C30 / sub_4052A0 / sub_7FA4F0 / sub_7F92F0 açılmamış)
+int32 __cdecl CFont::Thunk7FA570(int32 a1) { return Core::Hook::Call<int32>(0x007FA570, a1); }
+// 0xBB0890 -> 0x007F9260: akış font TXD bırakıcısı (sub_424C30 / sub_7BC2C0 açılmamış)
+int32 __cdecl CFont::Thunk7F9260()         { return Core::Hook::Call<int32>(0x007F9260); }
+
+// 0xBB08A0 -> 0x007E7190: font yuvası kullanılabilir mi
+int32 __cdecl CFont::Thunk7E7190(int32 a1)
+{
+    const int32 activeFont = Core::StaticRef<int32>(0x00F1326C);
+    if (activeFont == -1)
+        return 1;
+    return (activeFont == a1 && Core::StaticRef<uint8>(0x01179D84) == 1) ? 1 : 0;
+}
+
+// 0xBB08B0 -> 0x007E71B0: font yuvası aktif ve kilitsiz mi
+int32 __cdecl CFont::Thunk7E71B0(int32 a1)
+{
+    const int32 activeFont = Core::StaticRef<int32>(0x00F1326C);
+    return (activeFont == a1 && Core::StaticRef<uint8>(0x01179D84) == 0) ? 1 : 0;
+}
 
 // 0xBB4530
 int32 __cdecl CFont::Native_BB4530(scrNativeCallContext* ctx)
 {
-    const uint8 res = Core::Hook::Call<uint8>(0xBAFE80, ctx->GetArg<int32>(0));
+    // 0x00BAFE80: sub_7B4F00 sarmalayıcısı (açılmamış)
+    const uint8 res = Core::Hook::Call<uint8>(0x00BAFE80, ctx->GetArg<int32>(0));
     ctx->SetReturn<uint32>(res);
     return res;
 }
@@ -299,7 +324,8 @@ int32 __cdecl CFont::Native_BB4530(scrNativeCallContext* ctx)
 // 0xBB4580
 int32 __cdecl CFont::Native_BB4580(scrNativeCallContext* ctx)
 {
-    const uint8 res = Core::Hook::Call<uint8>(0xBAFEA0, ctx->GetArg<int32>(0));
+    // 0x00BAFEA0: sub_7B4F50 sarmalayıcısı (açılmamış)
+    const uint8 res = Core::Hook::Call<uint8>(0x00BAFEA0, ctx->GetArg<int32>(0));
     ctx->SetReturn<uint32>(res);
     return res;
 }
@@ -372,9 +398,8 @@ uint32 __cdecl CFont::Native_SetColor(scrNativeCallContext* ctx)
 // 0xBB47D0
 int32 __cdecl CFont::Native_SetCentre(scrNativeCallContext* ctx)
 {
-    const bool on = (ctx->GetArg<int32>(0) != 0);
-    GetSlotBase()[0x18] = on ? 1 : 0;
-    return 124 * ms_nCurrentSlot;
+    GetSlot()->m_bCentre = (ctx->GetArg<int32>(0) != 0) ? 1 : 0;
+    return static_cast<int32>(sizeof(CFontSlot)) * ms_nCurrentSlot;
 }
 
 // 0xBB4850
@@ -386,9 +411,8 @@ int32 __cdecl CFont::Native_SetWrap(scrNativeCallContext* ctx)
 // 0xBB4890
 int32 __cdecl CFont::Native_SetBackground(scrNativeCallContext* ctx)
 {
-    const bool on = (ctx->GetArg<int32>(0) != 0);
-    GetSlotBase()[0x1D] = on ? 1 : 0;
-    return 124 * ms_nCurrentSlot;
+    GetSlot()->m_bBackground = (ctx->GetArg<int32>(0) != 0) ? 1 : 0;
+    return static_cast<int32>(sizeof(CFontSlot)) * ms_nCurrentSlot;
 }
 
 // 0xBB48F0
@@ -453,7 +477,8 @@ int32 __cdecl CFont::Native_BB4A30(scrNativeCallContext* ctx)
     const int32 val = ctx->GetArg<int32>(0);
     Core::StaticRef<int32>(0x1180320) = val;
     void* mgr = reinterpret_cast<void*>(Core::Rebase(0x1615844));
-    const int32 res = Core::Hook::CallMethod<int32>(0x98E310, mgr, val);
+    // 0x0098E310: alt yordam sub_98E0E0 açılmamış
+    const int32 res = Core::Hook::CallMethod<int32>(0x0098E310, mgr, val);
     ms_nRenderIndex = 0;
     return res;
 }
@@ -461,7 +486,8 @@ int32 __cdecl CFont::Native_BB4A30(scrNativeCallContext* ctx)
 // 0xBB4A50
 int32 __cdecl CFont::Native_BB4A50(scrNativeCallContext* ctx)
 {
-    const uint8 res = Core::Hook::Call<uint8>(0xBB15A0);
+    // 0x00BB15A0 (jmp sub_85C630): help mesajı durumu (sub_85C630 açılmamış)
+    const uint8 res = Core::Hook::Call<uint8>(0x00BB15A0);
     ctx->SetReturn<uint32>(res);
     return res;
 }
@@ -470,25 +496,25 @@ int32 __cdecl CFont::Native_BB4A50(scrNativeCallContext* ctx)
 int32 __cdecl CFont::Native_BB4A90(scrNativeCallContext* ctx)
 {
     const bool enable = (ctx->GetArg<int32>(0) != 0);
-    uint8* thread = Core::Hook::Call<uint8*>(0x804230);
-    if (thread[153])
+    ScriptThreadFontState* thread = GetCurrentScriptThread();
+    if (thread->m_bFlag99)
     {
-        thread = Core::Hook::Call<uint8*>(0x804230);
+        thread = GetCurrentScriptThread();
         if (enable)
         {
-            if (!thread[154])
+            if (!thread->m_bFlag9A)
             {
                 ++Core::StaticRef<int32>(0x118BAEC);
-                thread = Core::Hook::Call<uint8*>(0x804230);
-                thread[154] = 1;
+                thread = GetCurrentScriptThread();
+                thread->m_bFlag9A = 1;
             }
         }
-        else if (thread[154])
+        else if (thread->m_bFlag9A)
         {
             if (Core::StaticRef<int32>(0x118BAEC) > 0)
                 --Core::StaticRef<int32>(0x118BAEC);
-            thread = Core::Hook::Call<uint8*>(0x804230);
-            thread[154] = 0;
+            thread = GetCurrentScriptThread();
+            thread->m_bFlag9A = 0;
         }
     }
     return reinterpret_cast<int32>(thread);
@@ -498,16 +524,17 @@ int32 __cdecl CFont::Native_BB4A90(scrNativeCallContext* ctx)
 int32 __cdecl CFont::Native_BB4AD0(scrNativeCallContext* ctx)
 {
     const uint8 enable = (ctx->GetArg<int32>(0) != 0) ? 1 : 0;
-    uint8* thread = Core::Hook::Call<uint8*>(0x804230);
-    thread[152] = enable;
+    ScriptThreadFontState* thread = GetCurrentScriptThread();
+    thread->m_bFlag98 = enable;
     return reinterpret_cast<int32>(thread);
 }
 
 // 0xBB4AF0
 int32 __cdecl CFont::Native_BB4AF0(scrNativeCallContext* ctx)
 {
+    // 0x00BB4080: CFont/HUD dörtgen çizimi (harici grc/D3D9 render hattı)
     return Core::Hook::Call<int32>(
-        0xBB4080,
+        0x00BB4080,
         ctx->GetArg<float>(0),
         ctx->GetArg<float>(1),
         ctx->GetArg<float>(2),
@@ -518,13 +545,15 @@ int32 __cdecl CFont::Native_BB4AF0(scrNativeCallContext* ctx)
 // 0xBB4B30
 int32 __cdecl CFont::Native_BB4B30(scrNativeCallContext* ctx)
 {
-    return Core::Hook::Call<int32>(0xBB1940, ctx->GetArg<int32>(0), ctx->GetArg<int32>(1), ctx->GetArg<int32>(2));
+    // 0x00BB1940 (jmp sub_7E3ED0): HUD/metin köprü yordamı (açılmamış)
+    return Core::Hook::Call<int32>(0x00BB1940, ctx->GetArg<int32>(0), ctx->GetArg<int32>(1), ctx->GetArg<int32>(2));
 }
 
 // 0xBB4B50
 int32 __cdecl CFont::Native_BB4B50(scrNativeCallContext* ctx)
 {
-    const int32 res = Core::Hook::Call<int32>(0xBB1950, ctx->GetArg<int32>(0));
+    // 0x00BB1950 (jmp sub_7E3290): HUD/metin köprü yordamı (açılmamış)
+    const int32 res = Core::Hook::Call<int32>(0x00BB1950, ctx->GetArg<int32>(0));
     ctx->SetReturn<int32>(res);
     return res;
 }
@@ -532,7 +561,8 @@ int32 __cdecl CFont::Native_BB4B50(scrNativeCallContext* ctx)
 // 0xBB4B70
 int32 __cdecl CFont::Native_BB4B70(scrNativeCallContext* ctx)
 {
-    const int32 res = Core::Hook::Call<int32>(0xBB1960, ctx->GetArg<int32>(0));
+    // 0x00BB1960 (jmp sub_7E3260): HUD/metin köprü yordamı (açılmamış)
+    const int32 res = Core::Hook::Call<int32>(0x00BB1960, ctx->GetArg<int32>(0));
     ctx->SetReturn<int32>(res);
     return res;
 }
@@ -540,8 +570,9 @@ int32 __cdecl CFont::Native_BB4B70(scrNativeCallContext* ctx)
 // 0xBB4B90
 int32 __cdecl CFont::Native_BB4B90(scrNativeCallContext* ctx)
 {
+    // 0x00BB1970: harici köprü yordamı
     return Core::Hook::Call<int32>(
-        0xBB1970,
+        0x00BB1970,
         ctx->GetArg<int32>(0),
         ctx->GetArg<int32>(1),
         ctx->GetArg<int32>(2) != 0);
@@ -550,19 +581,22 @@ int32 __cdecl CFont::Native_BB4B90(scrNativeCallContext* ctx)
 // 0xBB4BC0
 int32 __cdecl CFont::Native_BB4BC0(scrNativeCallContext* ctx)
 {
-    return Core::Hook::Call<int32>(0xBB1980, ctx->GetArg<int32>(0));
+    // 0x00BB1980 (jmp sub_7E3000): HUD/metin köprü yordamı (açılmamış)
+    return Core::Hook::Call<int32>(0x00BB1980, ctx->GetArg<int32>(0));
 }
 
 // 0xBB4BE0
 int32 __cdecl CFont::Native_BB4BE0(scrNativeCallContext* ctx)
 {
-    return Core::Hook::Call<int32>(0xBB1D30, ctx->GetArg<int32>(0), ctx->GetArg<int32>(1));
+    // 0x00BB1D30 (jmp sub_7E3F00): HUD/metin köprü yordamı (açılmamış)
+    return Core::Hook::Call<int32>(0x00BB1D30, ctx->GetArg<int32>(0), ctx->GetArg<int32>(1));
 }
 
 // 0xBB4C00
 int32 __cdecl CFont::Native_BB4C00(scrNativeCallContext* ctx)
 {
-    return Core::Hook::Call<int32>(0xBB1D80, ctx->GetArg<int32>(0), ctx->GetArg<int32>(1), ctx->GetArg<float>(2));
+    // 0x00BB1D80 (call sub_7E3EA0): HUD/metin köprü yordamı (açılmamış)
+    return Core::Hook::Call<int32>(0x00BB1D80, ctx->GetArg<int32>(0), ctx->GetArg<int32>(1), ctx->GetArg<float>(2));
 }
 
 // 0xBB4C50
@@ -576,7 +610,8 @@ int32 __cdecl CFont::Native_BB4C50(scrNativeCallContext* ctx)
 // 0xBB4C80
 int32 __cdecl CFont::Native_BB4C80(scrNativeCallContext* ctx)
 {
-    const int32 res = Core::Hook::Call<int32>(0xBB1EE0, ctx->GetArg<int32>(0));
+    // 0x00BB1EE0 (jmp sub_BB1DC0): blip/radar yardımcısı (açılmamış)
+    const int32 res = Core::Hook::Call<int32>(0x00BB1EE0, ctx->GetArg<int32>(0));
     ctx->SetReturn<int32>(res);
     return res;
 }
@@ -608,7 +643,8 @@ int32 __cdecl CFont::Native_BB4CE0(scrNativeCallContext* ctx)
 // 0xBB4D00
 int32 __cdecl CFont::Native_BB4D00(scrNativeCallContext* ctx)
 {
-    return Core::Hook::Call<int32>(0xBB2060, ctx->GetArg<int32>(0));
+    // 0x00BB2060: CPickups::GetActualPickupIndex / sub_812780 bağımlılığı (açılmamış)
+    return Core::Hook::Call<int32>(0x00BB2060, ctx->GetArg<int32>(0));
 }
 
 // 0xBB4D20
@@ -686,7 +722,8 @@ int32 __cdecl CFont::Native_BB4F10(scrNativeCallContext* ctx)
 // 0xBB4F30
 int32 __cdecl CFont::Native_BB4F30(scrNativeCallContext* ctx)
 {
-    return Core::Hook::Call<int32>(0xBB26A0, ctx->GetArg<int32>(0));
+    // 0x00BB26A0: CRadar::SetBlipParameter + sub_9270C0 bağımlılığı (açılmamış)
+    return Core::Hook::Call<int32>(0x00BB26A0, ctx->GetArg<int32>(0));
 }
 
 // 0xBB4F50

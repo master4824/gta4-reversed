@@ -5,21 +5,26 @@
 #include "Core/Vector.h"
 
 struct CZone {
-    char m_szInfoLabel[8];
-    char m_szTextLabel[8];
-    int16_t m_nMinX;
-    int16_t m_nMinY;
-    int16_t m_nMinZ;
-    int16_t m_nMaxX;
-    int16_t m_nMaxY;
-    int16_t m_nMaxZ;
-    int16_t m_nCenterX;
-    int16_t m_nCenterY;
-    uint8_t m_nPopulationType;
-    uint8_t m_nFlags;
-    uint8_t m_pad22[6];
+    char    m_szInfoLabel[8];    // +0x00
+    char    m_szTextLabel[8];    // +0x08
+    int16_t m_nMinX;             // +0x10
+    int16_t m_nMinY;             // +0x12
+    int16_t m_nMinZ;             // +0x14
+    int16_t m_nMaxX;             // +0x16
+    int16_t m_nMaxY;             // +0x18
+    int16_t m_nMaxZ;             // +0x1A
+    int16_t m_nCenterX;          // +0x1C
+    int16_t m_nCenterY;          // +0x1E
+    uint8_t m_nPopulationType;   // +0x20
+    uint8_t m_nFlags;            // +0x21
+    uint8_t m_pad22[6];          // +0x22
 };
-static_assert(sizeof(CZone) == 0x28, "CZone size mismatch");
+VALIDATE_SIZE(CZone, 0x28);
+VALIDATE_OFFSET(CZone, m_szTextLabel, 0x08);
+VALIDATE_OFFSET(CZone, m_nMinX, 0x10);
+VALIDATE_OFFSET(CZone, m_nCenterX, 0x1C);
+VALIDATE_OFFSET(CZone, m_nPopulationType, 0x20);
+VALIDATE_OFFSET(CZone, m_nFlags, 0x21);
 
 class CTheZones {
 public:
@@ -40,14 +45,14 @@ public:
     static uint8_t __cdecl IsPointInZone(const CVector* pos, uint32_t textLabelPart1, uint32_t textLabelPart2); // 0x0088C370
     static void* __cdecl Initialise();                                                          // 0x0088C490
 
-        static constexpr int32_t MAX_NUM_MAP_ZONES = 300;
+    static constexpr int32_t MAX_NUM_MAP_ZONES = 300;
     static constexpr int32_t MAX_ZONES_VISITED = 100;
 
     static inline uint32_t& ms_nTotalNumberOfMapZones = Core::StaticRef<uint32_t>(0x1205CA4);
     static inline uint32_t& ms_nZonesRevealed         = Core::StaticRef<uint32_t>(0x1205C90);
 
     static CZone* GetMapZoneArray() { return reinterpret_cast<CZone*>(Core::Rebase(0x1205D10)); }
-    static bool* GetZonesVisited() { return reinterpret_cast<bool*>(Core::Rebase(0x1205CA8)); }
+    static bool*  GetZonesVisited() { return reinterpret_cast<bool*>(Core::Rebase(0x1205CA8)); }
 
     static void InjectHooks();
 };

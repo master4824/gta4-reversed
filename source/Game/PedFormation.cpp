@@ -3,39 +3,63 @@
 #include "Game/PedData.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
+
 #include <cmath>
+#include <intrin.h>
+#include <numbers>
 
 namespace
 {
-    constexpr uintptr_t kAddr_OperatorNew                 = 0x004011D0;
-    constexpr uintptr_t kAddr_OperatorDelete              = 0x005B1C10;
-    constexpr uintptr_t kAddr_PureCall                    = 0x00401210;
-    constexpr uintptr_t kAddr_PedGetHeading               = 0x00441F30;
-    constexpr uintptr_t kAddr_GetAngleBetweenPoints       = 0x00A4E320;
-    constexpr uintptr_t kAddr_LimitRadianAngle            = 0x00A4E400;
-    constexpr uintptr_t kAddr_PedData_GetEntry3C          = 0x00A66B40;
-    constexpr uintptr_t kAddr_PedData_GetSlotPtr          = 0x00A66B70;
-    constexpr uintptr_t kAddr_PedDataSub8_CountRegular    = 0x00A66CF0;
+    // Harici alt sistem rutinleri (pakette disassembly verilmemiş)
+    constexpr uintptr_t kAddr_PureCall                 = 0x00401210;
+    constexpr uintptr_t kAddr_PedGetHeading            = 0x00441F30;
+    constexpr uintptr_t kAddr_GetAngleBetweenPoints    = 0x00A4E320;
+    constexpr uintptr_t kAddr_LimitRadianAngle         = 0x00A4E400;
+    constexpr uintptr_t kAddr_PedData_GetEntry3C       = 0x00A66B40;
+    constexpr uintptr_t kAddr_PedData_GetSlotPtr       = 0x00A66B70;
+    constexpr uintptr_t kAddr_PedDataSub8_CountRegular = 0x00A66CF0;
 
-    constexpr uintptr_t kVTable_CPedFormation                      = 0x00DCDC04;
-    constexpr uintptr_t kVTable_CPedFormation_Loose                = 0x00DCDC14;
+    constexpr uintptr_t kVTable_CPedFormation                       = 0x00DCDC04;
+    constexpr uintptr_t kVTable_CPedFormation_Loose                 = 0x00DCDC14;
     constexpr uintptr_t kVTable_CPedFormation_SurroundFacingInwards = 0x00DCDC24;
-    constexpr uintptr_t kVTable_CPedFormation_SurroundFacingAhead  = 0x00DCDC34;
-    constexpr uintptr_t kVTable_CPedFormation_LineAbreast          = 0x00DCDC44;
-    constexpr uintptr_t kVTable_CPedFormation_Arrowhead            = 0x00DCDC54;
-    constexpr uintptr_t kVTable_CPedFormation_V                    = 0x00DCDC64;
-    constexpr uintptr_t kVTable_CPedFormation_FollowInLine         = 0x00DCDC74;
+    constexpr uintptr_t kVTable_CPedFormation_SurroundFacingAhead   = 0x00DCDC34;
+    constexpr uintptr_t kVTable_CPedFormation_LineAbreast           = 0x00DCDC44;
+    constexpr uintptr_t kVTable_CPedFormation_Arrowhead             = 0x00DCDC54;
+    constexpr uintptr_t kVTable_CPedFormation_V                     = 0x00DCDC64;
+    constexpr uintptr_t kVTable_CPedFormation_FollowInLine          = 0x00DCDC74;
 
-    constexpr uintptr_t kAddr_ArrowheadInitFlags          = 0x01716BE4;
-    constexpr uintptr_t kAddr_ArrowheadRowSpacing         = 0x01716BE0;
-    constexpr uintptr_t kAddr_ArrowheadColSpacing         = 0x01716BDC;
+    constexpr uintptr_t kAddr_ArrowheadInitFlags  = 0x01716BE4;
+    constexpr uintptr_t kAddr_ArrowheadRowSpacing = 0x01716BE0;
+    constexpr uintptr_t kAddr_ArrowheadColSpacing = 0x01716BDC;
 
-    constexpr uintptr_t kAddr_VInitFlags                  = 0x01716BF0;
-    constexpr uintptr_t kAddr_VRowSpacing                 = 0x01716BEC;
-    constexpr uintptr_t kAddr_VColSpacing                 = 0x01716BE8;
+    constexpr uintptr_t kAddr_VInitFlags          = 0x01716BF0;
+    constexpr uintptr_t kAddr_VRowSpacing         = 0x01716BEC;
+    constexpr uintptr_t kAddr_VColSpacing         = 0x01716BE8;
 
-    constexpr float kTwoPi = 6.2831855f;
-    constexpr float kPi    = 3.1415927f;
+    constexpr float kPi    = std::numbers::pi_v<float>;
+    constexpr float kTwoPi = 2.0f * std::numbers::pi_v<float>;
+
+    // 0x004011D0 (sub_4011D0): RAGE TLS sysMemAllocator::Allocate(size, 16, 0) (vtable[2])
+    inline void* RageTlsAlloc(size_t size)
+    {
+        const uintptr_t tlsArray = __readfsdword(0x2C);
+        const uintptr_t tlsBlock = *reinterpret_cast<const uintptr_t*>(tlsArray);
+        void* allocator = *reinterpret_cast<void**>(tlsBlock + 8);
+        using AllocFn = void*(__thiscall*)(void*, size_t, size_t, uint32);
+        return (*reinterpret_cast<AllocFn**>(allocator))[2](allocator, size, 16, 0);
+    }
+
+    // 0x005B1C10 (sub_5B1C10): RAGE TLS sysMemAllocator::Free(ptr) (vtable[3])
+    inline void RageTlsFree(void* ptr)
+    {
+        if (!ptr)
+            return;
+        const uintptr_t tlsArray = __readfsdword(0x2C);
+        const uintptr_t tlsBlock = *reinterpret_cast<const uintptr_t*>(tlsArray);
+        void* allocator = *reinterpret_cast<void**>(tlsBlock + 8);
+        using FreeFn = void(__thiscall*)(void*, void*);
+        (*reinterpret_cast<FreeFn**>(allocator))[3](allocator, ptr);
+    }
 
     inline CPedData* GetPedData(void* pedGroup)
     {
@@ -72,15 +96,25 @@ namespace
         return static_cast<float>(Core::Hook::Call<double>(kAddr_LimitRadianAngle, angle));
     }
 
-    inline CVector GetPedPosition(void* ped)
+    // CEntity::m_pMatrix (+0x20) -> matrix.pos (mat[12..14])
+    inline CVector GetPedPosition(const void* ped)
     {
-        const float* mat = *reinterpret_cast<float* const*>(reinterpret_cast<const uint8*>(ped) + 0x20);
+        const float* mat = *reinterpret_cast<const float* const*>(reinterpret_cast<const uint8*>(ped) + 0x20);
         return CVector(mat[12], mat[13], mat[14]);
     }
 
-    inline float GetPedCachedHeading(void* ped)
+    // CPed::m_fCurrentHeading (+0xAB4) (Ped.h görünür olmadığından offset korundu)
+    inline float GetPedCachedHeading(const void* ped)
     {
         return *reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(ped) + 0xAB4);
+    }
+
+    inline float GetPedMatrixOrFallbackHeading(const void* ped)
+    {
+        const float* mat = *reinterpret_cast<const float* const*>(reinterpret_cast<const uint8*>(ped) + 0x20);
+        if (mat != nullptr)
+            return static_cast<float>(std::atan2(static_cast<double>(-mat[4]), static_cast<double>(mat[5])));
+        return *reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(ped) + 0x1C);
     }
 
     inline float ComputeFacingHeading(uint32 flags, void* leader, const CVector& leaderPos, const CVector& slotPos)
@@ -120,7 +154,7 @@ namespace
         {
             cosH = std::cos(leaderHeading);
             sinH = std::sin(leaderHeading);
-            negSinH = -0.0f - sinH;
+            negSinH = -sinH;
         }
 
         self->m_leaderSlot.m_vPos = leaderPos;
@@ -199,7 +233,7 @@ namespace
         }
         obj->m_leaderSlot.m_nUnk14 = 0;
 
-        *reinterpret_cast<void**>(obj) = &Core::StaticRef<void*>(vtableAddr);
+        *reinterpret_cast<uintptr_t*>(obj) = Core::Rebase(vtableAddr);
         obj->m_nType    = type;
         obj->m_fSpacing = spacing;
         obj->m_fUnk0C   = unk0C;
@@ -242,10 +276,10 @@ bool CPedFormation::Calculate(void* pedGroup)
 // 0x00CCB8C0
 CPedFormation* __thiscall CPedFormation::ScalarDeletingDestructor_Impl(uint8 flags)
 {
-    *reinterpret_cast<void**>(this) = &Core::StaticRef<void*>(kVTable_CPedFormation);
+    *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(kVTable_CPedFormation);
     if ((flags & 1u) != 0)
     {
-        Core::Hook::Call<void>(kAddr_OperatorDelete, this);
+        RageTlsFree(this);
     }
     return this;
 }
@@ -263,7 +297,7 @@ CPedFormation* __cdecl CPedFormation::Create(int32 type)
     {
     case FORMATION_LOOSE:
     {
-        auto* obj = static_cast<CPedFormation*>(Core::Hook::Call<void*>(kAddr_OperatorNew, sizeof(CPedFormation)));
+        auto* obj = static_cast<CPedFormation*>(RageTlsAlloc(sizeof(CPedFormation)));
         if (!obj)
             return nullptr;
         InitBaseFormationFields(obj, kVTable_CPedFormation_Loose, 0, 2.5f, 3.0f, 16.0f, 0xFFFFFF80u, 0x72u);
@@ -271,7 +305,7 @@ CPedFormation* __cdecl CPedFormation::Create(int32 type)
     }
     case FORMATION_SURROUND_FACING_INWARDS:
     {
-        auto* obj = static_cast<CPedFormation*>(Core::Hook::Call<void*>(kAddr_OperatorNew, sizeof(CPedFormation)));
+        auto* obj = static_cast<CPedFormation*>(RageTlsAlloc(sizeof(CPedFormation)));
         if (!obj)
             return nullptr;
         InitBaseFormationFields(obj, kVTable_CPedFormation_SurroundFacingInwards, 1, 3.0f, 3.0f, 16.0f, 0xFFFFFFA2u, 0x22u);
@@ -279,7 +313,7 @@ CPedFormation* __cdecl CPedFormation::Create(int32 type)
     }
     case FORMATION_SURROUND_FACING_AHEAD:
     {
-        auto* obj = static_cast<CPedFormation*>(Core::Hook::Call<void*>(kAddr_OperatorNew, sizeof(CPedFormation)));
+        auto* obj = static_cast<CPedFormation*>(RageTlsAlloc(sizeof(CPedFormation)));
         if (!obj)
             return nullptr;
         InitBaseFormationFields(obj, kVTable_CPedFormation_SurroundFacingAhead, 2, 3.0f, 3.0f, 16.0f, 0xFFFFFFA8u, 0x28u);
@@ -287,7 +321,7 @@ CPedFormation* __cdecl CPedFormation::Create(int32 type)
     }
     case FORMATION_LINE_ABREAST:
     {
-        auto* obj = static_cast<CPedFormation*>(Core::Hook::Call<void*>(kAddr_OperatorNew, sizeof(CPedFormation)));
+        auto* obj = static_cast<CPedFormation*>(RageTlsAlloc(sizeof(CPedFormation)));
         if (!obj)
             return nullptr;
         InitBaseFormationFields(obj, kVTable_CPedFormation_LineAbreast, 3, 2.0f, 3.0f, 16.0f, 0xFFFFFF80u, 0x29u);
@@ -295,7 +329,7 @@ CPedFormation* __cdecl CPedFormation::Create(int32 type)
     }
     case FORMATION_ARROWHEAD:
     {
-        auto* obj = static_cast<CPedFormation*>(Core::Hook::Call<void*>(kAddr_OperatorNew, sizeof(CPedFormation)));
+        auto* obj = static_cast<CPedFormation*>(RageTlsAlloc(sizeof(CPedFormation)));
         if (!obj)
             return nullptr;
         InitBaseFormationFields(obj, kVTable_CPedFormation_Arrowhead, 4, 2.0f, 3.0f, 16.0f, 0xFFFFFF80u, 0x29u);
@@ -303,7 +337,7 @@ CPedFormation* __cdecl CPedFormation::Create(int32 type)
     }
     case FORMATION_V:
     {
-        auto* obj = static_cast<CPedFormation*>(Core::Hook::Call<void*>(kAddr_OperatorNew, sizeof(CPedFormation)));
+        auto* obj = static_cast<CPedFormation*>(RageTlsAlloc(sizeof(CPedFormation)));
         if (!obj)
             return nullptr;
         InitBaseFormationFields(obj, kVTable_CPedFormation_V, 5, 2.0f, 3.0f, 16.0f, 0xFFFFFF80u, 0x29u);
@@ -311,7 +345,7 @@ CPedFormation* __cdecl CPedFormation::Create(int32 type)
     }
     case FORMATION_FOLLOW_IN_LINE:
     {
-        auto* obj = static_cast<CPedFormation_FollowInLine*>(Core::Hook::Call<void*>(kAddr_OperatorNew, sizeof(CPedFormation_FollowInLine)));
+        auto* obj = static_cast<CPedFormation_FollowInLine*>(RageTlsAlloc(sizeof(CPedFormation_FollowInLine)));
         if (!obj)
             return nullptr;
         return obj->Ctor();
@@ -373,7 +407,7 @@ bool __thiscall CPedFormation_SurroundFacingInwards::Calculate_Impl(void* pedGro
                 targetAngle = LimitRadianAngle(GetPedHeading(leader) + angle);
             }
 
-            m_slots[i].m_vPos.x = leaderPos.x + (-0.0f - std::sin(targetAngle) * m_fSpacing);
+            m_slots[i].m_vPos.x = leaderPos.x - std::sin(targetAngle) * m_fSpacing;
             m_slots[i].m_vPos.y = leaderPos.y + std::cos(targetAngle) * m_fSpacing;
             m_slots[i].m_vPos.z = leaderPos.z;
             m_slots[i].m_fUnk10 = 1.0f;
@@ -398,15 +432,7 @@ bool __thiscall CPedFormation_SurroundFacingInwards::Calculate_Impl(void* pedGro
     }
 
     m_leaderSlot.m_vPos = leaderPos;
-    const float* leaderMat = *reinterpret_cast<float* const*>(reinterpret_cast<const uint8*>(leader) + 0x20);
-    if (leaderMat != nullptr)
-    {
-        m_leaderSlot.m_fHeading = static_cast<float>(std::atan2(static_cast<double>(-leaderMat[4]), static_cast<double>(leaderMat[5])));
-    }
-    else
-    {
-        m_leaderSlot.m_fHeading = *reinterpret_cast<const float*>(reinterpret_cast<const uint8*>(leader) + 0x1C);
-    }
+    m_leaderSlot.m_fHeading = GetPedMatrixOrFallbackHeading(leader);
     m_leaderSlot.m_fUnk10 = 1.0f;
 
     return true;
@@ -438,7 +464,7 @@ bool __thiscall CPedFormation_SurroundFacingAhead::Calculate_Impl(void* pedGroup
                 targetAngle = LimitRadianAngle(GetPedHeading(leader) + angle);
             }
 
-            m_slots[i].m_vPos.x = leaderPos.x + (-0.0f - std::sin(targetAngle) * m_fSpacing);
+            m_slots[i].m_vPos.x = leaderPos.x - std::sin(targetAngle) * m_fSpacing;
             m_slots[i].m_vPos.y = leaderPos.y + std::cos(targetAngle) * m_fSpacing;
             m_slots[i].m_vPos.z = leaderPos.z;
             m_slots[i].m_fUnk10 = 1.0f;
@@ -451,7 +477,6 @@ bool __thiscall CPedFormation_SurroundFacingAhead::Calculate_Impl(void* pedGroup
             {
                 (void)LimitRadianAngle(angle);
             }
-            m_slots[i].m_fUnk10 = 1.0f;
 
             angle += angleStep;
         }
@@ -498,7 +523,7 @@ bool __thiscall CPedFormation_LineAbreast::Calculate_Impl(void* pedGroup)
         {
             const float slotX = (dirX * sideSign) * dist + leaderPos.x;
             const float slotY = (dirY * sideSign) * dist + leaderPos.y;
-            const float slotZ = (sideSign * 0.0f) * dist + leaderPos.z;
+            const float slotZ = leaderPos.z;
 
             m_slots[i].m_vPos = CVector(slotX, slotY, slotZ);
             m_slots[i].m_fUnk10 = 1.0f;
@@ -508,7 +533,7 @@ bool __thiscall CPedFormation_LineAbreast::Calculate_Impl(void* pedGroup)
             {
                 dist += m_fSpacing;
             }
-            sideSign *= -1.0f;
+            sideSign = -sideSign;
         }
     }
 
@@ -605,7 +630,7 @@ bool __thiscall CPedFormation_FollowInLine::Calculate_Impl(void* pedGroup)
 
         const float stepX = leaderPos.x - m_vLastLeaderPos.x;
         const float stepY = leaderPos.y - m_vLastLeaderPos.y;
-        if (stepX * stepX + stepY * stepY <= 0.050000001f)
+        if (stepX * stepX + stepY * stepY <= 0.05f)
         {
             m_aTrailHeadings[0] = leaderHeading;
         }

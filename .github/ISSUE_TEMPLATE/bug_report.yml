@@ -1,0 +1,28 @@
+name: Bug / Crash Report
+description: Report an in-game crash, physics/AI regression, or hook ABI issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: module
+    attributes:
+      label: Suspected Module / Address
+      description: e.g. TasksComplexMiscB.cpp, 0x009BEE70, or leave blank if unknown
+      placeholder: "source/Game/..."
+    validations:
+      required: false
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to Reproduce
+      description: What were you doing in-game when the issue occurred?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Crash Log / Raw Crash Info
+      description: Paste the relevant tail of gta4_reversed.log and gta4_reversed_raw_crash.txt (do NOT upload game binaries).
+      render: text
+    validations:
+      required: false

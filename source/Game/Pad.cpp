@@ -2,12 +2,17 @@
 #include "Game/Pad.h"
 #include "Game/PlayerInfo.h"
 #include "Game/Ped.h"
+#include "Game/Timer.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
+
 #include <intrin.h>
 
 namespace
 {
+    constexpr size_t kJoystickStride = 188; // 0xBC
+
+    // 0x004011D0 (sub_4011D0): RAGE TLS sysMemAllocator::Allocate(size, 16, 0) (vtable[2])
     void* RageAlloc(size_t size)
     {
         auto* tlsArray = reinterpret_cast<uintptr_t*>(__readfsdword(0x2C));
@@ -16,6 +21,35 @@ namespace
         void** vtable = *reinterpret_cast<void***>(allocator);
         using AllocFn = void*(__thiscall*)(void*, size_t, size_t, uint32);
         return reinterpret_cast<AllocFn>(vtable[2])(allocator, size, 16, 0);
+    }
+
+    // 0x00637170 (sub_637170): simetrik ölü bölge (deadzone) ölçekleme
+    inline float ApplyDeadzone(float val, float deadzone)
+    {
+        if (val > deadzone)
+            return (val - deadzone) / (1.0f - deadzone);
+        if (-deadzone > val)
+            return (val + deadzone) / (1.0f - deadzone);
+        return 0.0f;
+    }
+
+    // 0x008972C0 (sub_8972C0): Joystick cihaz tablosu kontrolü (stride 0x98, taban 0x0188B2F0)
+    inline bool IsJoystickDeviceFlagged(const void* joy)
+    {
+        const int32* devIdxPtr = *reinterpret_cast<const int32* const*>(joy);
+        if (!devIdxPtr)
+            return false;
+        const auto* flagsTable = reinterpret_cast<const uint8*>(Core::Rebase(0x0188B2F0));
+        return flagsTable[*devIdxPtr * 0x98] != 0;
+    }
+
+    // 0x004D7030 (TasksComplexMiscA.cpp içinde Hook_CTaskComplexScenario_Slot23_False olarak hooklu)
+    // ve 0x008972E0 (alt yordam sub_637D50 pakette açılmamış)
+    inline bool IsJoystickXInputOrSpecial(void* joy)
+    {
+        return IsJoystickDeviceFlagged(joy)
+            || Core::Hook::CallMethod<uint8>(0x004D7030, joy) != 0
+            || Core::Hook::CallMethod<uint8>(0x008972E0, joy) != 0;
     }
 
     CPad*  (__cdecl* const kGetPad)()                   = &CPad::GetPad;
@@ -147,6 +181,179 @@ namespace
             ret
         }
     }
+
+    CPadMapper* GetMapperBySwitchIndex(CPad* pad, int mapperIndex)
+    {
+        switch (mapperIndex)
+        {
+        case 0: return &pad->m_mapper0;
+        case 1: return &pad->m_mapper2;
+        case 2: return &pad->m_mapper1;
+        case 3: return &pad->m_mapper4;
+        case 4: return &pad->m_mapper3;
+        case 5: return &pad->m_mapper5;
+        default: return nullptr;
+        }
+    }
+
+    float ClampNormalizedAxis(const tPadValues* val)
+    {
+        const uint8_t raw = static_cast<uint8_t>(val->m_nUnknown4 ^ val->m_nCurrentValue);
+        float f = (static_cast<float>(raw) - 127.5f) * (1.0f / 127.5f);
+        if (f < -1.0f)
+            return -1.0f;
+        if (f > 1.0f)
+            return 1.0f;
+        return f;
+    }
+
+    enum MapperId : uint8_t
+    {
+        M0 = 0, // m_mapper0 (+0x0000)
+        M1 = 1, // m_mapper1 (+0x07B8)
+        M2 = 2, // m_mapper2 (+0x0F70)
+        M3 = 3, // m_mapper3 (+0x1728)
+        M4 = 4, // m_mapper4 (+0x1EE0)
+        M5 = 5  // m_mapper5 (+0x32AC)
+    };
+
+    struct MapEntry
+    {
+        uint8_t mapper;
+        uint8_t dev;
+        uint16_t key;
+        uint8_t valIdx;
+    };
+
+    CPadMapper* GetMapperDirect(CPad* pad, uint8_t id)
+    {
+        switch (id)
+        {
+        case M0: return &pad->m_mapper0;
+        case M1: return &pad->m_mapper1;
+        case M2: return &pad->m_mapper2;
+        case M3: return &pad->m_mapper3;
+        case M4: return &pad->m_mapper4;
+        case M5: return &pad->m_mapper5;
+        default: return &pad->m_mapper0;
+        }
+    }
+
+    int MapOne(CPad* pad, uint8_t mapperId, int dev, int key, int valIdx, int padIdx)
+    {
+        // 0x0063A940: ioMapper::AddMapping (harici rage::ioMapper metodu)
+        return Core::Hook::CallMethod<int>(
+            0x0063A940,
+            GetMapperDirect(pad, mapperId),
+            dev,
+            key,
+            &pad->m_aValues[valIdx],
+            padIdx);
+    }
+
+    template <size_t N>
+    int MapTable(CPad* pad, const MapEntry (&entries)[N], int padIdx)
+    {
+        int last = 0;
+        for (size_t i = 0; i < N; ++i)
+            last = MapOne(pad, entries[i].mapper, entries[i].dev, entries[i].key, entries[i].valIdx, padIdx);
+        return last;
+    }
+
+    void MapGamepadBase(CPad* pad, bool isXInput, bool isSecondary, int padIdx)
+    {
+        static constexpr MapEntry kHead[] = {
+            { M0, 9, 0, 12 }, { M0, 9, 0, 13 }, { M0, 9, 1, 14 }, { M0, 9, 1, 15 },
+            { M0, 9, 2, 16 }, { M0, 9, 2, 17 }, { M0, 9, 3, 18 }, { M0, 9, 3, 19 },
+            { M0, 6, 0x0100, 0 }, { M0, 6, 0x0040, 1 }, { M0, 6, 0x0080, 2 }, { M0, 6, 0x0010, 3 },
+            { M0, 6, 0x0200, 20 }, { M0, 6, 0x0400, 7 }, { M0, 6, 0x2000, 8 }, { M0, 6, 0x8000, 9 },
+            { M0, 9, 1, 24 }, { M0, 9, 1, 25 }, { M0, 9, 3, 26 }, { M0, 9, 3, 27 },
+            { M0, 6, 0x1000, 21 }, { M0, 6, 0x4000, 22 }, { M0, 6, 0x4000, 86 },
+            { M1, 6, 0x0020, 59 }, { M1, 6, 0x0010, 60 }
+        };
+        MapTable(pad, kHead, padIdx);
+        if (!isXInput)
+            MapOne(pad, M1, 6, 2, 61, padIdx);
+        MapOne(pad, M1, 6, 0x0080, 62, padIdx);
+        MapOne(pad, M1, 6, 0x0040, 63, padIdx);
+        MapOne(pad, M2, 9, 0, isSecondary ? 185 : 30, padIdx);
+        MapOne(pad, M2, 9, 0, isSecondary ? 186 : 31, padIdx);
+
+        static constexpr MapEntry kTail[] = {
+            { M2, 9, 1, 32 }, { M2, 9, 1, 33 }, { M2, 9, 2, 34 }, { M2, 9, 2, 35 },
+            { M2, 9, 3, 36 }, { M2, 9, 3, 37 }, { M2, 6, 0x0010, 43 }, { M2, 6, 0x0400, 50 },
+            { M2, 6, 0x2000, 52 }, { M2, 6, 0x8000, 53 }, { M2, 6, 0x0200, 54 },
+            { M5, 6, 0x2000, 134 }, { M5, 6, 0x8000, 135 }, { M2, 6, 0x4000, 114 }
+        };
+        MapTable(pad, kTail, padIdx);
+    }
+
+    void MapGamepadTriggers(CPad* pad, bool isXInput, bool isClassic, bool isSecondary, int padIdx)
+    {
+        if (isClassic)
+        {
+            static constexpr MapEntry kPre[] = {
+                { M0, 6, 8, 6 }, { M0, 6, 4, 4 }, { M0, 6, 0x20, 5 }, { M0, 6, 1, 23 }, { M0, 6, 2, 28 },
+                { M1, 6, 4, 61 }, { M1, 6, 0x20, 85 },
+                { M2, 6, 0x40, 40 }, { M2, 6, 0x80, 41 }, { M2, 6, 8, 44 }, { M2, 6, 8, 45 },
+                { M2, 6, 4, 38 }, { M2, 6, 4, 39 }, { M2, 6, 1, 42 }
+            };
+            MapTable(pad, kPre, padIdx);
+            if (!isSecondary)
+                MapOne(pad, M2, 6, 1, 136, padIdx);
+            static constexpr MapEntry kPost[] = {
+                { M2, 6, 0x20, 51 }, { M2, 6, 0x40, 46 }, { M2, 6, 0x80, 47 },
+                { M2, 6, 0x40, 55 }, { M2, 6, 0x80, 56 }, { M2, 8, 10, 57 }, { M2, 8, 11, 58 }
+            };
+            MapTable(pad, kPost, padIdx);
+            return;
+        }
+
+        if (isXInput)
+        {
+            static constexpr MapEntry kPre[] = {
+                { M0, 8, 10, 6 }, { M0, 8, 11, 4 }, { M0, 8, 11, 5 }, { M0, 6, 4, 23 }, { M0, 6, 8, 28 }, { M0, 6, 0x20, 29 },
+                { M1, 8, 11, 61 }, { M1, 8, 11, 85 },
+                { M2, 8, 11, 40 }, { M2, 8, 10, 41 }, { M2, 6, 8, 44 }, { M2, 6, 0x40, 45 },
+                { M2, 6, 4, 38 }, { M2, 6, 0x80, 39 }, { M2, 6, 0x80, 42 }
+            };
+            MapTable(pad, kPre, padIdx);
+            if (!isSecondary)
+                MapOne(pad, M2, 6, 0x80, 136, padIdx);
+            static constexpr MapEntry kPost[] = {
+                { M2, 6, 0x20, 51 }, { M2, 8, 10, 46 }, { M2, 8, 11, 47 },
+                { M2, 8, 11, 55 }, { M2, 8, 10, 56 }, { M2, 6, 4, 57 }, { M2, 6, 8, 58 }
+            };
+            MapTable(pad, kPost, padIdx);
+            return;
+        }
+
+        static constexpr MapEntry kPre[] = {
+            { M0, 6, 1, 6 }, { M0, 6, 2, 4 }, { M0, 6, 2, 5 }, { M0, 6, 4, 23 }, { M0, 6, 8, 28 }, { M0, 6, 0x20, 29 },
+            { M1, 6, 2, 61 }, { M1, 6, 2, 85 },
+            { M2, 6, 2, 40 }, { M2, 6, 1, 41 }, { M2, 6, 8, 44 }, { M2, 6, 0x40, 45 },
+            { M2, 6, 4, 38 }, { M2, 6, 0x80, 39 }, { M2, 6, 0x80, 42 }
+        };
+        MapTable(pad, kPre, padIdx);
+        if (!isSecondary)
+            MapOne(pad, M2, 6, 0x80, 136, padIdx);
+        static constexpr MapEntry kPost[] = {
+            { M2, 6, 0x20, 51 }, { M2, 6, 1, 46 }, { M2, 6, 2, 47 },
+            { M2, 6, 2, 55 }, { M2, 6, 1, 56 }, { M2, 6, 4, 57 }, { M2, 6, 8, 58 }
+        };
+        MapTable(pad, kPost, padIdx);
+    }
+
+    void MapFrontendGamepad(CPad* pad, int padIdx)
+    {
+        static constexpr MapEntry kFrontendPad[] = {
+            { M5, 6, 0x0800, 76 }, { M5, 6, 0x1000, 65 }, { M5, 6, 0x4000, 64 }, { M5, 6, 0x8000, 66 }, { M5, 6, 0x2000, 67 },
+            { M5, 9, 0, 72 }, { M5, 9, 1, 73 }, { M5, 9, 2, 74 }, { M5, 9, 3, 75 },
+            { M5, 6, 0x0040, 77 }, { M5, 6, 0x0020, 78 }, { M5, 6, 0x0080, 79 }, { M5, 6, 0x0010, 80 },
+            { M5, 6, 0x0004, 81 }, { M5, 6, 0x0008, 82 }, { M5, 6, 0x0001, 83 }, { M5, 6, 0x0002, 84 }
+        };
+        MapTable(pad, kFrontendPad, padIdx);
+    }
 }
 
 void CPad::InjectHooks()
@@ -182,7 +389,7 @@ void __thiscall tPadValues::AllocHistory()
 {
     if (!m_pHistory)
     {
-        m_pHistory = Core::Hook::Call<tValueHistory*>(0x4011D0, sizeof(tValueHistory));
+        m_pHistory = static_cast<tValueHistory*>(RageAlloc(sizeof(tValueHistory)));
         for (int32 i = 0; i < 64; ++i)
         {
             m_pHistory->m_aItems[i].m_nValue = 0;
@@ -195,7 +402,7 @@ void __thiscall tPadValues::AllocHistory()
 double __thiscall tPadValues::GetAnalogValue() const
 {
     const uint8 raw = m_nUnknown4 ^ m_nCurrentValue;
-    const float val = (static_cast<float>(raw) - 127.5f) * 0.0078431377f;
+    const float val = (static_cast<float>(raw) - 127.5f) * (1.0f / 127.5f);
     if (val < -1.0f)
         return -1.0f;
     if (val > 1.0f)
@@ -229,7 +436,7 @@ uint8 __thiscall CPad::CopySettings(const CPad* src)
 // 0x834670
 uint32 __thiscall CPad::TouchLastUpdateTime()
 {
-    const uint32 now = Core::StaticRef<uint32>(0x11DDE74);
+    const uint32 now = CTimer::ms_nTimeMs;
     m_nLastUpdateTime = now;
     return now;
 }
@@ -237,13 +444,13 @@ uint32 __thiscall CPad::TouchLastUpdateTime()
 // 0x834680
 uint32 __thiscall CPad::GetTimeSinceLastUpdate() const
 {
-    return Core::StaticRef<uint32>(0x11DDE74) - m_nLastUpdateTime;
+    return CTimer::ms_nTimeMs - m_nLastUpdateTime;
 }
 
 // 0x834690
 void* __thiscall CPad::GetJoystick() const
 {
-    return reinterpret_cast<uint8*>(Core::Rebase(0x110A590)) + 188 * m_nPadNumber;
+    return reinterpret_cast<uint8*>(Core::Rebase(0x110A590)) + kJoystickStride * m_nPadNumber;
 }
 
 // 0x8346B0
@@ -275,17 +482,9 @@ tPadValues* __thiscall CPad::GetFrontendAxisUD(uint8 allowMouse)
 // 0x8348F0
 int32 __thiscall CPad::FindKeyMapping(int32 mapperIndex, int32 controlIndex, uint32* outKey, uint32* outDevice, int32 startIndex)
 {
-    ioMapper* mapper = nullptr;
-    switch (mapperIndex)
-    {
-    case 0: mapper = &m_mapper0; break;
-    case 1: mapper = &m_mapper2; break;
-    case 2: mapper = &m_mapper1; break;
-    case 3: mapper = &m_mapper4; break;
-    case 4: mapper = &m_mapper3; break;
-    case 5: mapper = &m_mapper5; break;
-    default: return -1;
-    }
+    ioMapper* mapper = GetMapperBySwitchIndex(this, mapperIndex);
+    if (!mapper)
+        return -1;
 
     if (startIndex >= mapper->m_nCount)
         return -1;
@@ -348,182 +547,6 @@ CPad* __cdecl CPad::GetDebugPad()
     return &GetPadsArray()[3];
 }
 
-// --- Merged from part1devam2.txt ---
-namespace {
-
-template <typename T>
-T& PRef(uintptr_t addr) {
-    return *reinterpret_cast<T*>(Core::Rebase(addr));
-}
-
-CPadMapper* GetMapperBySwitchIndex(CPad* pad, int mapperIndex) {
-    switch (mapperIndex) {
-    case 0: return &pad->m_mapper0;
-    case 1: return &pad->m_mapper2;
-    case 2: return &pad->m_mapper1;
-    case 3: return &pad->m_mapper4;
-    case 4: return &pad->m_mapper3;
-    case 5: return &pad->m_mapper5;
-    default: return nullptr;
-    }
-}
-
-float ClampNormalizedAxis(const tPadValues* val) {
-    const uint8_t raw = static_cast<uint8_t>(val->m_nUnknown4 ^ val->m_nCurrentValue);
-    float f = (static_cast<float>(raw) - 127.5f) * 0.0078431377f;
-    if (f < -1.0f) {
-        return -1.0f;
-    }
-    if (f > 1.0f) {
-        return 1.0f;
-    }
-    return f;
-}
-
-enum MapperId : uint8_t {
-    M0 = 0, // m_mapper0 (+0x0000)
-    M1 = 1, // m_mapper1 (+0x07B8)
-    M2 = 2, // m_mapper2 (+0x0F70)
-    M3 = 3, // m_mapper3 (+0x1728)
-    M4 = 4, // m_mapper4 (+0x1EE0)
-    M5 = 5  // m_mapper5 (+0x32AC)
-};
-
-struct MapEntry {
-    uint8_t mapper;
-    uint8_t dev;
-    uint16_t key;
-    uint8_t valIdx;
-};
-
-CPadMapper* GetMapperDirect(CPad* pad, uint8_t id) {
-    switch (id) {
-    case M0: return &pad->m_mapper0;
-    case M1: return &pad->m_mapper1;
-    case M2: return &pad->m_mapper2;
-    case M3: return &pad->m_mapper3;
-    case M4: return &pad->m_mapper4;
-    case M5: return &pad->m_mapper5;
-    default: return &pad->m_mapper0;
-    }
-}
-
-int MapOne(CPad* pad, uint8_t mapperId, int dev, int key, int valIdx, int padIdx) {
-    return Core::Hook::CallMethod<int>(
-        0x0063A940,
-        GetMapperDirect(pad, mapperId),
-        dev,
-        key,
-        &pad->m_aValues[valIdx],
-        padIdx);
-}
-
-template <size_t N>
-int MapTable(CPad* pad, const MapEntry (&entries)[N], int padIdx) {
-    int last = 0;
-    for (size_t i = 0; i < N; ++i) {
-        last = MapOne(pad, entries[i].mapper, entries[i].dev, entries[i].key, entries[i].valIdx, padIdx);
-    }
-    return last;
-}
-
-void MapGamepadBase(CPad* pad, bool isXInput, bool isSecondary, int padIdx) {
-    static constexpr MapEntry kHead[] = {
-        { M0, 9, 0, 12 }, { M0, 9, 0, 13 }, { M0, 9, 1, 14 }, { M0, 9, 1, 15 },
-        { M0, 9, 2, 16 }, { M0, 9, 2, 17 }, { M0, 9, 3, 18 }, { M0, 9, 3, 19 },
-        { M0, 6, 0x0100, 0 }, { M0, 6, 0x0040, 1 }, { M0, 6, 0x0080, 2 }, { M0, 6, 0x0010, 3 },
-        { M0, 6, 0x0200, 20 }, { M0, 6, 0x0400, 7 }, { M0, 6, 0x2000, 8 }, { M0, 6, 0x8000, 9 },
-        { M0, 9, 1, 24 }, { M0, 9, 1, 25 }, { M0, 9, 3, 26 }, { M0, 9, 3, 27 },
-        { M0, 6, 0x1000, 21 }, { M0, 6, 0x4000, 22 }, { M0, 6, 0x4000, 86 },
-        { M1, 6, 0x0020, 59 }, { M1, 6, 0x0010, 60 }
-    };
-    MapTable(pad, kHead, padIdx);
-    if (!isXInput) {
-        MapOne(pad, M1, 6, 2, 61, padIdx);
-    }
-    MapOne(pad, M1, 6, 0x0080, 62, padIdx);
-    MapOne(pad, M1, 6, 0x0040, 63, padIdx);
-    MapOne(pad, M2, 9, 0, isSecondary ? 185 : 30, padIdx);
-    MapOne(pad, M2, 9, 0, isSecondary ? 186 : 31, padIdx);
-
-    static constexpr MapEntry kTail[] = {
-        { M2, 9, 1, 32 }, { M2, 9, 1, 33 }, { M2, 9, 2, 34 }, { M2, 9, 2, 35 },
-        { M2, 9, 3, 36 }, { M2, 9, 3, 37 }, { M2, 6, 0x0010, 43 }, { M2, 6, 0x0400, 50 },
-        { M2, 6, 0x2000, 52 }, { M2, 6, 0x8000, 53 }, { M2, 6, 0x0200, 54 },
-        { M5, 6, 0x2000, 134 }, { M5, 6, 0x8000, 135 }, { M2, 6, 0x4000, 114 }
-    };
-    MapTable(pad, kTail, padIdx);
-}
-
-void MapGamepadTriggers(CPad* pad, bool isXInput, bool isClassic, bool isSecondary, int padIdx) {
-    if (isClassic) {
-        static constexpr MapEntry kPre[] = {
-            { M0, 6, 8, 6 }, { M0, 6, 4, 4 }, { M0, 6, 0x20, 5 }, { M0, 6, 1, 23 }, { M0, 6, 2, 28 },
-            { M1, 6, 4, 61 }, { M1, 6, 0x20, 85 },
-            { M2, 6, 0x40, 40 }, { M2, 6, 0x80, 41 }, { M2, 6, 8, 44 }, { M2, 6, 8, 45 },
-            { M2, 6, 4, 38 }, { M2, 6, 4, 39 }, { M2, 6, 1, 42 }
-        };
-        MapTable(pad, kPre, padIdx);
-        if (!isSecondary) {
-            MapOne(pad, M2, 6, 1, 136, padIdx);
-        }
-        static constexpr MapEntry kPost[] = {
-            { M2, 6, 0x20, 51 }, { M2, 6, 0x40, 46 }, { M2, 6, 0x80, 47 },
-            { M2, 6, 0x40, 55 }, { M2, 6, 0x80, 56 }, { M2, 8, 10, 57 }, { M2, 8, 11, 58 }
-        };
-        MapTable(pad, kPost, padIdx);
-        return;
-    }
-
-    if (isXInput) {
-        static constexpr MapEntry kPre[] = {
-            { M0, 8, 10, 6 }, { M0, 8, 11, 4 }, { M0, 8, 11, 5 }, { M0, 6, 4, 23 }, { M0, 6, 8, 28 }, { M0, 6, 0x20, 29 },
-            { M1, 8, 11, 61 }, { M1, 8, 11, 85 },
-            { M2, 8, 11, 40 }, { M2, 8, 10, 41 }, { M2, 6, 8, 44 }, { M2, 6, 0x40, 45 },
-            { M2, 6, 4, 38 }, { M2, 6, 0x80, 39 }, { M2, 6, 0x80, 42 }
-        };
-        MapTable(pad, kPre, padIdx);
-        if (!isSecondary) {
-            MapOne(pad, M2, 6, 0x80, 136, padIdx);
-        }
-        static constexpr MapEntry kPost[] = {
-            { M2, 6, 0x20, 51 }, { M2, 8, 10, 46 }, { M2, 8, 11, 47 },
-            { M2, 8, 11, 55 }, { M2, 8, 10, 56 }, { M2, 6, 4, 57 }, { M2, 6, 8, 58 }
-        };
-        MapTable(pad, kPost, padIdx);
-        return;
-    }
-
-    static constexpr MapEntry kPre[] = {
-        { M0, 6, 1, 6 }, { M0, 6, 2, 4 }, { M0, 6, 2, 5 }, { M0, 6, 4, 23 }, { M0, 6, 8, 28 }, { M0, 6, 0x20, 29 },
-        { M1, 6, 2, 61 }, { M1, 6, 2, 85 },
-        { M2, 6, 2, 40 }, { M2, 6, 1, 41 }, { M2, 6, 8, 44 }, { M2, 6, 0x40, 45 },
-        { M2, 6, 4, 38 }, { M2, 6, 0x80, 39 }, { M2, 6, 0x80, 42 }
-    };
-    MapTable(pad, kPre, padIdx);
-    if (!isSecondary) {
-        MapOne(pad, M2, 6, 0x80, 136, padIdx);
-    }
-    static constexpr MapEntry kPost[] = {
-        { M2, 6, 0x20, 51 }, { M2, 6, 1, 46 }, { M2, 6, 2, 47 },
-        { M2, 6, 2, 55 }, { M2, 6, 1, 56 }, { M2, 6, 4, 57 }, { M2, 6, 8, 58 }
-    };
-    MapTable(pad, kPost, padIdx);
-}
-
-void MapFrontendGamepad(CPad* pad, int padIdx) {
-    static constexpr MapEntry kFrontendPad[] = {
-        { M5, 6, 0x0800, 76 }, { M5, 6, 0x1000, 65 }, { M5, 6, 0x4000, 64 }, { M5, 6, 0x8000, 66 }, { M5, 6, 0x2000, 67 },
-        { M5, 9, 0, 72 }, { M5, 9, 1, 73 }, { M5, 9, 2, 74 }, { M5, 9, 3, 75 },
-        { M5, 6, 0x0040, 77 }, { M5, 6, 0x0020, 78 }, { M5, 6, 0x0080, 79 }, { M5, 6, 0x0010, 80 },
-        { M5, 6, 0x0004, 81 }, { M5, 6, 0x0008, 82 }, { M5, 6, 0x0001, 83 }, { M5, 6, 0x0002, 84 }
-    };
-    MapTable(pad, kFrontendPad, padIdx);
-}
-
-} // namespace
-
-
 int __fastcall CPad::RemapKey(
     CPad* self,
     void* /*edx*/,
@@ -535,43 +558,49 @@ int __fastcall CPad::RemapKey(
     int newKey,
     uint8_t isCompound,
     uint8_t isLowByte,
-    uint8_t matchOldKey) {
+    uint8_t matchOldKey)
+{
     CPadMapper* mapper = GetMapperBySwitchIndex(self, mapperIndex);
-    if (mapper == nullptr) {
+    if (mapper == nullptr)
         return mapperIndex;
-    }
 
-    if (isCompound != 0) {
-        if (isLowByte != 0) {
+    if (isCompound != 0)
+    {
+        if (isLowByte != 0)
             oldKey &= 0xFF;
-        } else {
+        else
             oldKey &= 0xFF00;
-        }
     }
 
     const int count = mapper->m_nCount;
     tPadValues* targetVal = &self->m_aValues[controlIndex];
     int slot = 0;
 
-    for (int attempt = 0; attempt < 6; ++attempt) {
+    for (int attempt = 0; attempt < 6; ++attempt)
+    {
         int found = -1;
-        for (int i = slot; i < count; ++i) {
-            if (mapper->m_apValues[i] == targetVal) {
+        for (int i = slot; i < count; ++i)
+        {
+            if (mapper->m_apValues[i] == targetVal)
+            {
                 found = i;
                 break;
             }
         }
 
-        if (found != -1) {
+        if (found != -1)
+        {
             const uint32_t rawKey = mapper->m_aKeys[found] & 0x00FFFFFFu;
             uint32_t compareKey = rawKey;
-            if (isCompound != 0) {
+            if (isCompound != 0)
                 compareKey = (isLowByte != 0) ? (rawKey & 0xFFu) : (rawKey & 0xFF00u);
-            }
 
             if (static_cast<uint32_t>(device) == mapper->m_aDevices[found] &&
-                (matchOldKey == 0 || static_cast<uint32_t>(oldKey) == compareKey)) {
-                if (isCompound == 0) {
+                (matchOldKey == 0 || static_cast<uint32_t>(oldKey) == compareKey))
+            {
+                if (isCompound == 0)
+                {
+                    // 0x0063A980: ioMapper::SetMappingAt (harici rage::ioMapper metodu)
                     return Core::Hook::CallMethod<int>(
                         0x0063A980,
                         mapper,
@@ -583,11 +612,11 @@ int __fastcall CPad::RemapKey(
                 }
 
                 uint32_t combinedKey = 0;
-                if (isLowByte != 0) {
+                if (isLowByte != 0)
                     combinedKey = (static_cast<uint32_t>(newKey) & 0xFFu) | (rawKey & 0xFF00u);
-                } else {
+                else
                     combinedKey = (rawKey & 0xFFu) | (static_cast<uint32_t>(newKey) & 0xFF00u);
-                }
+
                 return Core::Hook::CallMethod<int>(
                     0x0063A980,
                     mapper,
@@ -605,41 +634,47 @@ int __fastcall CPad::RemapKey(
     return slot;
 }
 
-
-int __cdecl CPad::GetAnalogAxisInt(const tPadValues* val) {
-    const float deadzoned = Core::Hook::Call<float>(0x00637170, ClampNormalizedAxis(val), 0.25f);
+int __cdecl CPad::GetAnalogAxisInt(const tPadValues* val)
+{
+    const float deadzoned = ApplyDeadzone(ClampNormalizedAxis(val), 0.25f);
     return static_cast<int>(deadzoned * 127.5f);
 }
 
-int __cdecl CPad::GetAnalogAxisIntInverted(const tPadValues* val) {
+int __cdecl CPad::GetAnalogAxisIntInverted(const tPadValues* val)
+{
     const int v = GetAnalogAxisInt(val);
-    return (PRef<int>(0x010C7A04) != 0) ? -v : v;
+    return (Core::StaticRef<int>(0x010C7A04) != 0) ? -v : v;
 }
 
-float __cdecl CPad::GetAnalogAxisFloat(const tPadValues* val) {
-    return Core::Hook::Call<float>(0x00637170, ClampNormalizedAxis(val), 0.25f);
+float __cdecl CPad::GetAnalogAxisFloat(const tPadValues* val)
+{
+    return ApplyDeadzone(ClampNormalizedAxis(val), 0.25f);
 }
 
-float __cdecl CPad::GetAnalogAxisFloatInverted(const tPadValues* val) {
+float __cdecl CPad::GetAnalogAxisFloatInverted(const tPadValues* val)
+{
     const float v = GetAnalogAxisFloat(val);
-    return (PRef<int>(0x010C7A04) != 0) ? (-0.0f - v) : v;
+    return (Core::StaticRef<int>(0x010C7A04) != 0) ? -v : v;
 }
 
-int __cdecl CPad::GetAnalogTriggerInt(const tPadValues* val) {
+int __cdecl CPad::GetAnalogTriggerInt(const tPadValues* val)
+{
     const uint8_t raw = static_cast<uint8_t>(val->m_nUnknown4 ^ val->m_nCurrentValue);
-    const float f = static_cast<float>(static_cast<double>(raw) * 0.003921568859368563);
-    const float deadzoned = Core::Hook::Call<float>(0x00637170, f, 0.25f);
+    const float f = static_cast<float>(static_cast<double>(raw) * (1.0 / 255.0));
+    const float deadzoned = ApplyDeadzone(f, 0.25f);
     return static_cast<int>(deadzoned * 255.0f);
 }
 
-float __cdecl CPad::GetAnalogTriggerFloat(const tPadValues* val) {
+float __cdecl CPad::GetAnalogTriggerFloat(const tPadValues* val)
+{
     const uint8_t raw = static_cast<uint8_t>(val->m_nUnknown4 ^ val->m_nCurrentValue);
-    const float f = static_cast<float>(static_cast<double>(raw) * 0.003921568859368563);
-    return Core::Hook::Call<float>(0x00637170, f, 0.25f);
+    const float f = static_cast<float>(static_cast<double>(raw) * (1.0 / 255.0));
+    return ApplyDeadzone(f, 0.25f);
 }
 
-
-int __fastcall CPad::InitDefaultMappings(CPad* self, void* /*edx*/) {
+int __fastcall CPad::InitDefaultMappings(CPad* self, void* /*edx*/)
+{
+    // 0x0063A9C0: ioMapper::Clear (jpt_63A9E5 / jpt_63AA28 atlama tabloları dump'ta olmadığı için korundu)
     Core::Hook::CallMethod<void>(0x0063A9C0, &self->m_mapper0);
     self->m_mapper0.m_nCount = 0;
     Core::Hook::CallMethod<void>(0x0063A9C0, &self->m_mapper1);
@@ -653,37 +688,28 @@ int __fastcall CPad::InitDefaultMappings(CPad* self, void* /*edx*/) {
     Core::Hook::CallMethod<void>(0x0063A9C0, &self->m_mapper3);
     self->m_mapper3.m_nCount = 0;
 
-    const int classicConfig = PRef<int>(0x010C7A14);
+    const int classicConfig = Core::StaticRef<int>(0x010C7A14);
     self->m_nSecondaryPadNumber = 1;
 
     void* joy0 = self->GetJoystick();
-    const bool primaryIsXInput =
-        Core::Hook::CallMethod<uint8_t>(0x008972C0, joy0) != 0 ||
-        Core::Hook::CallMethod<uint8_t>(0x004D7030, self->GetJoystick()) != 0 ||
-        Core::Hook::CallMethod<uint8_t>(0x008972E0, self->GetJoystick()) != 0 ||
-        PRef<int>(0x0188B26C) == 0;
+    const bool primaryIsXInput = IsJoystickXInputOrSpecial(joy0) || Core::StaticRef<int>(0x0188B26C) == 0;
 
     MapGamepadBase(self, primaryIsXInput, false, -1);
     bool primaryClassic = (classicConfig != 0);
-    if (primaryIsXInput && primaryClassic) {
-        primaryClassic = (Core::Hook::CallMethod<uint8_t>(0x008972E0, self->GetJoystick()) == 0);
-    }
+    if (primaryIsXInput && primaryClassic)
+        primaryClassic = (Core::Hook::CallMethod<uint8_t>(0x008972E0, joy0) == 0);
     MapGamepadTriggers(self, primaryIsXInput, primaryClassic, false, -1);
 
-    if (self->m_nSecondaryPadNumber >= 0) {
+    if (self->m_nSecondaryPadNumber >= 0)
+    {
         auto* joyTable = reinterpret_cast<uint8_t*>(Core::Rebase(0x0110A590));
-        auto* joySec = joyTable + 0xBC * self->m_nSecondaryPadNumber;
-        const bool secIsXInput =
-            Core::Hook::CallMethod<uint8_t>(0x008972C0, joySec) != 0 ||
-            Core::Hook::CallMethod<uint8_t>(0x004D7030, joyTable + 0xBC * self->m_nSecondaryPadNumber) != 0 ||
-            Core::Hook::CallMethod<uint8_t>(0x008972E0, joyTable + 0xBC * self->m_nSecondaryPadNumber) != 0 ||
-            PRef<int>(0x0188B26C) <= 1;
+        void* joySec = joyTable + kJoystickStride * self->m_nSecondaryPadNumber;
+        const bool secIsXInput = IsJoystickXInputOrSpecial(joySec) || Core::StaticRef<int>(0x0188B26C) <= 1;
 
         MapGamepadBase(self, secIsXInput, true, self->m_nSecondaryPadNumber);
         bool secClassic = (classicConfig != 0);
-        if (secIsXInput && secClassic) {
-            secClassic = (Core::Hook::CallMethod<uint8_t>(0x008972E0, joyTable + 0xBC * self->m_nSecondaryPadNumber) == 0);
-        }
+        if (secIsXInput && secClassic)
+            secClassic = (Core::Hook::CallMethod<uint8_t>(0x008972E0, joySec) == 0);
         MapGamepadTriggers(self, secIsXInput, secClassic, true, self->m_nSecondaryPadNumber);
     }
 
@@ -703,7 +729,7 @@ int __fastcall CPad::InitDefaultMappings(CPad* self, void* /*edx*/) {
     };
     MapTable(self, kPrimaryKbMouse, -1);
 
-    const uint16_t hornKey = (PRef<uint8_t>(0x010F4F48) == 'j' || PRef<uint8_t>(0x010F4F4B) != 0) ? 56u : 58u;
+    const uint16_t hornKey = (Core::StaticRef<uint8_t>(0x010F4F48) == 'j' || Core::StaticRef<uint8_t>(0x010F4F4B) != 0) ? 56u : 58u;
     MapOne(self, M2, 0, hornKey, 51, -1);
 
     static constexpr MapEntry kVehKb[] = {
@@ -728,7 +754,8 @@ int __fastcall CPad::InitDefaultMappings(CPad* self, void* /*edx*/) {
     };
     MapTable(self, kPhoneAndMisc, -1);
 
-    if (self->m_nSecondaryPadNumber >= 0) {
+    if (self->m_nSecondaryPadNumber >= 0)
+    {
         const int sec = self->m_nSecondaryPadNumber;
         MapOne(self, M2, 6, (classicConfig != 0) ? 1 : 0x80, 112, sec);
         static constexpr MapEntry kSecPhone[] = {
@@ -739,9 +766,8 @@ int __fastcall CPad::InitDefaultMappings(CPad* self, void* /*edx*/) {
     }
 
     MapFrontendGamepad(self, -1);
-    if (self->m_nSecondaryPadNumber >= 0) {
+    if (self->m_nSecondaryPadNumber >= 0)
         MapFrontendGamepad(self, self->m_nSecondaryPadNumber);
-    }
 
     self->m_nMenuAcceptMask = 64u;
     self->m_nMenuCancelMask = 32u;
@@ -767,7 +793,8 @@ int __fastcall CPad::InitDefaultMappings(CPad* self, void* /*edx*/) {
     };
     MapTable(self, kFrontendKb, -1);
 
-    if (self->m_nSecondaryPadNumber >= 0) {
+    if (self->m_nSecondaryPadNumber >= 0)
+    {
         MapOne(self, M5, 6, 0x0080, 174, self->m_nSecondaryPadNumber);
         MapOne(self, M5, 6, 0x0010, 171, self->m_nSecondaryPadNumber);
     }
@@ -793,4 +820,3 @@ int __fastcall CPad::InitDefaultMappings(CPad* self, void* /*edx*/) {
     };
     return MapTable(self, kSecondarySlots, -1);
 }
-

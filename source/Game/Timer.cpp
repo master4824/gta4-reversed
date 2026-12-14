@@ -1,5 +1,6 @@
 #include "StdInc.h"
 #include "Timer.h"
+#include "Stats.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
 
@@ -23,15 +24,52 @@ namespace {
             invTimeStep  = 1.0f / step;
         }
     };
-    static_assert(sizeof(TimerChannel) == 16);
+    VALIDATE_SIZE(TimerChannel, 16);
+
+    // 0x01968EE8 ağ saati arayüzü (0x007679F0 ve 0x00767A40 disassembly'lerinden)
+    struct NetworkClockState {
+        void** vftable;       // +0x00
+        uint8  pad04[0x0C];   // +0x04 .. +0x0F
+        uint32 timeOffset;    // +0x10
+        uint8  pad14[0x3C];   // +0x14 .. +0x4F
+        uint8  flags50;       // +0x50 (bit 0: aktif)
+
+        // 0x00767A40
+        bool IsActive() const {
+            return (flags50 & 1u) != 0;
+        }
+
+        // 0x007679F0
+        uint32 GetNetworkTimeMs() {
+            using GetBaseTimeFn = uint32(__thiscall*)(NetworkClockState*);
+            return reinterpret_cast<GetBaseTimeFn>(vftable[1])(this) + timeOffset;
+        }
+    };
+    VALIDATE_OFFSET(NetworkClockState, timeOffset, 0x10);
+    VALIDATE_OFFSET(NetworkClockState, flags50,    0x50);
 
     TimerChannel& ChannelAt(uintptr_t idaAddr) {
         return *reinterpret_cast<TimerChannel*>(Core::Rebase(idaAddr));
     }
 
+    // 0x0085F210: cmp dword_11E45F0, 0; setnz al; retn
+    inline bool ShouldBypassMaxStep() {
+        return Core::StaticRef<int32>(0x011E45F0) != 0;
+    }
+
+    // 0x00462F80: mov al, byte_18A82DE; retn
+    inline bool IsNetworkFlagActive() {
+        return Core::StaticRef<bool>(0x018A82DE);
+    }
+
+    // 0x00463000: mov al, byte_18A82FD; retn
+    inline bool IsNetworkHost() {
+        return Core::StaticRef<bool>(0x018A82FD);
+    }
+
     float ClampStep(float step, bool bypassMax) {
-        const float minStep = Core::StaticRef<float>(0xF1D9E4);
-        const float maxStep = Core::StaticRef<float>(0xF1D9E8);
+        const float minStep = CTimer::ms_fMinTimeStep;
+        const float maxStep = CTimer::ms_fMaxTimeStep;
         float       clamped = (step > minStep) ? step : minStep;
         if (!bypassMax && clamped >= maxStep) {
             clamped = maxStep;
@@ -104,69 +142,65 @@ bool __cdecl CTimer::GetIsCodePaused() {
 
 // 0x8487D0
 bool __cdecl CTimer::Stop() {
-    ms_fTimeScale                    = 1.0f;
-    Core::StaticRef<float>(0xF1D9DC) = 1.0f;
-    Core::StaticRef<float>(0xF1D9E0) = 1.0f;
-    Core::StaticRef<bool>(0x11DDF40) = false;
-    m_UserPause                      = false;
-    m_CodePause                      = false;
+    ms_fTimeScale  = 1.0f;
+    ms_fTimeScale1 = 1.0f;
+    ms_fTimeScale2 = 1.0f;
+    ms_bUnkFlag40  = false;
+    m_UserPause    = false;
+    m_CodePause    = false;
     return false;
 }
 
 // 0x848A10
 void __cdecl CTimer::Update() {
-    auto& justPaused   = Core::StaticRef<bool>(0x11DDF43);
-    auto& pendingPause = Core::StaticRef<bool>(0x11DDF44);
-    justPaused = false;
-    if (pendingPause) {
+    ms_bJustPaused = false;
+    if (ms_bPendingPause) {
         StartUserPause();
-        justPaused   = true;
-        pendingPause = false;
+        ms_bJustPaused   = true;
+        ms_bPendingPause = false;
     }
 
-    const float ts1 = Core::StaticRef<float>(0xF1D9DC);
-    const float ts2 = Core::StaticRef<float>(0xF1D9E0);
-    if (ts1 < 1.0f) {
-        ms_fTimeScale = ts1;
-    } else if (ts2 < 1.0f) {
-        ms_fTimeScale = ts2;
+    if (ms_fTimeScale1 < 1.0f) {
+        ms_fTimeScale = ms_fTimeScale1;
+    } else if (ms_fTimeScale2 < 1.0f) {
+        ms_fTimeScale = ms_fTimeScale2;
     }
     const float scale = ms_fTimeScale;
 
-    auto&       lastTick = Core::StaticRef<uint64>(0x11DDF48);
-    const float invFreq  = Core::StaticRef<float>(0x18A85D8);
-    const uint64 now     = Core::Hook::Call<uint64>(0x5AFB70);
-    const float  rawDt   = static_cast<float>(static_cast<double>(static_cast<int64>(now - lastTick)) * invFreq);
-    lastTick             = Core::Hook::Call<uint64>(0x5AFB70);
+    const float invFreq = Core::StaticRef<float>(0x18A85D8);
+    // 0x005AFB70: yüksek çözünürlüklü QPC/timeGetTime zamanlayıcısı (dump kesik)
+    const uint64 now   = Core::Hook::Call<uint64>(0x005AFB70);
+    const float  rawDt = static_cast<float>(static_cast<double>(static_cast<int64>(now - ms_nLastTick)) * invFreq);
+    ms_nLastTick       = Core::Hook::Call<uint64>(0x005AFB70);
 
-    if (!GetIsPaused() || justPaused) {
+    if (!GetIsPaused() || ms_bJustPaused) {
         const float scaledDt = rawDt * scale;
-        ChannelAt(0x11DDE74).Advance(ClampStep(scaledDt, Core::Hook::Call<bool>(0x85F210)));
+        ChannelAt(0x11DDE74).Advance(ClampStep(scaledDt, ShouldBypassMaxStep()));
         ChannelAt(0x11DDEB4).Advance(scaledDt);
-        ChannelAt(0x11DDE54).Advance(ClampStep(rawDt, Core::Hook::Call<bool>(0x85F210)));
-        ChannelAt(0x11DDEF4).Advance(ClampStep(rawDt, Core::Hook::Call<bool>(0x85F210)));
+        ChannelAt(0x11DDE54).Advance(ClampStep(rawDt, ShouldBypassMaxStep()));
+        ChannelAt(0x11DDEF4).Advance(ClampStep(rawDt, ShouldBypassMaxStep()));
     }
 
     ++m_FrameCounter;
     ChannelAt(0x11DDE84).Advance(rawDt);
 
-    const float unpausedDt = ClampStep(rawDt, Core::Hook::Call<bool>(0x85F210));
+    const float unpausedDt = ClampStep(rawDt, ShouldBypassMaxStep());
     auto&       chUnpaused = ChannelAt(0x11DDEE4);
-    if (!m_UserPause || justPaused) {
+    if (!m_UserPause || ms_bJustPaused) {
         chUnpaused.Advance(unpausedDt);
     } else {
         chUnpaused.AdvanceNoTimeMs(unpausedDt);
     }
 
-    Core::Hook::Call<bool>(0x85F210);
+    (void)ShouldBypassMaxStep();
     ChannelAt(0x11DDF24).Advance(ClampStep(rawDt, false));
 
     auto& chGame = ChannelAt(0x11DDE74);
     auto& chReal = ChannelAt(0x11DDE54);
 
-    if (Core::Hook::Call<bool>(0x462F80)
-        && (Core::Hook::Call<bool>(0x463000) || Core::Hook::CallMethod<bool>(0x767A40, reinterpret_cast<void*>(Core::Rebase(0x1968EE8))))) {
-        m_snTimeInMilliseconds = Core::Hook::CallMethod<uint32>(0x7679F0, reinterpret_cast<void*>(Core::Rebase(0x1968EE8)));
+    auto* netClock = reinterpret_cast<NetworkClockState*>(Core::Rebase(0x1968EE8));
+    if (IsNetworkFlagActive() && (IsNetworkHost() || netClock->IsActive())) {
+        m_snTimeInMilliseconds = netClock->GetNetworkTimeMs();
     } else {
         m_snTimeInMilliseconds = chGame.timeInMs;
     }
@@ -177,7 +211,8 @@ void __cdecl CTimer::Update() {
     Core::StaticRef<float>(0x19A5B08)  = chReal.timeStep;
     Core::StaticRef<float>(0x19A5ACC)  = static_cast<float>(static_cast<double>(chGame.timeInMs) * 0.001);
 
-    if (!GetIsPaused() && Core::StaticRef<int32>(0x15C4A90) && !Core::Hook::Call<bool>(0x462F90)) {
+    // 0x00462F90: sub_4833D0 özel eax register ABI'si kullanıp pakette açılmadığından korundu
+    if (!GetIsPaused() && Core::StaticRef<int32>(0x15C4A90) && !Core::Hook::Call<bool>(0x00462F90)) {
         float dtMs = chReal.timeStep * 1000.0f;
         if (dtMs < 0.0f) {
             dtMs = 0.0f;
@@ -185,15 +220,15 @@ void __cdecl CTimer::Update() {
             dtMs = 1000.0f;
         }
 
-        auto& statTimeMs = Core::StaticRef<uint32>(0x11DDF34);
-        statTimeMs += static_cast<uint32>(static_cast<int64>(dtMs));
-        Core::Hook::Call<void>(0x9655C0, 118, static_cast<float>(statTimeMs));
-        Core::Hook::Call<void>(0x962B90, 44, dtMs);
+        ms_nStatTimeMs += static_cast<uint32>(static_cast<int64>(dtMs));
+        // 0x009655C0 / 0x00962B90 / 0x00963D00: CStats alt yordamları (sub_B52620/sub_963AF0/sub_440BE0 açılmamış)
+        Core::Hook::Call<void>(0x009655C0, 118, static_cast<float>(ms_nStatTimeMs));
+        Core::Hook::Call<void>(0x00962B90, 44, dtMs);
 
-        const uint32 remoteStatMs = static_cast<uint32>(static_cast<int64>(Core::Hook::Call<double>(0x9633E0, 44)));
-        if (remoteStatMs < statTimeMs) {
-            statTimeMs = remoteStatMs;
-            Core::Hook::Call<void>(0x963D00, 118, static_cast<float>(remoteStatMs));
+        const uint32 remoteStatMs = static_cast<uint32>(static_cast<int64>(CStats::GetStatValue(44)));
+        if (remoteStatMs < ms_nStatTimeMs) {
+            ms_nStatTimeMs = remoteStatMs;
+            Core::Hook::Call<void>(0x00963D00, 118, static_cast<float>(remoteStatMs));
         }
     }
 }

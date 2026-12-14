@@ -222,6 +222,9 @@ struct tPadValues
     double __thiscall GetAnalogValue() const;
 };
 VALIDATE_SIZE(tPadValues, 0x10);
+VALIDATE_OFFSET(tPadValues, m_nUnknown4,     0x04);
+VALIDATE_OFFSET(tPadValues, m_nCurrentValue, 0x06);
+VALIDATE_OFFSET(tPadValues, m_pHistory,      0x0C);
 
 struct ioMapper
 {
@@ -232,12 +235,15 @@ struct ioMapper
     tPadValues* m_apValues[164]{};            // +0x528
 };
 VALIDATE_SIZE(ioMapper, 0x7B8);
+VALIDATE_OFFSET(ioMapper, m_aDevices, 0x008);
+VALIDATE_OFFSET(ioMapper, m_aKeys,    0x298);
+VALIDATE_OFFSET(ioMapper, m_apValues, 0x528);
 using CPadMapper = ioMapper;
 
 class CPad
 {
 public:
-    static inline CPad* const Pads = reinterpret_cast<CPad*>(0x10FB818); // rebased in getters
+    static inline CPad* const Pads = reinterpret_cast<CPad*>(0x10FB818); // rebased in GetPadsArray()
 
     ioMapper   m_mapper0{};                   // +0x0000..+0x07B7
     ioMapper   m_mapper1{};                   // +0x07B8..+0x0F6F

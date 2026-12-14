@@ -13,10 +13,23 @@
 namespace Game
 {
 
-// VTable 0x00D77B24 (??_7CAnimAssociations@@6B@)
-//   slot[0] (+0x00): 0x0092F320 (ScalarDeletingDtor)
-//   slot[1] (+0x04): 0x00931120 (Init)
-//   slot[2] (+0x08): 0x0092FB30 (Shutdown)
+// CAnimAssociations içindeki animasyon grup tanımı (0x58 bayt, 0x00930F70 disassembly'sinden)
+struct CAnimAssocDef
+{
+    char     m_szName[32];     // +0x00
+    char     m_szIfpName[24];  // +0x20
+    int32_t  m_nNumAnims;      // +0x38
+    void*    m_pAnimNames;     // +0x3C
+    void*    m_pAnims;         // +0x40
+    void*    m_pAnimFlags;     // +0x44
+    int32_t  m_nId;            // +0x48
+    int32_t  m_nUnk4C;         // +0x4C
+    int32_t  m_nUnk50;         // +0x50
+    uint32_t m_nFlags;         // +0x54
+};
+VALIDATE_SIZE(CAnimAssocDef, 0x58);
+VALIDATE_OFFSET(CAnimAssocDef, m_pAnims, 0x40);
+
 class CAnimAssociations
 {
 public:
@@ -31,10 +44,6 @@ public:
 VALIDATE_OFFSET(CAnimAssociations, m_vftable, 0x00);
 VALIDATE_SIZE(CAnimAssociations, 0x04);
 
-// VTable 0x00E9ED28 (??_7CAnimAssociationsNY@@6B@)
-//   slot[0] (+0x00): 0x00443C20 (ScalarDeletingDtor)
-//   slot[1] (+0x04): 0x00443C50 (Init)
-//   slot[2] (+0x08): 0x0092FB30 (Shutdown)
 class CAnimAssociationsNY : public CAnimAssociations
 {
 public:
@@ -44,9 +53,6 @@ public:
 
 VALIDATE_SIZE(CAnimAssociationsNY, 0x04);
 
-// VTable 0x00E9ED38 (??_7CScriptCommands@@6B@)
-//   slot[0] (+0x00): 0x00443CF0 (ScalarDeletingDtor)
-//   slot[1] (+0x04): 0x00401210 (purecall)
 class CScriptCommands
 {
 public:
@@ -58,9 +64,6 @@ public:
 VALIDATE_OFFSET(CScriptCommands, m_vftable, 0x00);
 VALIDATE_SIZE(CScriptCommands, 0x04);
 
-// VTable 0x00E9ED44 (??_7CScriptCommandsNY@@6B@)
-//   slot[0] (+0x00): 0x00443CF0 (ScalarDeletingDtor)
-//   slot[1] (+0x04): 0x00443D20 (RegisterCommands)
 class CScriptCommandsNY : public CScriptCommands
 {
 public:

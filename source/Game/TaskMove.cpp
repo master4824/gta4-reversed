@@ -1,28 +1,36 @@
 #include "StdInc.h"
 #include "Game/TaskMove.h"
+#include "Game/TaskTypes.h"
 
 #include "Core/Hook.h"
 #include "Core/Log.h"
 
+#include <intrin.h>
+
 namespace
 {
-    // Original binary vtable addresses (pre-rebase)
     constexpr uintptr_t kVTable_CTaskMoveInterface          = 0x00D871E8;
     constexpr uintptr_t kVTable_CTaskSimpleMove_Interface   = 0x00D8731C; // +0x14
     constexpr uintptr_t kVTable_CTaskSimpleMove             = 0x00D87354; // +0x00
     constexpr uintptr_t kVTable_CTaskComplexMove_Interface  = 0x00D873A8; // +0x14
     constexpr uintptr_t kVTable_CTaskComplexMove            = 0x00D873E4; // +0x00
 
-    // External routines & globals directly referenced in TaskMove_pack.md ASM (IDA addresses)
-    constexpr uintptr_t kAddr_OperatorDelete                = 0x005B1C10; // __cdecl void(void*)
-    constexpr uintptr_t kAddr_TaskPool_Delete               = 0x00448300; // __thiscall void(void* pPool, void* pTask)
-    constexpr uintptr_t kAddr_g_pTaskPool                   = 0x0164B01C; // void* (CTask::ms_pTaskPool)
-    constexpr uintptr_t kAddr_CTaskSimple_Ctor              = 0x00A28AD0; // __thiscall CTaskSimple*(CTaskSimple*)
-    constexpr uintptr_t kAddr_CTaskSimple_Dtor              = 0x00A28AE0; // __thiscall void(CTaskSimple*)
-    constexpr uintptr_t kAddr_CTaskComplex_Ctor             = 0x00A28AF0; // __thiscall CTaskComplex*(CTaskComplex*)
-    constexpr uintptr_t kAddr_CTaskComplex_Dtor             = 0x00A28B00; // __thiscall void(CTaskComplex*)
-
+    // CTaskSimple::Ctor (Game/Task.h üzerinde sembolü doğrulanmadığı için ABI çağrısı korundu)
+    constexpr uintptr_t kAddr_CTaskSimple_Ctor              = 0x00A28AD0;
     constexpr uintptr_t kCTaskMoveInterfaceOffset           = 0x14;
+
+    // 0x005B1C10 (sub_5B1C10): RAGE TLS sysMemAllocator::Free (vtable[3])
+    inline void RageTlsFree(void* ptr)
+    {
+        if (!ptr)
+            return;
+
+        const uintptr_t tlsArray = __readfsdword(0x2C);
+        const uintptr_t tlsBlock = *reinterpret_cast<const uintptr_t*>(tlsArray);
+        void* allocator = *reinterpret_cast<void**>(tlsBlock + 8);
+        using FreeFn = void(__thiscall*)(void*, void*);
+        (*reinterpret_cast<FreeFn**>(allocator))[3](allocator, ptr);
+    }
 
     template <typename Ret, typename... Args>
     inline Ret CallVTable(void* obj, size_t slotIdx, Args... args)
@@ -32,9 +40,6 @@ namespace
         return reinterpret_cast<Fn>(vtable[slotIdx])(obj, args...);
     }
 
-    // ------------------------------------------------------------------------
-    // Free helper forwarders for MSVC inline ASM and 4-byte hook installation
-    // ------------------------------------------------------------------------
     float __cdecl Helper_GetMoveBlendRatioFromMoveState(int32_t nMoveState)
     {
         return CTaskMoveInterface::GetMoveBlendRatioFromMoveState(nMoveState);
@@ -107,11 +112,6 @@ namespace
         return pThis->SetMoveBlendRatioForAllSubTasks_Impl(fMoveBlendRatio);
     }
 
-    // ------------------------------------------------------------------------
-    // __declspec(naked) thunks preserving ECX/EDX for leaf/LTCG routines
-    // ------------------------------------------------------------------------
-
-    // 0x00A28620 (sub_A28620): __cdecl leaf, preserves ECX & EDX
     __declspec(naked) void Hook_GetMoveBlendRatioFromMoveState()
     {
         __asm
@@ -127,7 +127,6 @@ namespace
         }
     }
 
-    // 0x00A28660 (sub_A28660): __cdecl leaf, preserves ECX & EDX
     __declspec(naked) void Hook_GetMoveStateFromMoveBlendRatio()
     {
         __asm
@@ -143,7 +142,6 @@ namespace
         }
     }
 
-    // 0x00A28850 (sub_A28850): __thiscall leaf, preserves ECX & EDX
     __declspec(naked) void Hook_CTaskSimpleMove_IsMoving()
     {
         __asm
@@ -157,7 +155,6 @@ namespace
         }
     }
 
-    // 0x00A28870 (sub_A28870): __thiscall leaf, preserves ECX & EDX
     __declspec(naked) void Hook_CTaskComplexMove_IsMoving()
     {
         __asm
@@ -171,15 +168,14 @@ namespace
         }
     }
 
-    // 0x00A28890 (sub_A28890): __thiscall leaf (retn 8), preserves ECX & EDX
     __declspec(naked) void Hook_CTaskMoveInterface_SetMoveBlendRatio()
     {
         __asm
         {
             push ecx
             push edx
-            push dword ptr [esp + 16] // arg1: uint8_t nFlag
-            push dword ptr [esp + 16] // arg0: float fMoveBlendRatio
+            push dword ptr [esp + 16]
+            push dword ptr [esp + 16]
             call Helper_CTaskMoveInterface_SetMoveBlendRatio
             pop  edx
             pop  ecx
@@ -187,11 +183,6 @@ namespace
         }
     }
 
-    // ------------------------------------------------------------------------
-    // __declspec(naked) multiple-inheritance vtable adjustor{20} thunks
-    // ------------------------------------------------------------------------
-
-    // 0x00A28B70 (sub_A28B70): VTable 0x00D8731C slot[0] -> sub ecx, 0x14; jmp 0x00A28D20
     __declspec(naked) void Hook_CTaskSimpleMove_ScalarDeletingDestructor_Adjustor20()
     {
         __asm
@@ -201,7 +192,6 @@ namespace
         }
     }
 
-    // 0x00A28C20 (sub_A28C20): VTable 0x00D873A8 slot[0] -> sub ecx, 0x14; jmp 0x00A28D50
     __declspec(naked) void Hook_CTaskComplexMove_ScalarDeletingDestructor_Adjustor20()
     {
         __asm
@@ -211,10 +201,6 @@ namespace
         }
     }
 } // namespace
-
-// ============================================================================
-// CTaskMoveInterface
-// ============================================================================
 
 CTaskMoveInterface::~CTaskMoveInterface() = default;
 
@@ -235,47 +221,44 @@ void CTaskMoveInterface::VFunc10_0x00AAAF20() {}
 void CTaskMoveInterface::VFunc11_0x00AAAF20() {}
 void CTaskMoveInterface::VFunc12_0x00550FF0() {}
 
-// 0x00A28600 — sub_A28600 (CTaskMoveInterface::`scalar deleting destructor')
+// 0x00A28600
 CTaskMoveInterface* CTaskMoveInterface::ScalarDeletingDestructor_Impl(uint8_t nFlags)
 {
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(kVTable_CTaskMoveInterface);
     if ((nFlags & 1u) != 0)
-    {
-        // External __cdecl operator delete (sub_5B1C10)
-        Core::Hook::Call<void>(kAddr_OperatorDelete, this);
-    }
+        RageTlsFree(this);
     return this;
 }
 
-// 0x00A28620 — sub_A28620
+// 0x00A28620
 float __cdecl CTaskMoveInterface::GetMoveBlendRatioFromMoveState(int32_t nMoveState)
 {
     switch (nMoveState)
     {
     case PEDMOVE_WALK:
-        return MOVEBLENDRATIO_WALK;   // 1.0f
+        return MOVEBLENDRATIO_WALK;
     case PEDMOVE_RUN:
-        return MOVEBLENDRATIO_RUN;    // 2.0f
+        return MOVEBLENDRATIO_RUN;
     case PEDMOVE_SPRINT:
-        return MOVEBLENDRATIO_SPRINT; // 3.0f
+        return MOVEBLENDRATIO_SPRINT;
     default:
-        return MOVEBLENDRATIO_STILL;  // 0.0f
+        return MOVEBLENDRATIO_STILL;
     }
 }
 
-// 0x00A28660 — sub_A28660
+// 0x00A28660
 int32_t __cdecl CTaskMoveInterface::GetMoveStateFromMoveBlendRatio(float fMoveBlendRatio)
 {
-    if (fMoveBlendRatio >= 3.0f)
-        return PEDMOVE_SPRINT; // 4
+    if (fMoveBlendRatio >= MOVEBLENDRATIO_SPRINT)
+        return PEDMOVE_SPRINT;
     if (fMoveBlendRatio >= 1.5f)
-        return PEDMOVE_RUN;    // 3
-    if (fMoveBlendRatio > 0.0f)
-        return PEDMOVE_WALK;   // 2
-    return PEDMOVE_STILL;      // 1
+        return PEDMOVE_RUN;
+    if (fMoveBlendRatio > MOVEBLENDRATIO_STILL)
+        return PEDMOVE_WALK;
+    return PEDMOVE_STILL;
 }
 
-// 0x00A28890 — sub_A28890 (VTable 0x00D871E8 slot[1] +0x04)
+// 0x00A28890
 void CTaskMoveInterface::SetMoveBlendRatio_Impl(float fMoveBlendRatio, uint8_t nFlag)
 {
     float fClamped = fMoveBlendRatio;
@@ -296,10 +279,6 @@ void CTaskMoveInterface::InstallHooks()
     Core::Hook::Install(0x00A28890, &Hook_CTaskMoveInterface_SetMoveBlendRatio);
 }
 
-// ============================================================================
-// CTaskSimpleMove
-// ============================================================================
-
 CTaskSimpleMove::CTaskSimpleMove(int32_t nMoveState)
     : CTaskSimple()
     , CTaskMoveInterface(GetMoveBlendRatioFromMoveState(nMoveState))
@@ -316,7 +295,7 @@ CTaskSimpleMove::CTaskSimpleMove(float fMoveBlendRatio)
 
 CTaskSimpleMove::~CTaskSimpleMove() = default;
 
-// 0x00A28B30 — sub_A28B30 (CTaskSimpleMove::CTaskSimpleMove(int32_t))
+// 0x00A28B30
 CTaskSimpleMove* CTaskSimpleMove::CtorFromMoveState_Impl(int32_t nMoveState)
 {
     Core::Hook::CallMethod<CTaskSimple*>(kAddr_CTaskSimple_Ctor, static_cast<CTaskSimple*>(this));
@@ -331,7 +310,7 @@ CTaskSimpleMove* CTaskSimpleMove::CtorFromMoveState_Impl(int32_t nMoveState)
     return this;
 }
 
-// 0x00A28B80 — sub_A28B80 (CTaskSimpleMove::CTaskSimpleMove(float))
+// 0x00A28B80
 CTaskSimpleMove* CTaskSimpleMove::CtorFromBlendRatio_Impl(float fMoveBlendRatio)
 {
     Core::Hook::CallMethod<CTaskSimple*>(kAddr_CTaskSimple_Ctor, static_cast<CTaskSimple*>(this));
@@ -346,33 +325,29 @@ CTaskSimpleMove* CTaskSimpleMove::CtorFromBlendRatio_Impl(float fMoveBlendRatio)
     return this;
 }
 
-// 0x00A28BC0 — sub_A28BC0 (CTaskSimpleMove::~CTaskSimpleMove())
+// 0x00A28BC0
 void CTaskSimpleMove::Dtor_Impl()
 {
     auto* pInterface = static_cast<CTaskMoveInterface*>(this);
     *reinterpret_cast<uintptr_t*>(this)       = Core::Rebase(kVTable_CTaskSimpleMove);
-    *reinterpret_cast<uintptr_t*>(pInterface) = Core::Rebase(kVTable_CTaskSimpleMove_Interface);
     *reinterpret_cast<uintptr_t*>(pInterface) = Core::Rebase(kVTable_CTaskMoveInterface);
 
-    Core::Hook::CallMethod<void>(kAddr_CTaskSimple_Dtor, static_cast<CTaskSimple*>(this));
+    CTaskSimple::Destructor();
 }
 
-// 0x00A28D20 — sub_A28D20 (CTaskSimpleMove::`scalar deleting destructor')
+// 0x00A28D20
 CTaskSimpleMove* CTaskSimpleMove::ScalarDeletingDestructor_Impl(uint8_t nFlags)
 {
     Dtor_Impl();
     if ((nFlags & 1u) != 0)
-    {
-        void* pTaskPool = Core::StaticRef<void*>(kAddr_g_pTaskPool);
-        Core::Hook::CallMethod<void>(kAddr_TaskPool_Delete, pTaskPool, this);
-    }
+        TaskPoolFree(this);
     return this;
 }
 
-// 0x00A28850 — sub_A28850 (VTable 0x00D87354 slot[10] +0x28)
+// 0x00A28850
 int32_t CTaskSimpleMove::IsMoving_Impl() const
 {
-    return (m_fMoveBlendRatio > 0.0f) ? 1 : 0;
+    return (m_fMoveBlendRatio > MOVEBLENDRATIO_STILL) ? 1 : 0;
 }
 
 void CTaskSimpleMove::InstallHooks()
@@ -384,10 +359,6 @@ void CTaskSimpleMove::InstallHooks()
     Core::Hook::Install(0x00A28BC0, &Helper_CTaskSimpleMove_Dtor);
     Core::Hook::Install(0x00A28D20, &Helper_CTaskSimpleMove_ScalarDeletingDestructor);
 }
-
-// ============================================================================
-// CTaskComplexMove
-// ============================================================================
 
 CTaskComplexMove::CTaskComplexMove(float fMoveBlendRatio)
     : CTaskComplex()
@@ -403,10 +374,10 @@ void CTaskComplexMove::SetMoveBlendRatioForAllSubTasks(float fMoveBlendRatio)
     SetMoveBlendRatioForAllSubTasks_Impl(fMoveBlendRatio);
 }
 
-// 0x00A28BE0 — sub_A28BE0 (CTaskComplexMove::CTaskComplexMove(float))
+// 0x00A28BE0
 CTaskComplexMove* CTaskComplexMove::CtorFromBlendRatio_Impl(float fMoveBlendRatio)
 {
-    Core::Hook::CallMethod<CTaskComplex*>(kAddr_CTaskComplex_Ctor, static_cast<CTaskComplex*>(this));
+    static_cast<CTaskComplex*>(this)->CTaskComplex::Constructor();
 
     auto* pInterface = static_cast<CTaskMoveInterface*>(this);
     CTaskMoveInterface::m_nFlags &= ~1u;
@@ -418,30 +389,26 @@ CTaskComplexMove* CTaskComplexMove::CtorFromBlendRatio_Impl(float fMoveBlendRati
     return this;
 }
 
-// 0x00A28C30 — sub_A28C30 (CTaskComplexMove::~CTaskComplexMove())
+// 0x00A28C30
 void CTaskComplexMove::Dtor_Impl()
 {
     auto* pInterface = static_cast<CTaskMoveInterface*>(this);
     *reinterpret_cast<uintptr_t*>(this)       = Core::Rebase(kVTable_CTaskComplexMove);
-    *reinterpret_cast<uintptr_t*>(pInterface) = Core::Rebase(kVTable_CTaskComplexMove_Interface);
     *reinterpret_cast<uintptr_t*>(pInterface) = Core::Rebase(kVTable_CTaskMoveInterface);
 
-    Core::Hook::CallMethod<void>(kAddr_CTaskComplex_Dtor, static_cast<CTaskComplex*>(this));
+    CTaskComplex::Destructor();
 }
 
-// 0x00A28D50 — sub_A28D50 (CTaskComplexMove::`scalar deleting destructor')
+// 0x00A28D50
 CTaskComplexMove* CTaskComplexMove::ScalarDeletingDestructor_Impl(uint8_t nFlags)
 {
     Dtor_Impl();
     if ((nFlags & 1u) != 0)
-    {
-        void* pTaskPool = Core::StaticRef<void*>(kAddr_g_pTaskPool);
-        Core::Hook::CallMethod<void>(kAddr_TaskPool_Delete, pTaskPool, this);
-    }
+        TaskPoolFree(this);
     return this;
 }
 
-// 0x00A28810 — sub_A28810
+// 0x00A28810
 CTaskMoveInterface* CTaskComplexMove::SetMoveBlendRatioForAllSubTasks_Impl(float fMoveBlendRatio)
 {
     auto* pTask = reinterpret_cast<uint8_t*>(this);
@@ -449,23 +416,19 @@ CTaskMoveInterface* CTaskComplexMove::SetMoveBlendRatioForAllSubTasks_Impl(float
 
     do
     {
-        // slot[2] (+0x08): CTask::IsSimple()
         const bool bIsSimple = CallVTable<bool>(pTask, 2);
 
-        // Both CTaskSimpleMove and CTaskComplexMove place CTaskMoveInterface at +0x14
         CTaskMoveInterface* pMoveInterface = bIsSimple
             ? static_cast<CTaskMoveInterface*>(reinterpret_cast<CTaskSimpleMove*>(pTask))
             : static_cast<CTaskMoveInterface*>(reinterpret_cast<CTaskComplexMove*>(pTask));
         static_assert(kCTaskMoveInterfaceOffset == 0x14, "CTaskMoveInterface offset mismatch");
 
-        // CTaskMoveInterface slot[1] (+0x04): __thiscall SetMoveBlendRatio(fMoveBlendRatio, 0)
         pMoveInterface->SetMoveBlendRatio(fMoveBlendRatio, 0);
 
-        // slot[12] (+0x30): CTask::GetMoveInterface()
         pResolvedInterface = CallVTable<CTaskMoveInterface*>(pTask, 12);
         pResolvedInterface->m_nFlags &= ~1u;
 
-        // CTask + 0x08: next linked task (subtask/chain pointer)
+        // CTask + 0x08: bağlı alt görev zinciri (Task.h alt alan adı görünür olmadığından offset korundu)
         pTask = *reinterpret_cast<uint8_t**>(pTask + 0x08);
     }
     while (pTask != nullptr);
@@ -473,10 +436,10 @@ CTaskMoveInterface* CTaskComplexMove::SetMoveBlendRatioForAllSubTasks_Impl(float
     return pResolvedInterface;
 }
 
-// 0x00A28870 — sub_A28870 (VTable 0x00D873E4 slot[10] +0x28)
+// 0x00A28870
 int32_t CTaskComplexMove::IsMoving_Impl() const
 {
-    return (m_fMoveBlendRatio >= 1.0f) ? 1 : 0;
+    return (m_fMoveBlendRatio >= MOVEBLENDRATIO_WALK) ? 1 : 0;
 }
 
 void CTaskComplexMove::InstallHooks()

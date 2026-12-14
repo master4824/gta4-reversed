@@ -24,9 +24,10 @@ Thank you for helping reverse engineer and reimplement GTA IV (`1.0.7.0`)!
    - Calling back into original game functions via `Core::Hook::Call` is fine while bootstrapping a class, but the goal is pure C++ implementations with `0` `Hook::Call` dependencies.
    - If a helper is small or already understood, implement it in C++ directly instead of adding another `Call` wrapper.
 
-4. **Test Incrementally**
-   - Build in Release (`x86`) and test in-game with a legitimate `GTAIV.exe 1.0.7.0` installation.
-   - Verify both normal gameplay (spawning, driving, physics collisions, weapon firing, camera movement) and `gta4_reversed.log` for any VEH exceptions.
+4. **Test & Verify Incrementally**
+   - Build in Release (`x86`) using `build.bat` or CMake (`-A Win32`) and test in-game with a legitimate `GTAIV.exe 1.0.7.0` installation.
+   - Run `python tools/audit_x86_abi.py <modified.cpp>` to verify calling conventions (`__thiscall` vs `__cdecl` vs `__stdcall`), `retn` sizes, and zero duplicate hooks.
+   - Verify normal gameplay (spawning, driving, physics collisions, weapon firing, camera movement) and check `gta4_reversed.log` for any VEH exceptions.
    - If a new hook introduces a regression, isolate the class/function before committing.
 
 ---
