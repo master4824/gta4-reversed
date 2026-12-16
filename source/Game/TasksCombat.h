@@ -39,8 +39,12 @@ public:
     CTaskComplexCombat* ScalarDtor_Impl(uint8_t flags); // 0x00A8E270
 };
 VALIDATE_SIZE(CTaskComplexCombat, 0x98);
-VALIDATE_OFFSET(CTaskComplexCombat, m_pTargetPed,   0x3C);
-VALIDATE_OFFSET(CTaskComplexCombat, m_nCombatFlags, 0x60);
+VALIDATE_OFFSET(CTaskComplexCombat, m_timer30,           0x30);
+VALIDATE_OFFSET(CTaskComplexCombat, m_pTargetPed,        0x3C);
+VALIDATE_OFFSET(CTaskComplexCombat, m_pPrimaryTargetPed, 0x40);
+VALIDATE_OFFSET(CTaskComplexCombat, m_pSecondaryEntity1, 0x48);
+VALIDATE_OFFSET(CTaskComplexCombat, m_pSecondaryEntity2, 0x4C);
+VALIDATE_OFFSET(CTaskComplexCombat, m_nCombatFlags,      0x60);
 
 // ============================================================================
 // CTaskComplexCombatSubtask Base & Derived Subtasks (Size: 0x40)
@@ -181,27 +185,40 @@ VALIDATE_OFFSET(CTaskComplexGun, m_fElapsedTime,  0xA8);
 // ============================================================================
 class CTaskComplexMelee : public CTaskComplex {
 public:
-    uint8_t  m_pad14[0x1C];     // +0x14
-    int32_t  m_nActionCode;     // +0x30
-    uint8_t  m_pad34[0x1C];     // +0x34
-    CEntity* m_pTargetPed;      // +0x50
-    uint8_t  m_pad54[0x88];     // +0x54
-    CTaskTimer m_meleeTimer;    // +0xDC
-    uint8_t  m_padE8[8];        // +0xE8
-    uint8_t  m_nMeleeFlags;     // +0xF0
-    uint8_t  m_nMeleeFlags2;    // +0xF1
-    uint8_t  m_padF2[2];        // +0xF2
+    uint8_t    m_pad14[0x1C];       // +0x14
+    int32_t    m_nActionCode;       // +0x30
+    uint8_t    m_pad34[0x1C];       // +0x34
+    CEntity*   m_pTargetPed;        // +0x50
+    uint8_t    m_animSlots[0x78];   // +0x54..+0xCB (10 x 0x0C anim request helpers)
+    CEntity*   m_pSecondaryTarget;  // +0xCC
+    int32_t    m_nUnkD0;            // +0xD0
+    int32_t    m_nUnkD4;            // +0xD4
+    int32_t    m_nUnkD8;            // +0xD8
+    CTaskTimer m_meleeTimer;        // +0xDC
+    void*      m_pUnkE8;            // +0xE8
+    void*      m_pUnkEC;            // +0xEC
+    uint8_t    m_nMeleeFlags;       // +0xF0
+    uint8_t    m_nMeleeFlags2;      // +0xF1
+    uint8_t    m_padF2[2];          // +0xF2
 
     eTaskType          GetTaskType_Impl() const;                                              // 0x00891140
     bool               MakeAbortable_Impl(CPed* pPed, int32_t priority, const CEvent* pEvent);// 0x00893FB0
     CTask*             CreateFirstSubTask_Impl(CPed* pPed);                                   // 0x008966A0
     CTask*             CreateNextSubTask_Impl(CPed* pPed);                                    // 0x008966F0
     CTaskComplexMelee* ScalarDtor_Impl(uint8_t flags);                                        // 0x00895600
+    void               FreeAnimHelpers_Impl();                                                // 0x0088F840
+    void               RequestMeleeAnims_Impl(CPed* pPed);                                    // 0x0088F910
+    void               ReleaseMeleeAnims_Impl();                                              // 0x0088FA10
+    void               Destructor_Impl();                                                     // 0x00891150
+    bool               CanAbortMeleeSubTask_Impl(uint8_t checkSecondary);                     // 0x008911D0
 };
 VALIDATE_SIZE(CTaskComplexMelee, 0xF4);
-VALIDATE_OFFSET(CTaskComplexMelee, m_pTargetPed,  0x50);
-VALIDATE_OFFSET(CTaskComplexMelee, m_meleeTimer,  0xDC);
-VALIDATE_OFFSET(CTaskComplexMelee, m_nMeleeFlags, 0xF0);
+VALIDATE_OFFSET(CTaskComplexMelee, m_pTargetPed,       0x50);
+VALIDATE_OFFSET(CTaskComplexMelee, m_pSecondaryTarget, 0xCC);
+VALIDATE_OFFSET(CTaskComplexMelee, m_meleeTimer,       0xDC);
+VALIDATE_OFFSET(CTaskComplexMelee, m_pUnkE8,           0xE8);
+VALIDATE_OFFSET(CTaskComplexMelee, m_pUnkEC,           0xEC);
+VALIDATE_OFFSET(CTaskComplexMelee, m_nMeleeFlags,      0xF0);
 
 // ============================================================================
 // CTaskComplexAimAndThrowProjectile / CTaskComplexThrowProjectile
@@ -247,4 +264,3 @@ VALIDATE_OFFSET(CTaskComplexThrowProjectile, m_vecVelocity, 0x20);
 VALIDATE_OFFSET(CTaskComplexThrowProjectile, m_nThrowType,  0x4C);
 
 void InstallTasksCombatHooks();
-

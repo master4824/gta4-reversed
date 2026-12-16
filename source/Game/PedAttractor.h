@@ -81,6 +81,9 @@ public:
     bool __thiscall IsPedAtHeadOfQueue_Impl(CPed* pPed);                        // 0x00CC2040
     void __thiscall ComputeAttractPos_Impl(int32 queueIdx, float* outPos);      // 0x00CC18C0
     float* __thiscall ComputeAttractHeading_Impl(int32 queueIdx, float* outHeading); // 0x00CC1980
+    void __thiscall RemovePedSequence(CPed* pPed);                              // 0x00CC2590
+    void __thiscall AssignPedSequence(CPed* pPed, void* pSeqTask);              // 0x00CC3160
+    void __thiscall UpdateSub18Listeners();                                     // 0x00CC33A0
     bool __thiscall BroadcastDeparture_Impl(CPed* pPed);                        // 0x00CC34B0
 
     static void InjectHooks();

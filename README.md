@@ -14,7 +14,7 @@ The long-term goal is to document every engine/game class and incrementally reim
 See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and per-module `Hook::Call` dependency status.
 
 - **Target Binary:** `GTAIV.exe` `1.0.7.0` (x86, `43,742` functions)
-- **Hooked Functions:** `4,437` implemented (`~10.14%`, across `80` `Game`/`Rage` modules + `Core`)
+- **Hooked Functions:** `4,458` implemented (`~10.19%`, across `80` `Game`/`Rage` modules + `Core`)
 - **Pure C++ Modules (`0` `Core::Hook::Call` fallbacks):**
   - `Core`: `Matrix.cpp`, `Pool.cpp`, `Vector.cpp`
   - `Game`: `Building.cpp`, `General.cpp`
@@ -46,7 +46,7 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/EventsAI.cpp` | 129 | 167 | |
 | Game | `source/Game/Explosion.cpp` | 64 | 263 | |
 | Game | `source/Game/FactoriesMisc.cpp` | 60 | 159 | |
-| Game | `source/Game/FileMgr.cpp` | 19 | 39 | |
+| Game | `source/Game/FileMgr.cpp` | 21 | 17 | |
 | Game | `source/Game/Fire.cpp` | 41 | 79 | |
 | Game | `source/Game/Font.cpp` | 71 | 20 | |
 | Game | `source/Game/Game.cpp` | 23 | 198 | |
@@ -62,9 +62,9 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/Object.cpp` | 55 | 197 | |
 | Game | `source/Game/Pad.cpp` | 22 | 13 | |
 | Game | `source/Game/Ped.cpp` | 159 | 534 | |
-| Game | `source/Game/PedAttractor.cpp` | 19 | 32 | |
+| Game | `source/Game/PedAttractor.cpp` | 22 | 13 | |
 | Game | `source/Game/PedAudio.cpp` | 79 | 371 | |
-| Game | `source/Game/PedData.cpp` | 29 | 36 | |
+| Game | `source/Game/PedData.cpp` | 29 | 2 | |
 | Game | `source/Game/PedFormation.cpp` | 11 | 7 | |
 | Game | `source/Game/PedIntelligence.cpp` | 78 | 197 | |
 | Game | `source/Game/PedMoveBlend.cpp` | 46 | 284 | `ProcessMovement` (`0xA3A200`) currently disabled |
@@ -74,13 +74,13 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/PlayerDummyPed.cpp` | 43 | 211 | |
 | Game | `source/Game/PlayerInfo.cpp` | 34 | 120 | |
 | Game | `source/Game/PortalTracker.cpp` | 30 | 98 | |
-| Game | `source/Game/Radar.cpp` | 25 | 63 | |
+| Game | `source/Game/Radar.cpp` | 27 | 7 | |
 | Game | `source/Game/Scanners.cpp` | 37 | 121 | |
 | Game | `source/Game/Stats.cpp` | 19 | 4 | |
-| Game | `source/Game/Streaming.cpp` | 41 | 39 | |
+| Game | `source/Game/Streaming.cpp` | 46 | 31 | |
 | Game | `source/Game/Task.cpp` | 21 | 47 | |
 | Game | `source/Game/TaskMove.cpp` | 16 | 2 | |
-| Game | `source/Game/TasksCombat.cpp` | 36 | 31 | |
+| Game | `source/Game/TasksCombat.cpp` | 41 | 42 | |
 | Game | `source/Game/TasksCombatArrest.cpp` | 312 | 1037 | |
 | Game | `source/Game/TasksComplex.cpp` | 55 | 19 | |
 | Game | `source/Game/TasksComplexMiscA.cpp` | 141 | 587 | |
@@ -89,7 +89,7 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/TasksMoveNav.cpp` | 245 | 857 | |
 | Game | `source/Game/TasksSimple.cpp` | 31 | 24 | |
 | Game | `source/Game/TasksSimpleMisc.cpp` | 232 | 490 | |
-| Game | `source/Game/TasksVehicle.cpp` | 49 | 33 | |
+| Game | `source/Game/TasksVehicle.cpp` | 53 | 30 | |
 | Game | `source/Game/TasksVehicleDrive.cpp` | 239 | 671 | |
 | Game | `source/Game/Timer.cpp` | 10 | 6 | |
 | Game | `source/Game/Train.cpp` | 61 | 49 | |

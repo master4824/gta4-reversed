@@ -135,10 +135,11 @@ public:
     bool    m_bJumpOut;      // +0x1A
     uint8_t m_pad1B;         // +0x1B
 
-    eTaskType                GetTaskType_Impl() const;         // 0x00454400
-    CTask*                   Clone_Impl() const;               // 0x00454390
+    CTaskComplexLeaveAnyCar* Ctor_Impl(int32_t delayMs, bool closeDoor, bool flag19, bool jumpOut); // 0x00454360
+    eTaskType                GetTaskType_Impl() const;          // 0x00454400
+    CTask*                   Clone_Impl() const;                // 0x00454390
     CTask*                   CreateFirstSubTask_Impl(CPed* pPed);// 0x009BAC60
-    CTaskComplexLeaveAnyCar* ScalarDtor_Impl(uint8_t flags);   // 0x00454410
+    CTaskComplexLeaveAnyCar* ScalarDtor_Impl(uint8_t flags);    // 0x00454410
 };
 VALIDATE_SIZE(CTaskComplexLeaveAnyCar, 0x1C);
 VALIDATE_OFFSET(CTaskComplexLeaveAnyCar, m_nDelayMs,   0x14);
@@ -154,6 +155,7 @@ public:
     CTaskTimer m_timer;       // +0x18
     CVehicle*  m_pVehicle;    // +0x24
 
+    CTaskComplexCarDriveTimed* Ctor_Impl(CVehicle* pVehicle, int32_t durationMs); // 0x009B78A0
     eTaskType                  GetTaskType_Impl() const;          // 0x009B78E0
     CTask*                     Clone_Impl() const;                // 0x009BA8A0
     CTask*                     CreateFirstSubTask_Impl(CPed* pPed);// 0x009BA8D0
@@ -165,24 +167,37 @@ VALIDATE_OFFSET(CTaskComplexCarDriveTimed, m_timer,    0x18);
 VALIDATE_OFFSET(CTaskComplexCarDriveTimed, m_pVehicle, 0x24);
 
 // ============================================================================
-// CTaskComplexCarDrive Hierarchy (VTable: 0x00D8131C, Size: 0x4C)
+// sCarDriveMission (Size: 0x2C) & CTaskComplexCarDrive Hierarchy (Size: 0x4C)
 // ============================================================================
+struct sCarDriveMission {
+    CEntity* m_pTargetEntity; // +0x00
+    uint8_t  m_pad04[0x23];   // +0x04
+    uint8_t  m_nUnk27;        // +0x27
+    uint8_t  m_nUnk28;        // +0x28
+    uint8_t  m_pad29[3];      // +0x29
+};
+VALIDATE_SIZE(sCarDriveMission, 0x2C);
+VALIDATE_OFFSET(sCarDriveMission, m_pTargetEntity, 0x00);
+VALIDATE_OFFSET(sCarDriveMission, m_nUnk27,        0x27);
+VALIDATE_OFFSET(sCarDriveMission, m_nUnk28,        0x28);
+
 class CTaskComplexCarDrive : public CTaskComplex {
 public:
-    uint8_t   m_driveMission[0x2C]; // +0x14 .. +0x3F
-    CVehicle* m_pVehicle;           // +0x40
-    int32_t   m_nModelIndex;        // +0x44
-    bool      m_bCanEnterAnyCar;    // +0x48
-    bool      m_bDrivingStyleFlag;  // +0x49
-    uint8_t   m_pad4A[2];           // +0x4A
+    sCarDriveMission m_driveMission;      // +0x14 .. +0x3F
+    CVehicle*        m_pVehicle;          // +0x40
+    int32_t          m_nModelIndex;       // +0x44
+    bool             m_bCanEnterAnyCar;   // +0x48
+    bool             m_bDrivingStyleFlag; // +0x49
+    uint8_t          m_pad4A[2];          // +0x4A
 
     eTaskType             GetTaskType_Impl() const;       // 0x009B7990
     CTask*                Clone_Impl() const;             // 0x009BA900
     CTaskComplexCarDrive* ScalarDtor_Impl(uint8_t flags); // 0x009BD470
 };
 VALIDATE_SIZE(CTaskComplexCarDrive, 0x4C);
-VALIDATE_OFFSET(CTaskComplexCarDrive, m_pVehicle,       0x40);
-VALIDATE_OFFSET(CTaskComplexCarDrive, m_bCanEnterAnyCar,0x48);
+VALIDATE_OFFSET(CTaskComplexCarDrive, m_driveMission,    0x14);
+VALIDATE_OFFSET(CTaskComplexCarDrive, m_pVehicle,        0x40);
+VALIDATE_OFFSET(CTaskComplexCarDrive, m_bCanEnterAnyCar, 0x48);
 
 class CTaskComplexCarDriveWander : public CTaskComplexCarDrive {
 public:
@@ -201,6 +216,7 @@ VALIDATE_SIZE(CTaskComplexCarDriveMission, 0x4C);
 
 class CTaskComplexCarDriveMissionFleeScene : public CTaskComplexCarDriveMission {
 public:
+    CTaskComplexCarDriveMissionFleeScene* Ctor_Impl(CVehicle* pVehicle, CEntity* pTargetEntity); // 0x0045A760
     eTaskType                             GetTaskType_Impl() const;       // 0x0045A7F0
     CTask*                                Clone_Impl() const;             // 0x0045A7B0
     CTaskComplexCarDriveMissionFleeScene* ScalarDtor_Impl(uint8_t flags); // 0x0045A800
@@ -209,6 +225,7 @@ VALIDATE_SIZE(CTaskComplexCarDriveMissionFleeScene, 0x4C);
 
 class CTaskComplexCarDriveMissionKillPed : public CTaskComplexCarDriveMission {
 public:
+    CTaskComplexCarDriveMissionKillPed* Ctor_Impl(CVehicle* pVehicle, CEntity* pTargetEntity); // 0x0045A840
     eTaskType                           GetTaskType_Impl() const;       // 0x0045A8D0
     CTask*                              Clone_Impl() const;             // 0x0045A890
     CTaskComplexCarDriveMissionKillPed* ScalarDtor_Impl(uint8_t flags); // 0x0045A8E0
@@ -216,7 +233,7 @@ public:
 VALIDATE_SIZE(CTaskComplexCarDriveMissionKillPed, 0x4C);
 
 // ============================================================================
-// CTaskSimpleCarSetPedInVehicle / Out / JumpOut
+// CTaskSimpleCarSetPedInVehicle / Out
 // ============================================================================
 class CTaskSimpleCarSetPedInVehicle : public CTaskSimple {
 public:
@@ -255,4 +272,3 @@ VALIDATE_OFFSET(CTaskSimpleCarSetPedOut, m_pVehicle,      0x14);
 VALIDATE_OFFSET(CTaskSimpleCarSetPedOut, m_bResetDefault, 0x21);
 
 void InstallTasksVehicleHooks();
-

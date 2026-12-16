@@ -1,5 +1,6 @@
 #pragma once
 #include "Core/Vector.h"
+#include <bit>
 
 enum eRadarSprite
 {
@@ -144,13 +145,13 @@ struct sRadarTrace
     uint8   m_pad10[8]{};                // +0x10..+0x17
     float   m_fScaleActual = 0.0f;       // +0x18
     uint8   m_pad1C[4]{};                // +0x1C..+0x1F
-    uint32  m_nFlags = 0;                // +0x20
-    int32   m_nSprite = -1;              // +0x24
+    uint32  m_nFlags = 0;                // +0x20 (when m_bNotSimple == 0: simple pos X as float)
+    int32   m_nSprite = -1;              // +0x24 (when m_bNotSimple == 0: simple pos Y as float)
     uint8   m_pad28[8]{};                // +0x28..+0x2F
     CVector m_vPos{};                    // +0x30..+0x3B
     uint8   m_pad3C[4]{};                // +0x3C..+0x3F
     float   m_fRotation = 0.0f;          // +0x40
-    uint8   m_pad44[4]{};                // +0x44..+0x47
+    int32   m_nDisplayMode = 0;          // +0x44
     int32   m_nBlipType = 0;             // +0x48
     int32   m_nBlipCategory = 0;         // +0x4C
     float   m_fScale = 0.0f;             // +0x50
@@ -158,6 +159,18 @@ struct sRadarTrace
     uint8   m_nAlpha = 0;                // +0x58
     uint8   m_pad59[3]{};                // +0x59..+0x5B
     void*   m_pProperties = nullptr;     // +0x5C
+
+    void GetSimplePos(float& outX, float& outY) const
+    {
+        outX = std::bit_cast<float>(m_nFlags);
+        outY = std::bit_cast<float>(m_nSprite);
+    }
+
+    void SetSimplePos(float x, float y)
+    {
+        m_nFlags  = std::bit_cast<uint32>(x);
+        m_nSprite = std::bit_cast<int32>(y);
+    }
 };
 
 VALIDATE_SIZE(sRadarTrace, 0x60);
@@ -169,9 +182,11 @@ VALIDATE_OFFSET(sRadarTrace, m_nFlags, 0x20);
 VALIDATE_OFFSET(sRadarTrace, m_nSprite, 0x24);
 VALIDATE_OFFSET(sRadarTrace, m_vPos, 0x30);
 VALIDATE_OFFSET(sRadarTrace, m_fRotation, 0x40);
+VALIDATE_OFFSET(sRadarTrace, m_nDisplayMode, 0x44);
 VALIDATE_OFFSET(sRadarTrace, m_nBlipType, 0x48);
 VALIDATE_OFFSET(sRadarTrace, m_nBlipCategory, 0x4C);
 VALIDATE_OFFSET(sRadarTrace, m_fScale, 0x50);
+VALIDATE_OFFSET(sRadarTrace, m_nColour, 0x54);
 VALIDATE_OFFSET(sRadarTrace, m_nAlpha, 0x58);
 VALIDATE_OFFSET(sRadarTrace, m_pProperties, 0x5C);
 
@@ -187,13 +202,15 @@ public:
 
     static void InjectHooks();
 
-    static int32 __cdecl AssignBlipHandle(int32 actualIndex);
-    static int32 __cdecl ConvertUniqueBlipToActualBlip(int32 blipHandle);
-    static bool  __cdecl IsBlipIdInUse(int32 blipHandle);
-    static uint8 __cdecl RemoveBlip(int32 index, uint8 isScriptHandle);
-    static int32 __cdecl SetBlipParameterFloat(int32 paramId, int32 blipHandle, float value);
-    static int32 __cdecl SetBlipVectorParam(int32 paramId, int32 blipHandle, const CVector* vec);
-    static uint8 __cdecl SetBlipParameter(int32 paramId, int32 blipHandle, int32 value);
+    static int32        __cdecl AssignBlipHandle(int32 actualIndex);
+    static int32        __cdecl ConvertUniqueBlipToActualBlip(int32 blipHandle);
+    static bool         __cdecl IsBlipIdInUse(int32 blipHandle);
+    static uint8        __cdecl RemoveBlip(int32 index, uint8 isScriptHandle);
+    static int32        __cdecl SetBlipParameterFloat(int32 paramId, int32 blipHandle, float value);
+    static int32        __cdecl SetBlipVectorParam(int32 paramId, int32 blipHandle, const CVector* vec);
+    static int32        __cdecl GetBlipEntity(int32 actualIndex);                            // 0x0080EAF0
+    static sRadarTrace* __cdecl SetBlipNameFromGxt(int32 actualIndex, const char* textKey);  // 0x0080F980
+    static uint8        __cdecl SetBlipParameter(int32 paramId, int32 blipHandle, int32 value);
 
     // Script blip helpers (0xBB1DB0..0xBB2770)
     static int32 __cdecl GetSimpleBlipHandle();

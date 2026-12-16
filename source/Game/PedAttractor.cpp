@@ -3,8 +3,13 @@
 #include "Game/Entity.h"
 #include "Game/Effect2d.h"
 #include "Game/Task.h"
+#include "Core/Pool.h"
 #include "Core/Hook.h"
 #include "Core/Log.h"
+#include <cmath>
+#include <cstring>
+#include <intrin.h>
+#include <numbers>
 
 namespace
 {
@@ -22,21 +27,189 @@ constexpr uintptr_t kVTable_CPedTriggerScriptAttractor = 0x00DCCB9C;
 
 constexpr uintptr_t kAddr_PedAttractorPool             = 0x017168BC;
 constexpr uintptr_t kAddr_PoolDelete                   = 0x00C79660;
-constexpr uintptr_t kAddr_OperatorDelete               = 0x005B1C10;
-constexpr uintptr_t kAddr_Rand                         = 0x00D0D21A;
 constexpr uintptr_t kAddr_Atan2_Heading                = 0x00A4E320;
+
+struct SAttractorPedSequence
+{
+    CPed*  m_pPed = nullptr;      // +0x00
+    void*  m_pSeqTask = nullptr;  // +0x04
+    int32  m_nUnk08 = -1;         // +0x08
+    uint8  m_bActive = 0;         // +0x0C
+    uint8  m_pad0D[3]{};          // +0x0D..+0x0F
+};
+VALIDATE_SIZE(SAttractorPedSequence, 0x10);
 
 inline void SetVTable(void* obj, uintptr_t gameVTableAddr)
 {
     *reinterpret_cast<uintptr_t*>(obj) = Core::Rebase(gameVTableAddr);
 }
 
-template <typename Ret, typename... Args>
-inline Ret CallVTable(void* obj, size_t slotIdx, Args... args)
+// 0x005B1C10: RAGE TLS allocator Free
+void RageFree(void* ptr)
 {
-    auto* vtable = *reinterpret_cast<uintptr_t**>(obj);
-    using Fn = Ret(__thiscall*)(void*, Args...);
-    return reinterpret_cast<Fn>(vtable[slotIdx])(obj, args...);
+    if (!ptr)
+        return;
+    auto** tls0 = *reinterpret_cast<void***>(__readfsdword(0x2C));
+    void* allocator = tls0[2];
+    auto* vtbl = *reinterpret_cast<void***>(allocator);
+    using FreeFn = void(__thiscall*)(void*, void*);
+    reinterpret_cast<FreeFn>(vtbl[3])(allocator, ptr);
+}
+
+// 0x009E9440: Set entity matrix from 4-float { x, y, z, heading }
+void InitMatrixFromPosHeading(const float* posHeading, CMatrix* outMat)
+{
+    auto* rawMat = reinterpret_cast<float*>(outMat);
+    rawMat[12] = posHeading[0];
+    rawMat[13] = posHeading[1];
+    rawMat[14] = posHeading[2];
+    rawMat[15] = posHeading[3];
+
+    const float c = std::cos(posHeading[3]);
+    const float s = std::sin(posHeading[3]);
+
+    rawMat[0]  = c;
+    rawMat[1]  = s;
+    rawMat[2]  = 0.0f;
+    rawMat[4]  = -s;
+    rawMat[5]  = c;
+    rawMat[6]  = 0.0f;
+    rawMat[8]  = 0.0f;
+    rawMat[9]  = 0.0f;
+    rawMat[10] = 1.0f;
+}
+
+// 0x00CC1B90: Transform effect local position by matrix
+void ComputeEffectWorldPos(C2dEffect* pEffect, CMatrix* pMat, float* outPos)
+{
+    float tmp[4]{};
+    const float* res = Core::Hook::Call<const float*>(0x00C2FCC0, tmp, pMat, pEffect);
+    outPos[0] = res[0];
+    outPos[1] = res[1];
+    outPos[2] = res[2];
+    outPos[3] = res[3];
+}
+
+// 0x00CC1C90 / 0x00CC1BE0: Transform local direction vector by 3x3 matrix
+void TransformDirection(const CMatrix& mat, const float* localDir, float* outDir)
+{
+    const float lx = localDir[0];
+    const float ly = localDir[1];
+    const float lz = localDir[2];
+
+    outDir[0] = mat.right.x * lx + mat.up.x * ly + mat.at.x * lz;
+    outDir[1] = mat.right.y * lx + mat.up.y * ly + mat.at.y * lz;
+    outDir[2] = mat.right.z * lx + mat.up.z * ly + mat.at.z * lz;
+    outDir[3] = 0.0f;
+}
+
+// 0x00CC1780 / 0x00CC17D0: Symmetric random jitter in [-range, +range]
+float RandomSymmetricJitter(float range)
+{
+    const float t = static_cast<float>(Core::GameCRT::Rand()) * (1.0f / 32767.0f);
+    return -range + t * (2.0f * range);
+}
+
+// 0x00CC1A10: Lazy-initialize and lookup shelter attract offset table
+const float* GetShelterAttractOffset(int32 queueIdx)
+{
+    uint16& count = Core::StaticRef<uint16>(0x00F429F4);
+    float* table = Core::StaticRef<float*>(0x00F429F0);
+
+    if (count == 0)
+    {
+        const float randScale = Core::StaticRef<float>(0x00EBE17C);
+        const float maxAngle  = Core::StaticRef<float>(0x00EBDEE4);
+        const float maxRadius = Core::StaticRef<float>(0x00DCB2A4);
+        const float minDistSq = Core::StaticRef<float>(0x00D50398);
+
+        for (int32 i = 0; i < 5; ++i)
+        {
+            float x = 0.0f;
+            float y = 0.0f;
+            bool overlap = false;
+            do
+            {
+                overlap = false;
+                const float angle  = static_cast<float>(Core::GameCRT::Rand()) * randScale * maxAngle;
+                const float radius = static_cast<float>(Core::GameCRT::Rand()) * randScale * maxRadius;
+                x = std::sin(angle) * radius;
+                y = std::cos(angle) * radius;
+
+                const int32 curCount = static_cast<int32>(count);
+                for (int32 j = 0; j < curCount; ++j)
+                {
+                    const float dx = table[j * 4 + 0] - x;
+                    const float dy = table[j * 4 + 1] - y;
+                    const float dz = table[j * 4 + 2];
+                    const float distSq = dx * dx + dy * dy + dz * dz;
+                    if (distSq < minDistSq)
+                    {
+                        overlap = true;
+                        break;
+                    }
+                }
+            }
+            while (overlap);
+
+            const uint16 slotIdx = count;
+            ++count;
+            float* slot = table + static_cast<size_t>(slotIdx) * 4u;
+            slot[0] = x;
+            slot[1] = y;
+            slot[2] = 0.0f;
+        }
+    }
+
+    return table + static_cast<size_t>(queueIdx) * 4u;
+}
+
+// 0x00A1E770: Add subtask to CTaskComplexSequence, deleting subtask on failure
+bool SequenceAddTask(void* pSeqTask, void* pSubTask)
+{
+    if (Core::Hook::CallMethod<bool>(
+            0x00A1E5F0, reinterpret_cast<uint8*>(pSeqTask) + 0x14, pSubTask))
+    {
+        return true;
+    }
+
+    if (pSubTask != nullptr)
+    {
+        auto* vtbl = *reinterpret_cast<void***>(pSubTask);
+        using ScalarDtorFn = void(__thiscall*)(void*, uint8);
+        reinterpret_cast<ScalarDtorFn>(vtbl[0])(pSubTask, 1);
+    }
+    return false;
+}
+
+// 0x00CC2060: Find ped index in queue
+int32 FindQueuedPedIndex(CPed* const* begin, CPed* const* end, const CPed* pPed)
+{
+    const int32 count = static_cast<int32>(end - begin);
+    for (int32 i = 0; i < count; ++i)
+    {
+        if (begin[i] == pPed)
+            return i;
+    }
+    return -1;
+}
+
+// 0x00CC2550: Erase ped from queue vector
+void RemovePedFromQueue(CPed** begin, CPed**& end, const CPed* pPed)
+{
+    for (CPed** it = begin; it != end; ++it)
+    {
+        if (*it == pPed)
+        {
+            CPed** next = it + 1;
+            if (next != end)
+            {
+                std::memmove(it, next, static_cast<size_t>(reinterpret_cast<uint8*>(end) - reinterpret_cast<uint8*>(next)));
+            }
+            --end;
+            return;
+        }
+    }
 }
 
 double __fastcall CPedPizzaAttractor_GetPizzaUnk_Dispatch(CPedPizzaAttractor* self)
@@ -133,7 +306,7 @@ CPedAttractor* __thiscall CPedAttractor::Constructor(
         if (m_pEntity->m_pMatrix == nullptr)
         {
             m_pEntity->AllocateStaticMatrix();
-            Core::Hook::CallMethod<void>(0x009E9440, &m_pEntity->m_vecPos, m_pEntity->m_pMatrix);
+            InitMatrixFromPosHeading(reinterpret_cast<const float*>(&m_pEntity->m_vecPos), m_pEntity->m_pMatrix);
         }
         mat.right = m_pEntity->m_pMatrix->right;
         mat.up    = m_pEntity->m_pMatrix->up;
@@ -141,9 +314,10 @@ CPedAttractor* __thiscall CPedAttractor::Constructor(
         mat.pos   = m_pEntity->m_pMatrix->pos;
     }
 
-    Core::Hook::Call<void>(0x00CC1B90, pEffect, &mat, m_vPos);
-    Core::Hook::Call<void>(0x00CC1C90, pEffect, &mat, m_vQueueDir);
-    Core::Hook::Call<void>(0x00CC1BE0, pEffect, &mat, m_vLookDir);
+    ComputeEffectWorldPos(pEffect, &mat, m_vPos);
+    const auto* effectBytes = reinterpret_cast<const uint8*>(pEffect);
+    TransformDirection(mat, reinterpret_cast<const float*>(effectBytes + 0x10), m_vQueueDir);
+    TransformDirection(mat, reinterpret_cast<const float*>(effectBytes + 0x1C), m_vLookDir);
 
     return this;
 }
@@ -157,20 +331,12 @@ CPedAttractor* __thiscall CPedAttractor::ScalarDeletingDestructor_Impl(uint8 fla
     {
         m_pEntity->CleanUpOldReference(&m_pEntity);
     }
-    if (m_pUnk30 != nullptr)
-    {
-        Core::Hook::Call<void>(kAddr_OperatorDelete, m_pUnk30);
-    }
-    if (m_pQueueBegin != nullptr)
-    {
-        Core::Hook::Call<void>(kAddr_OperatorDelete, m_pQueueBegin);
-    }
-    if (m_pUnk18 != nullptr)
-    {
-        Core::Hook::Call<void>(kAddr_OperatorDelete, m_pUnk18);
-    }
+    RageFree(m_pUnk30);
+    RageFree(m_pQueueBegin);
+    RageFree(m_pUnk18);
     if ((flags & 1u) != 0)
     {
+        // 0x00C79660 is unhooked CPool::Delete
         Core::Hook::CallMethod<void>(kAddr_PoolDelete, Core::StaticRef<void*>(kAddr_PedAttractorPool), this);
     }
     return this;
@@ -189,15 +355,15 @@ void __thiscall CPedAttractor::ComputeAttractPos_Impl(int32 queueIdx, float* out
         return;
 
     const float scale = static_cast<float>(queueIdx) * m_fQueueDirSpacing;
-    outPos[0] = m_vPos[0] + (m_vQueueDir[0] * scale) * -1.0f;
-    outPos[1] = m_vPos[1] + (m_vQueueDir[1] * scale) * -1.0f;
-    outPos[2] = m_vPos[2] + (m_vQueueDir[2] * scale) * -1.0f;
+    outPos[0] = m_vPos[0] - (m_vQueueDir[0] * scale);
+    outPos[1] = m_vPos[1] - (m_vQueueDir[1] * scale);
+    outPos[2] = m_vPos[2] - (m_vQueueDir[2] * scale);
     outPos[3] = m_vQueueDir[3];
 
     if (queueIdx != 0)
     {
-        outPos[0] += Core::Hook::CallMethod<float>(0x00CC1780, this);
-        outPos[1] += Core::Hook::CallMethod<float>(0x00CC1780, this);
+        outPos[0] += RandomSymmetricJitter(m_fUnk54);
+        outPos[1] += RandomSymmetricJitter(m_fUnk54);
     }
 }
 
@@ -208,19 +374,130 @@ float* __thiscall CPedAttractor::ComputeAttractHeading_Impl(int32 queueIdx, floa
     {
         const float dx = (queueIdx != 0) ? m_vQueueDir[0] : m_vLookDir[0];
         const float dy = (queueIdx != 0) ? m_vQueueDir[1] : m_vLookDir[1];
+        // 0x00A4E320 is unhooked fwAngle::GetRadianAngleBetweenPoints
         *outHeading = Core::Hook::Call<float>(kAddr_Atan2_Heading, dx, dy, 0.0f, 0.0f);
         if (queueIdx != 0)
         {
-            *outHeading += Core::Hook::CallMethod<float>(0x00CC17D0, this);
+            *outHeading += RandomSymmetricJitter(m_fUnk58);
         }
     }
     return outHeading;
 }
 
+// 0x00CC2590
+void __thiscall CPedAttractor::RemovePedSequence(CPed* pPed)
+{
+    auto* begin = reinterpret_cast<SAttractorPedSequence*>(m_pUnk30);
+    auto* end   = reinterpret_cast<SAttractorPedSequence*>(m_nUnk34);
+    if (begin == end)
+        return;
+
+    for (SAttractorPedSequence* it = begin; it != end; ++it)
+    {
+        if (it->m_pPed == pPed)
+        {
+            SAttractorPedSequence* next = it + 1;
+            if (next != end)
+            {
+                Core::Hook::Call<void>(0x00CC1850, next, end, it, &pPed, 0);
+            }
+            m_nUnk34 -= static_cast<uint32>(sizeof(SAttractorPedSequence));
+            return;
+        }
+    }
+}
+
+// 0x00CC3160
+void __thiscall CPedAttractor::AssignPedSequence(CPed* pPed, void* pSeqTask)
+{
+    auto* begin = reinterpret_cast<SAttractorPedSequence*>(m_pUnk30);
+    auto* end   = reinterpret_cast<SAttractorPedSequence*>(m_nUnk34);
+    auto* cap   = reinterpret_cast<SAttractorPedSequence*>(m_nUnk38);
+    const int32 count = static_cast<int32>(end - begin);
+
+    SAttractorPedSequence* found = nullptr;
+    for (int32 i = 0; i < count; ++i)
+    {
+        if (begin[i].m_pPed == pPed)
+        {
+            found = &begin[i];
+            break;
+        }
+    }
+
+    auto pushGlobalSeq = [&](void** taskRef) {
+        auto** gEnd = Core::StaticRef<void**>(0x017168C8);
+        auto** gCap = Core::StaticRef<void**>(0x017168CC);
+        if (gEnd != gCap)
+        {
+            if (gEnd != nullptr)
+                *gEnd = *taskRef;
+            Core::StaticRef<void**>(0x017168C8) = gEnd + 1;
+        }
+        else
+        {
+            Core::Hook::CallMethod<void>(
+                0x00CC2380,
+                reinterpret_cast<void*>(Core::Rebase(0x017168C4)),
+                gEnd,
+                taskRef,
+                &pSeqTask,
+                1,
+                1);
+        }
+    };
+
+    if (found != nullptr)
+    {
+        if (found->m_bActive == 0 && found->m_pSeqTask != nullptr)
+        {
+            Core::Hook::CallStdcall<void>(0x00CC2460, found->m_pSeqTask);
+            if (found->m_pSeqTask != nullptr)
+            {
+                auto* vtbl = *reinterpret_cast<void***>(found->m_pSeqTask);
+                using ScalarDtorFn = void(__thiscall*)(void*, uint8);
+                reinterpret_cast<ScalarDtorFn>(vtbl[0])(found->m_pSeqTask, 1);
+            }
+        }
+        found->m_pSeqTask = pSeqTask;
+        found->m_bActive  = 0;
+        pushGlobalSeq(&found->m_pSeqTask);
+        return;
+    }
+
+    SAttractorPedSequence item{ pPed, pSeqTask, -1, 0 };
+    if (end != cap)
+    {
+        if (end != nullptr)
+            *end = item;
+        m_nUnk34 += static_cast<uint32>(sizeof(SAttractorPedSequence));
+    }
+    else
+    {
+        Core::Hook::CallMethod<void>(0x00CC2870, &m_pUnk30, end, &item, &pSeqTask, 1, 1);
+    }
+
+    void* taskCopy = pSeqTask;
+    pushGlobalSeq(&taskCopy);
+}
+
+// 0x00CC33A0
+void __thiscall CPedAttractor::UpdateSub18Listeners()
+{
+    auto* it  = reinterpret_cast<void**>(m_pUnk18);
+    auto* end = reinterpret_cast<void**>(m_nUnk1C);
+    while (it != end)
+    {
+        const int32 status = Core::Hook::CallMethod<int32>(0x00CC1890, this);
+        Core::Hook::Call<void>(0x00CC3290, *it, status);
+        ++it;
+    }
+}
+
 // 0x00CC34B0
 bool __thiscall CPedAttractor::BroadcastDeparture_Impl(CPed* pPed)
 {
-    const int32 idx = Core::Hook::CallMethod<int32>(0x00CC2060, this, pPed);
+    const int32 idx = FindQueuedPedIndex(m_pQueueBegin, m_pQueueEnd, pPed);
     if (idx < 0)
         return false;
 
@@ -230,34 +507,33 @@ bool __thiscall CPedAttractor::BroadcastDeparture_Impl(CPed* pPed)
     {
         int32 waitTimeMs = 2000 * nextIdx;
         int32 slotIdx = idx;
+        auto* taskPool = static_cast<CPoolBase*>(CTask::ms_pTaskPool());
         do
         {
             CPed* pQueuedPed = m_pQueueBegin[nextIdx];
             float attractPos[4]{};
             float attractHeading = 0.0f;
-            float attractUnk = 0.0f;
 
-            CallVTable<void>(this, 3, slotIdx, attractPos);
-            CallVTable<float*>(this, 4, slotIdx, &attractHeading);
-            Core::Hook::CallMethod<void>(0x00CC1760, this, slotIdx, 1, &attractUnk);
+            ComputeAttractPos(slotIdx, attractPos);
+            ComputeAttractHeading(slotIdx, &attractHeading);
+            const float attractUnk = m_fTime2;
 
-            void* taskPool = CTask::ms_pTaskPool();
-            void* pSeqMem = Core::Hook::CallMethod<void*>(0x00439CB0, taskPool);
+            void* pSeqMem = taskPool->New();
             void* pSeqTask = pSeqMem ? Core::Hook::CallMethod<void*>(0x00A20E80, pSeqMem) : nullptr;
 
-            void* pPauseMem = Core::Hook::CallMethod<void*>(0x00439CB0, taskPool);
+            void* pPauseMem = taskPool->New();
             void* pPauseTask = pPauseMem
                 ? Core::Hook::CallMethod<void*>(0x00A1D730, pPauseMem, waitTimeMs, 0, 0, 8.0f)
                 : nullptr;
-            Core::Hook::CallMethod<void>(0x00A1E770, pSeqTask, pPauseTask);
+            SequenceAddTask(pSeqTask, pPauseTask);
 
-            void* pAttrMem = Core::Hook::CallMethod<void*>(0x00439CB0, taskPool);
+            void* pAttrMem = taskPool->New();
             void* pAttrTask = pAttrMem
                 ? Core::Hook::CallMethod<void*>(0x00A0AE00, pAttrMem, this, attractPos, attractHeading, attractUnk, slotIdx, 2)
                 : nullptr;
-            Core::Hook::CallMethod<void>(0x00A1E770, pSeqTask, pAttrTask);
+            SequenceAddTask(pSeqTask, pAttrTask);
 
-            Core::Hook::CallMethod<void>(0x00CC3160, this, pQueuedPed, pSeqTask);
+            AssignPedSequence(pQueuedPed, pSeqTask);
 
             waitTimeMs += 2000;
             ++nextIdx;
@@ -266,9 +542,9 @@ bool __thiscall CPedAttractor::BroadcastDeparture_Impl(CPed* pPed)
         while (nextIdx < count);
     }
 
-    Core::Hook::CallMethod<void>(0x00CC2590, this, pPed);
-    Core::Hook::CallMethod<void>(0x00CC2550, this, pPed);
-    Core::Hook::CallMethod<void>(0x00CC33A0, this);
+    RemovePedSequence(pPed);
+    RemovePedFromQueue(m_pQueueBegin, m_pQueueEnd, pPed);
+    UpdateSub18Listeners();
     return true;
 }
 
@@ -373,7 +649,7 @@ void __thiscall CPedShelterAttractor::ComputeAttractPos_Impl(int32 queueIdx, flo
     if (m_pEffect == nullptr)
         return;
 
-    const float* pOffset = Core::Hook::Call<const float*>(0x00CC1A10, queueIdx);
+    const float* pOffset = GetShelterAttractOffset(queueIdx);
     outPos[0] = pOffset[0] + m_vPos[0];
     outPos[1] = pOffset[1] + m_vPos[1];
     outPos[2] = pOffset[2] + m_vPos[2];
@@ -383,20 +659,20 @@ void __thiscall CPedShelterAttractor::ComputeAttractPos_Impl(int32 queueIdx, flo
 // 0x00CC1820
 float* __thiscall CPedShelterAttractor::ComputeAttractHeading_Impl(int32 /*queueIdx*/, float* outHeading)
 {
-    const float r = static_cast<float>(Core::Hook::Call<int32>(kAddr_Rand)) * 0.000030518509f;
-    *outHeading = r * 6.2831855f;
+    const float r = static_cast<float>(Core::GameCRT::Rand()) * (1.0f / 32767.0f);
+    *outHeading = r * (2.0f * std::numbers::pi_v<float>);
     return outHeading;
 }
 
 // 0x00CC3620
 bool __thiscall CPedShelterAttractor::BroadcastDeparture_Impl(CPed* pPed)
 {
-    if (Core::Hook::CallMethod<int32>(0x00CC2060, this, pPed) < 0)
+    if (FindQueuedPedIndex(m_pQueueBegin, m_pQueueEnd, pPed) < 0)
         return false;
 
-    Core::Hook::CallMethod<void>(0x00CC2590, this, pPed);
-    Core::Hook::CallMethod<void>(0x00CC2550, this, pPed);
-    Core::Hook::CallMethod<void>(0x00CC33A0, this);
+    RemovePedSequence(pPed);
+    RemovePedFromQueue(m_pQueueBegin, m_pQueueEnd, pPed);
+    UpdateSub18Listeners();
     return true;
 }
 
@@ -462,6 +738,9 @@ void CPedAttractor::InjectHooks()
     Core::Hook::Install(0x00CC2040, &CPedAttractor::IsPedAtHeadOfQueue_Impl);
     Core::Hook::Install(0x00CC18C0, &CPedAttractor::ComputeAttractPos_Impl);
     Core::Hook::Install(0x00CC1980, &CPedAttractor::ComputeAttractHeading_Impl);
+    Core::Hook::Install(0x00CC2590, &CPedAttractor::RemovePedSequence);
+    Core::Hook::Install(0x00CC3160, &CPedAttractor::AssignPedSequence);
+    Core::Hook::Install(0x00CC33A0, &CPedAttractor::UpdateSub18Listeners);
     Core::Hook::Install(0x00CC34B0, &CPedAttractor::BroadcastDeparture_Impl);
 
     // --- Subclass Constructors ---

@@ -1,6 +1,27 @@
 #include "StdInc.h"
 #include "Game/TasksVehicle.h"
 #include "Game/TasksSimple.h"
+#include "Game/Entity.h"
+
+namespace
+{
+
+int32_t GetEventType(const CEvent* pEvent) {
+    auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
+    return reinterpret_cast<int32_t(__thiscall*)(const CEvent*)>(pVtbl[1])(pEvent);
+}
+
+bool IsEventUrgent(const CEvent* pEvent) {
+    auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
+    return reinterpret_cast<bool(__thiscall*)(const CEvent*)>(pVtbl[6])(pEvent);
+}
+
+void AbortPedExitFlag69(CPed* pPed) {
+    auto* pPedVtbl = *reinterpret_cast<void***>(pPed);
+    reinterpret_cast<void(__thiscall*)(CPed*, int32_t)>(pPedVtbl[69])(pPed, 1);
+}
+
+} // namespace
 
 // ============================================================================
 // CTaskComplexNewGetInVehicle
@@ -27,12 +48,10 @@ CTask* CTaskComplexNewGetInVehicle::Clone_Impl() const {
 }
 
 bool CTaskComplexNewGetInVehicle::MakeAbortable_Impl(CPed* pPed, int32_t priority, const CEvent* pEvent) {
-    if (pEvent) {
-        auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
-        auto  getType = reinterpret_cast<int32_t(__thiscall*)(const CEvent*)>(pVtbl[1]);
+    if (pEvent != nullptr) {
         const void* pEvtVehicle = *reinterpret_cast<void* const*>(
             reinterpret_cast<const uint8_t*>(pEvent) + 0x0C);
-        if (getType(pEvent) == 54 && pEvtVehicle == m_pVehicle) {
+        if (GetEventType(pEvent) == 54 && pEvtVehicle == m_pVehicle) {
             ++(*reinterpret_cast<int32_t*>(reinterpret_cast<uint8_t*>(const_cast<CEvent*>(pEvent)) + 0x04));
             return false;
         }
@@ -43,11 +62,9 @@ bool CTaskComplexNewGetInVehicle::MakeAbortable_Impl(CPed* pPed, int32_t priorit
 
     auto* pPedBytes = reinterpret_cast<uint8_t*>(pPed);
     if ((pPedBytes[0x26C] & 4u) == 0) {
-        if ((pPedBytes[0x1E2] & 0x0Fu) != 0) {
-            auto* pPedVtbl = *reinterpret_cast<void***>(pPed);
-            reinterpret_cast<void(__thiscall*)(CPed*, int32_t)>(pPedVtbl[69])(pPed, 1);
-        }
-        if (m_pVehicle) {
+        if ((pPedBytes[0x1E2] & 0x0Fu) != 0)
+            AbortPedExitFlag69(pPed);
+        if (m_pVehicle != nullptr) {
             auto* pVehBytes = reinterpret_cast<uint8_t*>(m_pVehicle);
             if (*reinterpret_cast<int32_t*>(pVehBytes + 0x1354) == 1)
                 pVehBytes[0x1360] &= ~8u;
@@ -57,6 +74,7 @@ bool CTaskComplexNewGetInVehicle::MakeAbortable_Impl(CPed* pPed, int32_t priorit
 }
 
 CTaskComplexNewGetInVehicle* CTaskComplexNewGetInVehicle::ScalarDtor_Impl(uint8_t flags) {
+    // 0x00A2BD70 sets unprovided subclass vtable and jumps to unhooked sub_A2BC40
     Core::Hook::CallMethod<void>(0x00A2BD70, this);
     if ((flags & 1u) != 0)
         TaskPoolFree(this);
@@ -76,6 +94,7 @@ CTask* CTaskComplexOpenVehicleDoor::Clone_Impl() const {
     return pRes;
 }
 CTaskComplexOpenVehicleDoor* CTaskComplexOpenVehicleDoor::ScalarDtor_Impl(uint8_t flags) {
+    // 0x00A2C4B0 sets unprovided vtable and jumps to unhooked sub_A2BC40
     Core::Hook::CallMethod<void>(0x00A2C4B0, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -91,6 +110,7 @@ CTask* CTaskComplexCloseVehicleDoor::Clone_Impl() const {
     return pRes;
 }
 CTaskComplexCloseVehicleDoor* CTaskComplexCloseVehicleDoor::ScalarDtor_Impl(uint8_t flags) {
+    // 0x00A2C5C0 sets unprovided vtable and jumps to unhooked sub_A2BC40
     Core::Hook::CallMethod<void>(0x00A2C5C0, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -106,6 +126,7 @@ CTask* CTaskComplexClearVehicleSeat::Clone_Impl() const {
     return pRes;
 }
 CTaskComplexClearVehicleSeat* CTaskComplexClearVehicleSeat::ScalarDtor_Impl(uint8_t flags) {
+    // 0x00A2C650 sets unprovided vtable and jumps to unhooked sub_A2BC40
     Core::Hook::CallMethod<void>(0x00A2C650, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -121,6 +142,7 @@ CTask* CTaskComplexClimbIntoVehicle::Clone_Impl() const {
     return pRes;
 }
 CTaskComplexClimbIntoVehicle* CTaskComplexClimbIntoVehicle::ScalarDtor_Impl(uint8_t flags) {
+    // 0x00A2C710 sets unprovided vtable and jumps to unhooked sub_A2BC40
     Core::Hook::CallMethod<void>(0x00A2C710, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -130,6 +152,7 @@ eTaskType CTaskComplexNewExitVehicle::GetTaskType_Impl() const { return TASK_COM
 CTask* CTaskComplexNewExitVehicle::Clone_Impl() const {
     auto* pClone = TaskPoolAlloc<CTaskComplexNewExitVehicle>();
     if (!pClone) return nullptr;
+    // 0x00A2C920 calls unhooked sub_A2BBE0, sub_A34470, sub_A2BC90 and sets unprovided vtable
     auto* pRes = Core::Hook::CallMethod<CTaskComplexNewExitVehicle*>(
         0x00A2C920, pClone, m_pVehicle, m_nVehicleFlags, m_fDelaySeconds, m_pThreatEntity);
     if (pRes) {
@@ -140,11 +163,7 @@ CTask* CTaskComplexNewExitVehicle::Clone_Impl() const {
 }
 bool CTaskComplexNewExitVehicle::MakeAbortable_Impl(CPed* pPed, int32_t priority, const CEvent* pEvent) {
     if (priority != 2 && m_nState == 24) {
-        bool isUrgent = false;
-        if (pEvent) {
-            auto* pVtbl = *reinterpret_cast<void***>(const_cast<CEvent*>(pEvent));
-            isUrgent = reinterpret_cast<bool(__thiscall*)(const CEvent*)>(pVtbl[6])(pEvent);
-        }
+        const bool isUrgent = (pEvent != nullptr) && IsEventUrgent(pEvent);
         if (!isUrgent)
             return false;
     }
@@ -152,14 +171,13 @@ bool CTaskComplexNewExitVehicle::MakeAbortable_Impl(CPed* pPed, int32_t priority
     if (!AbortSubTaskIfActive(m_pSubTask, pPed, priority, pEvent))
         return false;
 
-    auto* pPedBytes = reinterpret_cast<uint8_t*>(pPed);
-    if ((pPedBytes[0x26C] & 4u) == 0 && (pPedBytes[0x1E2] & 0x0Fu) != 0) {
-        auto* pPedVtbl = *reinterpret_cast<void***>(pPed);
-        reinterpret_cast<void(__thiscall*)(CPed*, int32_t)>(pPedVtbl[69])(pPed, 1);
-    }
+    const auto* pPedBytes = reinterpret_cast<const uint8_t*>(pPed);
+    if ((pPedBytes[0x26C] & 4u) == 0 && (pPedBytes[0x1E2] & 0x0Fu) != 0)
+        AbortPedExitFlag69(pPed);
     return true;
 }
 CTaskComplexNewExitVehicle* CTaskComplexNewExitVehicle::ScalarDtor_Impl(uint8_t flags) {
+    // 0x00A2C9E0 calls unhooked sub_A33820 and sub_A2BC40 and sets unprovided vtable
     Core::Hook::CallMethod<void>(0x00A2C9E0, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -168,6 +186,18 @@ CTaskComplexNewExitVehicle* CTaskComplexNewExitVehicle::ScalarDtor_Impl(uint8_t 
 // ============================================================================
 // CTaskComplexLeaveAnyCar
 // ============================================================================
+// 0x00454360
+CTaskComplexLeaveAnyCar* CTaskComplexLeaveAnyCar::Ctor_Impl(
+    int32_t delayMs, bool closeDoor, bool flag19, bool jumpOut) {
+    Core::Hook::CallMethod<void>(0x00A28AF0, this);
+    *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00D59DD4);
+    m_nDelayMs   = delayMs;
+    m_bCloseDoor = closeDoor;
+    m_bFlag19    = flag19;
+    m_bJumpOut   = jumpOut;
+    return this;
+}
+
 eTaskType CTaskComplexLeaveAnyCar::GetTaskType_Impl() const {
     return TASK_COMPLEX_LEAVE_ANY_CAR;
 }
@@ -176,13 +206,13 @@ CTask* CTaskComplexLeaveAnyCar::Clone_Impl() const {
     auto* pClone = TaskPoolAlloc<CTaskComplexLeaveAnyCar>();
     if (!pClone)
         return nullptr;
-    return Core::Hook::CallMethod<CTask*>(0x00454360, pClone, m_nDelayMs, m_bCloseDoor, m_bFlag19, m_bJumpOut);
+    return pClone->Ctor_Impl(m_nDelayMs, m_bCloseDoor, m_bFlag19, m_bJumpOut);
 }
 
 CTask* CTaskComplexLeaveAnyCar::CreateFirstSubTask_Impl(CPed* pPed) {
-    auto*     pPedBytes = reinterpret_cast<uint8_t*>(pPed);
-    CVehicle* pVehicle  = *reinterpret_cast<CVehicle**>(pPedBytes + 0xB40);
-    if (pVehicle && (pPedBytes[0x26C] & 4u) != 0) {
+    const auto* pPedBytes = reinterpret_cast<const uint8_t*>(pPed);
+    CVehicle* pVehicle    = *reinterpret_cast<CVehicle* const*>(pPedBytes + 0xB40);
+    if (pVehicle != nullptr && (pPedBytes[0x26C] & 4u) != 0) {
         uint32_t exitFlags = m_bJumpOut ? 128u : 384u;
         if (!m_bCloseDoor)
             exitFlags |= 0x40u;
@@ -191,12 +221,14 @@ CTask* CTaskComplexLeaveAnyCar::CreateFirstSubTask_Impl(CPed* pPed) {
         if (!pExitTask)
             return nullptr;
         const float delaySec = static_cast<float>(m_nDelayMs) * 0.001f;
+        // 0x00A2C920 calls unhooked sub_A2BBE0, sub_A34470, sub_A2BC90 and sets unprovided vtable
         return Core::Hook::CallMethod<CTask*>(0x00A2C920, pExitTask, pVehicle, exitFlags, delaySec, nullptr);
     }
 
     auto* pNone = TaskPoolAlloc<CTaskSimpleNone>();
     if (!pNone)
         return nullptr;
+    // 0x004484D0 calls unhooked CTaskSimple ctor (sub_A28AD0) and sets unprovided CTaskSimpleNone vtable
     return Core::Hook::CallMethod<CTask*>(0x004484D0, pNone);
 }
 
@@ -211,15 +243,30 @@ CTaskComplexLeaveAnyCar* CTaskComplexLeaveAnyCar::ScalarDtor_Impl(uint8_t flags)
 // ============================================================================
 // CTaskComplexCarDriveTimed & CarDrive Family
 // ============================================================================
+// 0x009B78A0
+CTaskComplexCarDriveTimed* CTaskComplexCarDriveTimed::Ctor_Impl(CVehicle* pVehicle, int32_t durationMs) {
+    Core::Hook::CallMethod<void>(0x00A28AF0, this);
+    *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00D812C4);
+    m_nDurationMs = durationMs;
+    m_timer       = {};
+    m_pVehicle    = pVehicle;
+    if (m_pVehicle != nullptr) {
+        reinterpret_cast<CEntity*>(m_pVehicle)->RegisterReference(
+            reinterpret_cast<CEntity**>(&m_pVehicle));
+    }
+    return this;
+}
+
 eTaskType CTaskComplexCarDriveTimed::GetTaskType_Impl() const { return TASK_COMPLEX_CAR_DRIVE_TIMED; }
 CTask* CTaskComplexCarDriveTimed::Clone_Impl() const {
     auto* pClone = TaskPoolAlloc<CTaskComplexCarDriveTimed>();
     if (!pClone) return nullptr;
-    return Core::Hook::CallMethod<CTask*>(0x009B78A0, pClone, m_pVehicle, m_nDurationMs);
+    return pClone->Ctor_Impl(m_pVehicle, m_nDurationMs);
 }
 CTask* CTaskComplexCarDriveTimed::CreateFirstSubTask_Impl(CPed* /*pPed*/) {
     auto* pDriveBasic = TaskPoolAllocRaw();
     if (!pDriveBasic) return nullptr;
+    // 0x009B74F0 calls unhooked sub_A28AF0 and sets unprovided CTaskComplexCarDriveBasic vtable
     return Core::Hook::CallMethod<CTask*>(0x009B74F0, pDriveBasic, m_pVehicle, false);
 }
 CTask* CTaskComplexCarDriveTimed::ControlSubTask_Impl(CPed* pPed) {
@@ -232,7 +279,12 @@ CTask* CTaskComplexCarDriveTimed::ControlSubTask_Impl(CPed* pPed) {
     return m_pSubTask;
 }
 CTaskComplexCarDriveTimed* CTaskComplexCarDriveTimed::ScalarDtor_Impl(uint8_t flags) {
-    Core::Hook::CallMethod<void>(0x009B78F0, this);
+    *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00D812C4);
+    if (m_pVehicle != nullptr) {
+        reinterpret_cast<CEntity*>(m_pVehicle)->CleanUpOldReference(
+            reinterpret_cast<CEntity**>(&m_pVehicle));
+    }
+    CTaskComplex::Destructor();
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
 }
@@ -243,11 +295,12 @@ CTask* CTaskComplexCarDrive::Clone_Impl() const {
     if (!pClone) return nullptr;
     auto* pRes = Core::Hook::CallMethod<CTaskComplexCarDrive*>(
         0x009B7920, pClone, m_pVehicle,
-        m_driveMission[0x27], m_nModelIndex, m_driveMission[0x28], m_bDrivingStyleFlag);
+        m_driveMission.m_nUnk27, m_nModelIndex, m_driveMission.m_nUnk28, m_bDrivingStyleFlag);
     if (pRes) pRes->m_bCanEnterAnyCar = m_bCanEnterAnyCar;
     return pRes;
 }
 CTaskComplexCarDrive* CTaskComplexCarDrive::ScalarDtor_Impl(uint8_t flags) {
+    // 0x009B7A00 calls unhooked sub_A33820 and sets unprovided vtable
     Core::Hook::CallMethod<void>(0x009B7A00, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -259,9 +312,10 @@ CTask* CTaskComplexCarDriveWander::Clone_Impl() const {
     if (!pClone) return nullptr;
     return Core::Hook::CallMethod<CTask*>(
         0x009B7AE0, pClone, m_pVehicle,
-        static_cast<int8_t>(m_driveMission[0x28]), m_driveMission[0x27], m_bDrivingStyleFlag);
+        static_cast<int8_t>(m_driveMission.m_nUnk28), m_driveMission.m_nUnk27, m_bDrivingStyleFlag);
 }
 CTaskComplexCarDriveWander* CTaskComplexCarDriveWander::ScalarDtor_Impl(uint8_t flags) {
+    // 0x009B7B20 sets unprovided CTaskComplexCarDriveWander vtable and jumps to 0x009B7A00
     Core::Hook::CallMethod<void>(0x009B7B20, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -269,8 +323,34 @@ CTaskComplexCarDriveWander* CTaskComplexCarDriveWander::ScalarDtor_Impl(uint8_t 
 
 eTaskType CTaskComplexCarDriveMission::GetTaskType_Impl() const { return TASK_COMPLEX_CAR_DRIVE_MISSION; }
 CTaskComplexCarDriveMission* CTaskComplexCarDriveMission::ScalarDtor_Impl(uint8_t flags) {
+    // 0x009B7C50 sets unprovided CTaskComplexCarDriveMission vtable and jumps to 0x009B7A00
     Core::Hook::CallMethod<void>(0x009B7C50, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
+    return this;
+}
+
+// 0x0045A760
+CTaskComplexCarDriveMissionFleeScene* CTaskComplexCarDriveMissionFleeScene::Ctor_Impl(
+    CVehicle* pVehicle, CEntity* pTargetEntity) {
+    Core::Hook::CallMethod<void>(
+        0x009B7B80,
+        this,
+        pVehicle,
+        pTargetEntity,
+        1,
+        2,
+        0x28,
+        0.0f,
+        0.0f,
+        0.0f,
+        0,
+        4,
+        0x14,
+        Core::StaticRef<float>(0x00EBDED4),
+        0x1E,
+        0x14,
+        1);
+    *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00D816CC);
     return this;
 }
 
@@ -278,8 +358,7 @@ eTaskType CTaskComplexCarDriveMissionFleeScene::GetTaskType_Impl() const { retur
 CTask* CTaskComplexCarDriveMissionFleeScene::Clone_Impl() const {
     auto* pClone = TaskPoolAlloc<CTaskComplexCarDriveMissionFleeScene>();
     if (!pClone) return nullptr;
-    CEntity* pTarget = Core::Hook::CallMethod<CEntity*>(0x00A33550, const_cast<uint8_t*>(m_driveMission));
-    return Core::Hook::CallMethod<CTask*>(0x0045A760, pClone, m_pVehicle, pTarget);
+    return pClone->Ctor_Impl(m_pVehicle, m_driveMission.m_pTargetEntity);
 }
 CTaskComplexCarDriveMissionFleeScene* CTaskComplexCarDriveMissionFleeScene::ScalarDtor_Impl(uint8_t flags) {
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00D816CC);
@@ -288,12 +367,36 @@ CTaskComplexCarDriveMissionFleeScene* CTaskComplexCarDriveMissionFleeScene::Scal
     return this;
 }
 
+// 0x0045A840
+CTaskComplexCarDriveMissionKillPed* CTaskComplexCarDriveMissionKillPed::Ctor_Impl(
+    CVehicle* pVehicle, CEntity* pTargetEntity) {
+    Core::Hook::CallMethod<void>(
+        0x009B7B80,
+        this,
+        pVehicle,
+        pTargetEntity,
+        6,
+        3,
+        0x28,
+        0.0f,
+        0.0f,
+        0.0f,
+        0,
+        4,
+        0x14,
+        Core::StaticRef<float>(0x00EBDED4),
+        0x1E,
+        0x14,
+        1);
+    *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00D81734);
+    return this;
+}
+
 eTaskType CTaskComplexCarDriveMissionKillPed::GetTaskType_Impl() const { return TASK_COMPLEX_CAR_DRIVE_MISSION_KILL_PED; }
 CTask* CTaskComplexCarDriveMissionKillPed::Clone_Impl() const {
     auto* pClone = TaskPoolAlloc<CTaskComplexCarDriveMissionKillPed>();
     if (!pClone) return nullptr;
-    CEntity* pTarget = Core::Hook::CallMethod<CEntity*>(0x00A33550, const_cast<uint8_t*>(m_driveMission));
-    return Core::Hook::CallMethod<CTask*>(0x0045A840, pClone, m_pVehicle, pTarget);
+    return pClone->Ctor_Impl(m_pVehicle, m_driveMission.m_pTargetEntity);
 }
 CTaskComplexCarDriveMissionKillPed* CTaskComplexCarDriveMissionKillPed::ScalarDtor_Impl(uint8_t flags) {
     *reinterpret_cast<uintptr_t*>(this) = Core::Rebase(0x00D81734);
@@ -309,9 +412,11 @@ eTaskType CTaskSimpleCarSetPedInVehicle::GetTaskType_Impl() const { return TASK_
 CTask* CTaskSimpleCarSetPedInVehicle::Clone_Impl() const {
     auto* pClone = TaskPoolAlloc<CTaskSimpleCarSetPedInVehicle>();
     if (!pClone) return nullptr;
+    // 0x00A9CB60 calls unhooked CTaskSimple ctor (sub_A28AD0) and sets unprovided vtable
     return Core::Hook::CallMethod<CTask*>(0x00A9CB60, pClone, m_pVehicle, m_nTargetDoor, m_bWarp, m_bDriverFlag);
 }
 CTaskSimpleCarSetPedInVehicle* CTaskSimpleCarSetPedInVehicle::ScalarDtor_Impl(uint8_t flags) {
+    // 0x00A9CBB0 sets unprovided vtable and jumps to unhooked sub_A28AE0
     Core::Hook::CallMethod<void>(0x00A9CBB0, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -332,6 +437,7 @@ CTask* CTaskSimpleCarSetPedOut::Clone_Impl() const {
     return pRes;
 }
 CTaskSimpleCarSetPedOut* CTaskSimpleCarSetPedOut::ScalarDtor_Impl(uint8_t flags) {
+    // 0x00A9D020 sets unprovided vtable and jumps to unhooked sub_A28AE0
     Core::Hook::CallMethod<void>(0x00A9D020, this);
     if ((flags & 1u) != 0) TaskPoolFree(this);
     return this;
@@ -364,11 +470,13 @@ void InstallTasksVehicleHooks() {
     Core::Hook::Install(0x00A2D960, &CTaskComplexNewExitVehicle::MakeAbortable_Impl);
     Core::Hook::Install(0x00A33330, &CTaskComplexNewExitVehicle::ScalarDtor_Impl);
 
+    Core::Hook::Install(0x00454360, &CTaskComplexLeaveAnyCar::Ctor_Impl);
     Core::Hook::Install(0x00454400, &CTaskComplexLeaveAnyCar::GetTaskType_Impl);
     Core::Hook::Install(0x00454390, &CTaskComplexLeaveAnyCar::Clone_Impl);
     Core::Hook::Install(0x009BAC60, &CTaskComplexLeaveAnyCar::CreateFirstSubTask_Impl);
     Core::Hook::Install(0x00454410, &CTaskComplexLeaveAnyCar::ScalarDtor_Impl);
 
+    Core::Hook::Install(0x009B78A0, &CTaskComplexCarDriveTimed::Ctor_Impl);
     Core::Hook::Install(0x009B78E0, &CTaskComplexCarDriveTimed::GetTaskType_Impl);
     Core::Hook::Install(0x009BA8A0, &CTaskComplexCarDriveTimed::Clone_Impl);
     Core::Hook::Install(0x009BA8D0, &CTaskComplexCarDriveTimed::CreateFirstSubTask_Impl);
@@ -386,10 +494,12 @@ void InstallTasksVehicleHooks() {
     Core::Hook::Install(0x009B7C40, &CTaskComplexCarDriveMission::GetTaskType_Impl);
     Core::Hook::Install(0x009BD9A0, &CTaskComplexCarDriveMission::ScalarDtor_Impl);
 
+    Core::Hook::Install(0x0045A760, &CTaskComplexCarDriveMissionFleeScene::Ctor_Impl);
     Core::Hook::Install(0x0045A7F0, &CTaskComplexCarDriveMissionFleeScene::GetTaskType_Impl);
     Core::Hook::Install(0x0045A7B0, &CTaskComplexCarDriveMissionFleeScene::Clone_Impl);
     Core::Hook::Install(0x0045A800, &CTaskComplexCarDriveMissionFleeScene::ScalarDtor_Impl);
 
+    Core::Hook::Install(0x0045A840, &CTaskComplexCarDriveMissionKillPed::Ctor_Impl);
     Core::Hook::Install(0x0045A8D0, &CTaskComplexCarDriveMissionKillPed::GetTaskType_Impl);
     Core::Hook::Install(0x0045A890, &CTaskComplexCarDriveMissionKillPed::Clone_Impl);
     Core::Hook::Install(0x0045A8E0, &CTaskComplexCarDriveMissionKillPed::ScalarDtor_Impl);

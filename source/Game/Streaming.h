@@ -15,7 +15,6 @@ struct CStreamingInfo
     uint8  m_nModuleId = 0;         // +0x17
 };
 
-
 VALIDATE_SIZE(CStreamingInfo, 0x18);
 VALIDATE_OFFSET(CStreamingInfo, m_nArchiveIndex, 0x04);
 VALIDATE_OFFSET(CStreamingInfo, m_nStatusFlags, 0x08);
@@ -29,17 +28,18 @@ struct CStreamingModule
     uint8 m_pad5C[0x08]{};          // +0x5C..+0x63
 };
 
-
 VALIDATE_SIZE(CStreamingModule, 0x64);
 VALIDATE_OFFSET(CStreamingModule, m_nBaseIndex, 0x58);
 
 class CStreaming
 {
 public:
-    static inline CStreamingInfo*& ms_pStreamingInfo    = Core::StaticRef<CStreamingInfo*>(0xF21C60);
-    static inline void*&           ms_pStreamingMgr     = Core::StaticRef<void*>(0x121DFA4);
-    static inline uint8&           ms_bDisableStreaming = Core::StaticRef<uint8>(0x121DFAA);
-    static inline int32&           ms_nScriptModelFlags = Core::StaticRef<int32>(0x16C38A8);
+    static inline CStreamingInfo*& ms_pStreamingInfo       = Core::StaticRef<CStreamingInfo*>(0xF21C60);
+    static inline int32&           ms_nNumStreamingEntries = Core::StaticRef<int32>(0xF21C64);
+    static inline int32&           ms_nMemoryBudget        = Core::StaticRef<int32>(0xF21C8C);
+    static inline void*&           ms_pStreamingMgr        = Core::StaticRef<void*>(0x121DFA4);
+    static inline uint8&           ms_bDisableStreaming    = Core::StaticRef<uint8>(0x121DFAA);
+    static inline int32&           ms_nScriptModelFlags    = Core::StaticRef<int32>(0x16C38A8);
 
     static CStreamingModule* GetModuleManagerArray()
     {
@@ -93,8 +93,12 @@ public:
     static uint8   __cdecl GetModelSize(int32 localIndex, int32 moduleId, uint32* outMainSize, uint32* outVramSize, const int32* visitedIndices, int32 numVisited);
 };
 
-
 namespace CStreamingAux {
+    void __fastcall SetVirtualMemoryBudget(void* self, void* edx, uint32 requestedBudget);
+    int32 __fastcall CancelRequestInternal(void* self, void* edx, int32 globalIndex);
+    int32 __fastcall RegisterStreamingEntryInternal(void* self, void* edx, int32 unk, int32 localIndex, int32 moduleId);
+    int32 __fastcall ClearStreamingFlagsInternal(void* self, void* edx, int32 globalIndex, uint32 flagMask);
+    int32 __fastcall GetModuleDependencies(void* moduleMgr, void* edx, int32 globalIndex, int32* outDeps);
     uint8 __fastcall ResetCamHelper(void* self, void* edx);
     uint8 __fastcall ClearIntermezzoFlag(void* self, void* edx);
     bool __stdcall IsCamModeActive(int mode, uint8 checkSecond, uint8 checkFirst);
