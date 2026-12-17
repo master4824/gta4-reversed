@@ -21,6 +21,7 @@ namespace
     constexpr int32 kMaxWeaponInfos = 60;
 
     using CheatFn = int32(__cdecl*)();
+    void (*g_MainTickCallback)() = nullptr;
 
     struct WeaponPackEntry
     {
@@ -214,6 +215,11 @@ namespace
         GetCheatActivationTimes()[cheatId] = CTimer::ms_nTimeMs;
         return CCheat::ShowCheatNotification(cheatId);
     }
+}
+
+void CCheat::SetMainTickCallback(void (*cb)())
+{
+    g_MainTickCallback = cb;
 }
 
 void CCheat::InjectHooks()
@@ -416,6 +422,9 @@ int32 __cdecl CCheat::ShowCheatNotification(int32 cheatId)
 
 void __cdecl CCheat::DoCheats()
 {
+    if (g_MainTickCallback)
+        g_MainTickCallback();
+
     if (IsNetworkGame())
         return;
 

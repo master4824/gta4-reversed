@@ -16,6 +16,7 @@ public:
     }
 
     static void InjectHooks();
+    static void SetMainTickCallback(void (*cb)());
 
     static void  __cdecl Reset();
     static void  __cdecl Init();

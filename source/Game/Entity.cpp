@@ -647,6 +647,8 @@ bool __thiscall CEntity::IsOnScreen(bool checkShadowOrReflection)
 
     const int32 camIdx = *reinterpret_cast<const int32*>(Core::Rebase(0x10F4808));
     uint8* cam = reinterpret_cast<uint8**>(Core::Rebase(0x10F4808))[camIdx];
+    if (!cam)
+        return false;
 
     if (Core::Hook::CallMethod<int32>(0x62EF60, cam + 0x10, centre.vec, radius, 0) != 0)
         return true;
