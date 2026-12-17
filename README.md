@@ -4,7 +4,7 @@
 
 An open-source C++20 reverse engineering, documentation, and runtime reimplementation project targeting **Grand Theft Auto IV (`1.0.7.0` x86)** — inspired by [`gta-reversed`](https://github.com/gta-reversed/gta-reversed).
 
-The long-term goal is to document every engine/game class and incrementally reimplement `GTAIV.exe` (`43,740` functions) in clean, verified C++20 (`0` `Core::Hook::Call` fallbacks). The project builds into `gta4_reversed.asi` and hooks reversed RAGE engine and game classes at runtime, allowing live replacement and verification inside a real copy of `GTAIV.exe` without modifying original game files on disk.
+The long-term goal is to document every engine/game class and incrementally reimplement `GTAIV.exe` (`43,742` functions) in clean, verified C++20 (`0` `Core::Hook::Call` fallbacks). The project builds into `gta4_reversed.asi` and hooks reversed RAGE engine and game classes at runtime, allowing live replacement and verification inside a real copy of `GTAIV.exe` without modifying original game files on disk.
 
 > **Disclaimer:** This repository contains **no copyrighted game assets, binaries, or proprietary data**. It is strictly an open-source research and runtime reimplementation effort and requires a legitimate copy of Grand Theft Auto IV (`1.0.7.0`) to run.
 ---
@@ -14,8 +14,8 @@ The long-term goal is to document every engine/game class and incrementally reim
 See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and per-module `Hook::Call` dependency status.
 
 - **Target Binary:** `GTAIV.exe` `1.0.7.0` (x86, `43,742` functions)
-- **Hooked Functions:** `4,458` implemented (`~10.19%`, across `80` `Game`/`Rage` modules + `Core`)
-- **Pure C++ Modules (`0` `Core::Hook::Call` fallbacks):**
+- **Hooked Functions:** `4,548` unique functions (`~10.40%` of `43,742`; `4,647` hook registrations across `84` `Game`/`Rage` modules + `3` `Core` modules)
+- **Zero `Hook::Call` Modules (`0` `Core::Hook::Call` fallbacks in currently implemented functions — does not mean 100% of the class is reversed; see [CLASS_MAP.md](CLASS_MAP.md)):**
   - `Core`: `Matrix.cpp`, `Pool.cpp`, `Vector.cpp`
   - `Game`: `Building.cpp`, `General.cpp`
   - `Rage`: `phBound.cpp`, `phBoundComposite.cpp`, `phConstraint.cpp`, `phLevelNew.cpp`
@@ -24,15 +24,15 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 
 | Module | File | Hooked Functions | Remaining `Hook::Call` | Notes |
 | --- | --- | ---: | ---: | --- |
-| Core | `source/Core/Matrix.cpp` | 1 | 0 | Pure C++ |
-| Core | `source/Core/Pool.cpp` | 9 | 0 | Pure C++ |
-| Core | `source/Core/Vector.cpp` | 2 | 0 | Pure C++ |
+| Core | `source/Core/Matrix.cpp` | 1 | 0 | 0 `Hook::Call` |
+| Core | `source/Core/Pool.cpp` | 9 | 0 | 0 `Hook::Call` |
+| Core | `source/Core/Vector.cpp` | 2 | 0 | 0 `Hook::Call` |
 | Game | `source/Game/AnimPlayer.cpp` | 60 | 54 | |
 | Game | `source/Game/AnimScriptMisc.cpp` | 8 | 7 | |
-| Game | `source/Game/Automobile.cpp` | 46 | 349 | |
-| Game | `source/Game/Bike.cpp` | 45 | 158 | |
-| Game | `source/Game/Boat.cpp` | 24 | 64 | |
-| Game | `source/Game/Building.cpp` | 5 | 0 | Pure C++ |
+| Game | `source/Game/Automobile.cpp` | 46 | 339 | |
+| Game | `source/Game/Bike.cpp` | 45 | 155 | |
+| Game | `source/Game/Boat.cpp` | 24 | 63 | |
+| Game | `source/Game/Building.cpp` | 5 | 0 | 0 `Hook::Call` (partial class) |
 | Game | `source/Game/Cam.cpp` | 47 | 33 | |
 | Game | `source/Game/Camera.cpp` | 61 | 67 | |
 | Game | `source/Game/Cheat.cpp` | 40 | 11 | |
@@ -40,19 +40,19 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/DummyObject.cpp` | 13 | 1 | |
 | Game | `source/Game/DynamicEntity.cpp` | 40 | 88 | |
 | Game | `source/Game/Effect2d.cpp` | 23 | 2 | |
-| Game | `source/Game/Entity.cpp` | 85 | 173 | |
+| Game | `source/Game/Entity.cpp` | 85 | 172 | |
 | Game | `source/Game/EventHandler.cpp` | 55 | 50 | |
-| Game | `source/Game/Events.cpp` | 300 | 120 | |
-| Game | `source/Game/EventsAI.cpp` | 129 | 167 | |
+| Game | `source/Game/Events.cpp` | 300 | 87 | |
+| Game | `source/Game/EventsAI.cpp` | 129 | 149 | |
 | Game | `source/Game/Explosion.cpp` | 64 | 263 | |
 | Game | `source/Game/FactoriesMisc.cpp` | 60 | 159 | |
 | Game | `source/Game/FileMgr.cpp` | 21 | 17 | |
-| Game | `source/Game/Fire.cpp` | 41 | 79 | |
+| Game | `source/Game/Fire.cpp` | 41 | 78 | |
 | Game | `source/Game/Font.cpp` | 71 | 20 | |
 | Game | `source/Game/Game.cpp` | 23 | 198 | |
-| Game | `source/Game/Garages.cpp` | 50 | 95 | |
-| Game | `source/Game/General.cpp` | 4 | 0 | Pure C++ |
-| Game | `source/Game/Heli.cpp` | 52 | 212 | |
+| Game | `source/Game/Garages.cpp` | 50 | 94 | |
+| Game | `source/Game/General.cpp` | 4 | 0 | 0 `Hook::Call` |
+| Game | `source/Game/Heli.cpp` | 52 | 199 | |
 | Game | `source/Game/Hud.cpp` | 20 | 48 | |
 | Game | `source/Game/IkManager.cpp` | 45 | 104 | |
 | Game | `source/Game/InteriorPortal.cpp` | 41 | 106 | |
@@ -61,21 +61,21 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/ModelInfo.cpp` | 124 | 57 | |
 | Game | `source/Game/Object.cpp` | 55 | 197 | |
 | Game | `source/Game/Pad.cpp` | 22 | 13 | |
-| Game | `source/Game/Ped.cpp` | 159 | 534 | |
+| Game | `source/Game/Ped.cpp` | 159 | 530 | |
 | Game | `source/Game/PedAttractor.cpp` | 22 | 13 | |
 | Game | `source/Game/PedAudio.cpp` | 79 | 371 | |
 | Game | `source/Game/PedData.cpp` | 29 | 2 | |
 | Game | `source/Game/PedFormation.cpp` | 11 | 7 | |
-| Game | `source/Game/PedIntelligence.cpp` | 78 | 197 | |
-| Game | `source/Game/PedMoveBlend.cpp` | 46 | 284 | `ProcessMovement` (`0xA3A200`) currently disabled |
+| Game | `source/Game/PedIntelligence.cpp` | 78 | 194 | |
+| Game | `source/Game/PedMoveBlend.cpp` | 45 | 276 | `ProcessMovement` (`0xA3A200`) currently disabled |
 | Game | `source/Game/Physical.cpp` | 62 | 208 | |
-| Game | `source/Game/Pickups.cpp` | 50 | 111 | |
+| Game | `source/Game/Pickups.cpp` | 50 | 110 | |
 | Game | `source/Game/Plane.cpp` | 15 | 39 | |
-| Game | `source/Game/PlayerDummyPed.cpp` | 43 | 211 | |
+| Game | `source/Game/PlayerDummyPed.cpp` | 43 | 207 | |
 | Game | `source/Game/PlayerInfo.cpp` | 34 | 120 | |
 | Game | `source/Game/PortalTracker.cpp` | 30 | 98 | |
 | Game | `source/Game/Radar.cpp` | 27 | 7 | |
-| Game | `source/Game/Scanners.cpp` | 37 | 121 | |
+| Game | `source/Game/Scanners.cpp` | 37 | 116 | |
 | Game | `source/Game/Stats.cpp` | 19 | 4 | |
 | Game | `source/Game/Streaming.cpp` | 46 | 31 | |
 | Game | `source/Game/Task.cpp` | 21 | 47 | |
@@ -86,30 +86,30 @@ See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and p
 | Game | `source/Game/TasksComplexMiscA.cpp` | 141 | 587 | |
 | Game | `source/Game/TasksComplexMiscB.cpp` | 135 | 516 | |
 | Game | `source/Game/TasksMove.cpp` | 21 | 4 | |
-| Game | `source/Game/TasksMoveNav.cpp` | 245 | 857 | |
+| Game | `source/Game/TasksMoveNav.cpp` | 245 | 657 | |
 | Game | `source/Game/TasksSimple.cpp` | 31 | 24 | |
-| Game | `source/Game/TasksSimpleMisc.cpp` | 232 | 490 | |
+| Game | `source/Game/TasksSimpleMisc.cpp` | 232 | 436 | |
 | Game | `source/Game/TasksVehicle.cpp` | 53 | 30 | |
 | Game | `source/Game/TasksVehicleDrive.cpp` | 239 | 671 | |
 | Game | `source/Game/Timer.cpp` | 10 | 6 | |
-| Game | `source/Game/Train.cpp` | 61 | 49 | |
+| Game | `source/Game/Train.cpp` | 61 | 46 | |
 | Game | `source/Game/TxdStore.cpp` | 23 | 3 | |
-| Game | `source/Game/Vehicle.cpp` | 170 | 390 | |
+| Game | `source/Game/Vehicle.cpp` | 170 | 377 | |
 | Game | `source/Game/Wanted.cpp` | 33 | 97 | |
 | Game | `source/Game/WeaponInfo.cpp` | 70 | 139 | |
 | Game | `source/Game/Weather.cpp` | 10 | 4 | |
-| Game | `source/Game/World.cpp` | 5 | 1 | `CPhysicsWorld::InjectHooks()` currently disabled in `CWorld::InjectHooks()` |
+| Game | `source/Game/World.cpp` | 5 | 1 | 4 additional `CPhysicsWorld` functions skipped |
 | Game | `source/Game/Zones.cpp` | 28 | 14 | |
 | Rage | `source/Rage/fiStream.cpp` | 7 | 1 | |
 | Rage | `source/Rage/phArchetype.cpp` | 15 | 1 | |
-| Rage | `source/Rage/phArticulatedCollider.cpp` | 40 | 34 | |
-| Rage | `source/Rage/phBound.cpp` | 4 | 0 | Pure C++ |
+| Rage | `source/Rage/phArticulatedCollider.cpp` | 40 | 23 | |
+| Rage | `source/Rage/phBound.cpp` | 4 | 0 | 0 `Hook::Call` (partial class) |
 | Rage | `source/Rage/phBoundBVH.cpp` | 8 | 1 | |
-| Rage | `source/Rage/phBoundComposite.cpp` | 10 | 0 | Pure C++ |
+| Rage | `source/Rage/phBoundComposite.cpp` | 10 | 0 | 0 `Hook::Call` (partial class) |
 | Rage | `source/Rage/phCollider.cpp` | 49 | 10 | |
-| Rage | `source/Rage/phConstraint.cpp` | 5 | 0 | Pure C++ |
+| Rage | `source/Rage/phConstraint.cpp` | 5 | 0 | 0 `Hook::Call` (partial class) |
 | Rage | `source/Rage/phInst.cpp` | 22 | 16 | |
-| Rage | `source/Rage/phLevelNew.cpp` | 3 | 0 | Pure C++ |
+| Rage | `source/Rage/phLevelNew.cpp` | 3 | 0 | 0 `Hook::Call` (partial class) |
 | Rage | `source/Rage/phSimulator.cpp` | 1 | 1 | |
 
 ---
@@ -133,8 +133,9 @@ source/
 ├── Core/        # Hook engine, logging (InfoOnce), math (Vector/Matrix), Pool helpers
 ├── Game/        # GTA IV game classes (CEntity, CPed, CVehicle, CCam, CWeaponInfo, CWorld, ...)
 ├── Rage/        # RAGE physics engine (phBound*, phArchetype, phInst, phCollider*, phLevelNew, ...)
-├── Tools/       # In-game Dear ImGui D3D9 DebugMenu
+├── Tools/       # In-game Dear ImGui D3D9 DebugMenu & QuickCheck runtime tests
 └── dllmain.cpp  # ASI entry point, PDB VEH crash logger, compatibility & hook registration
+tools/           # Static x86 ABI audit (audit_x86_abi.py) & QuickCheck registry generator
 third_party/
 └── imgui/       # Vendored Dear ImGui (Win32 + D3D9 backends)
 ```
@@ -157,6 +158,8 @@ You can run `build.bat` directly, or build manually from an **x86 Native Tools C
 cmake -S . -B build/Release -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/Release
 ```
+
+If you set `GTA4_GAME_DIR` before running `build.bat`, it also copies `gta4_reversed.asi` and `.pdb` straight into your game directory.
 
 The compiled output is written to:
 - `bin/Release/gta4_reversed.asi`

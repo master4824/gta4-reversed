@@ -12,8 +12,8 @@ Thank you for helping reverse engineer and reimplement GTA IV (`1.0.7.0`)!
 ## Coding & Hooking Conventions
 
 1. **Class & Hook Structure**
-   - Keep each class in its matching `source/Game/` or `source/Rage/` header/source pair.
-   - Expose a `static void InjectHooks();` method and register it in `InitPlugin()` inside `source/dllmain.cpp`.
+   - Keep standalone classes in their matching `source/Game/` or `source/Rage/` header/source pair; large families of small related classes (such as `Tasks*.cpp` and `Events*.cpp`) are grouped by subsystem.
+   - Expose a `static void InjectHooks();` (or subsystem `Install*Hooks()`) function and register it in `InitPlugin()` inside `source/dllmain.cpp`.
    - Use `Core::Hook::Install(...)` for detouring functions.
 
 2. **Verify Struct Layouts**
@@ -25,9 +25,10 @@ Thank you for helping reverse engineer and reimplement GTA IV (`1.0.7.0`)!
    - If a helper is small or already understood, implement it in C++ directly instead of adding another `Call` wrapper.
 
 4. **Test & Verify Incrementally**
-   - Build in Release (`x86`) using `build.bat` or CMake (`-A Win32`) and test in-game with a legitimate `GTAIV.exe 1.0.7.0` installation.
-   - Run `python tools/audit_x86_abi.py <modified.cpp>` to verify calling conventions (`__thiscall` vs `__cdecl` vs `__stdcall`), `retn` sizes, and zero duplicate hooks.
-   - Verify normal gameplay (spawning, driving, physics collisions, weapon firing, camera movement) and check `gta4_reversed.log` for any VEH exceptions.
+   - Build in Release (`x86`) using `build.bat`, `cmake -S . -B build/Release -G Ninja -DCMAKE_BUILD_TYPE=Release` (from an **x86 Native Tools Command Prompt**), or `-G "Visual Studio 17 2022" -A Win32` when using the Visual Studio generator.
+   - Test in-game with a legitimate `GTAIV.exe 1.0.7.0` installation (see `README.md` for `ZolikaPatch.ini` settings: `LaunchWithPlayGTAIV=1` and `SkipLauncher=1`).
+   - Run `python tools/audit_x86_abi.py <modified.cpp>` to verify that your modified file(s) introduce **0 new** ABI (`__thiscall` vs `__cdecl` vs `__stdcall`, `retn` size) or duplicate-hook errors. Note that older uncleaned modules still contain legacy warnings tracked for ongoing cleanup, so focus on the files you changed.
+   - Verify normal gameplay (spawning, driving, physics collisions, weapon firing, camera movement) and check `gta4_reversed.log` / `QuickCheck` diagnostics for any VEH exceptions.
    - If a new hook introduces a regression, isolate the class/function before committing.
 
 ---
