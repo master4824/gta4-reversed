@@ -11,7 +11,7 @@ The long-term goal is to document every engine/game class and incrementally reim
 
 ## Current Progress
 
-See [CLASS_MAP.md](CLASS_MAP.md) for the IDA RTTI/vtable coverage map and [ROADMAP.md](ROADMAP.md) for the master completion checklist ([Game Classes](CHECKLIST_GAME_CLASSES.md) · [RAGE Classes](CHECKLIST_RAGE_CLASSES.md)).
+See [CLASS_MAP.md](CLASS_MAP.md) for the full IDA RTTI/vtable coverage map and per-module `Hook::Call` dependency status.
 
 - **Target Binary:** `GTAIV.exe` `1.0.7.0` (x86, `43,742` functions)
 - **Hooked Functions:** `4,548` unique functions (`~10.40%` of `43,742`; `4,647` hook registrations across `84` `Game`/`Rage` modules + `3` `Core` modules)
